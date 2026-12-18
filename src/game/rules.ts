@@ -1,0 +1,935 @@
+import type {
+  AuctionSetCode,
+  AuctionSettings,
+  AuctionState,
+  FinalAuctionReport,
+  IplPointsTableRow,
+  Player,
+  PlayerCategory,
+  PlayerRole,
+  PurchaseRecord,
+  RoomTeam,
+  TeamStrengthReport,
+} from '../../shared/types';
+
+export const DEFAULT_AUCTION_SETTINGS: AuctionSettings = {
+  startingPurseLakhs: 12000, // ₹120 Crore
+  timerSeconds: 15,
+  defaultIncrementLakhs: 50,
+  enable25CrCap: true,
+  enable15CrCap: true,
+  enableTwoStarCap: true,
+  maxPlayers25CrPlus: 1,
+  maxPlayers15CrPlus: 3,
+  maxTwoStarPlayers: 2,
+  maxSquadSize: 25,
+  botThinkingDelayMs: 1100,
+  commentaryCharacter: 'all',
+  commentaryLanguage: 'telugu',
+  commentaryIntensity: 'censored',
+  soundEffectsEnabled: true,
+  hostCommentaryVolume: 0.85,
+  showPlayerStatsDuringBidding: true,
+};
+
+export const SET_DISPLAY_ORDER: AuctionSetCode[] = [
+  'M1',
+  'BA1',
+  'AL1',
+  'WK1',
+  'FA1',
+  'SP1',
+  'UBA',
+  'UAL',
+  'UWK',
+  'UFA',
+  'USP',
+];
+
+export const SET_LABELS: Record<AuctionSetCode, string> = {
+  M1: 'Set 1 · Marquee Players',
+  BA1: 'Set 2 · Specialist Batters',
+  AL1: 'Set 3 · All-Rounders',
+  WK1: 'Set 4 · Wicketkeepers',
+  FA1: 'Set 5 · Fast Bowlers',
+  SP1: 'Set 6 · Spinners',
+  UBA: 'Set 7 · Emerging Batters',
+  UAL: 'Set 8 · Emerging All-Rounders',
+  UWK: 'Set 9 · Emerging Wicketkeepers',
+  UFA: 'Set 10 · Emerging Fast Bowlers',
+  USP: 'Set 11 · Emerging Spinners',
+};
+
+export function formatLakhs(lakhs: number): string {
+  const safe = Math.max(0, Math.round(lakhs));
+  if (safe >= 100) {
+    const cr = safe / 100;
+    const formatted = Number.isInteger(cr) ? cr.toFixed(0) : cr.toFixed(2).replace(/0$/, '');
+    return `₹${formatted} Cr`;
+  }
+  return `₹${safe} L`;
+}
+
+export function getPlayerFantasyPoints(player: Player): number {
+  if (typeof player.fantasyPoints === 'number' && Number.isFinite(player.fantasyPoints)) {
+    return Math.round(player.fantasyPoints);
+  }
+  return Math.round(player.overallRating * 14 + player.starRating * 95);
+}
+
+export function getPlayerFanPulse(player: Player): number {
+  if (typeof player.fanPulse === 'number' && Number.isFinite(player.fanPulse)) {
+    return Math.min(100, Math.max(0, Math.round(player.fanPulse)));
+  }
+  return Math.min(100, Math.max(30, Math.round(player.overallRating * 0.85 + player.starRating * 2)));
+}
+
+export function getPlayerFanPulseLabel(fanPulse: number, fallback?: string): string {
+  if (fallback) return fallback;
+  if (fanPulse >= 93) return 'Fan Favorite';
+  if (fanPulse >= 86) return 'Clutch Icon';
+  if (fanPulse >= 78) return 'Crowd Puller';
+  if (fanPulse >= 68) return 'Cult Hero';
+  if (fanPulse >= 56) return 'Rising Spark';
+  return 'Dark Horse';
+}
+
+export function computeSequenceHash(players: Pick<Player, 'id'>[]): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < players.length; i++) {
+    const str = players[i].id;
+    for (let j = 0; j < str.length; j++) {
+      hash ^= str.charCodeAt(j);
+      hash = Math.imul(hash, 0x01000193);
+    }
+    hash ^= 0x2c;
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+function fisherYatesInPlace<T>(items: T[], rng: () => number): T[] {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = items[i];
+    items[i] = items[j];
+    items[j] = tmp;
+  }
+  return items;
+}
+
+function cryptoFallbackRng(): number {
+  if (typeof globalThis.crypto?.getRandomValues === 'function') {
+    const buf = new Uint32Array(1);
+    globalThis.crypto.getRandomValues(buf);
+    return buf[0] / 0x100000000;
+  }
+  return Math.random();
+}
+
+/**
+ * Keeps official IPL Auction Set order (M1 -> BA1 -> AL1 -> WK1 -> FA1 -> SP1 -> Set 7+)
+ * while applying a non-repeating Fisher-Yates shuffle inside each set so consecutive games
+ * never present the exact same player order.
+ */
+export function buildNonRepeatingAuctionSequence(
+  players: Player[],
+  previousHashes: string[] = [],
+  rng?: () => number,
+): { players: Player[]; sequenceHash: string } {
+  const rand = rng ?? cryptoFallbackRng;
+  const blocked = new Set(previousHashes.filter(Boolean));
+
+  const getSetOrder = (p: Player): number => {
+    if (typeof p.setOrder === 'number') return p.setOrder;
+    if (p.setCode) {
+      const idx = SET_DISPLAY_ORDER.indexOf(p.setCode);
+      if (idx >= 0) return idx + 1;
+    }
+    return 99;
+  };
+
+  const groupsMap = new Map<number, Player[]>();
+  for (const p of players) {
+    const order = getSetOrder(p);
+    const list = groupsMap.get(order);
+    if (list) list.push(p);
+    else groupsMap.set(order, [p]);
+  }
+  const sortedOrders = Array.from(groupsMap.keys()).sort((a, b) => a - b);
+
+  let ordered: Player[] = [];
+  let hash = '';
+
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const candidate: Player[] = [];
+    for (const order of sortedOrders) {
+      const bucket = [...(groupsMap.get(order) ?? [])];
+      fisherYatesInPlace(bucket, rand);
+      candidate.push(...bucket);
+    }
+    hash = computeSequenceHash(candidate);
+    ordered = candidate;
+    if (!blocked.has(hash)) break;
+  }
+
+  // Deterministic tie-breaker swap inside largest bucket if a tiny pool repeated
+  if (blocked.has(hash) && ordered.length >= 2) {
+    let bestOrder = sortedOrders[0];
+    let bestLen = 0;
+    for (const order of sortedOrders) {
+      const len = (groupsMap.get(order) ?? []).length;
+      if (len > bestLen) {
+        bestLen = len;
+        bestOrder = order;
+      }
+    }
+    const startIdx = ordered.findIndex((p) => getSetOrder(p) === bestOrder);
+    if (startIdx >= 0 && startIdx + 1 < ordered.length) {
+      const swapTarget = startIdx + 1;
+      const tmp = ordered[startIdx];
+      ordered[startIdx] = ordered[swapTarget];
+      ordered[swapTarget] = tmp;
+      hash = computeSequenceHash(ordered);
+    }
+  }
+
+  return { players: ordered, sequenceHash: hash };
+}
+
+export function getTeamRestrictionCounts(
+  teamId: string,
+  purchases: PurchaseRecord[],
+): {
+  players25CrPlus: number;
+  players15CrPlus: number;
+  twoStarPlayers: number;
+  squadCount: number;
+} {
+  let players25CrPlus = 0;
+  let players15CrPlus = 0;
+  let twoStarPlayers = 0;
+  let squadCount = 0;
+
+  for (const p of purchases) {
+    if (p.teamId !== teamId) continue;
+    squadCount += 1;
+    if (p.priceLakhs >= 2500) players25CrPlus += 1;
+    if (p.priceLakhs >= 1500) players15CrPlus += 1;
+    if (p.player.starRating === 2) twoStarPlayers += 1;
+  }
+
+  return { players25CrPlus, players15CrPlus, twoStarPlayers, squadCount };
+}
+
+export interface BidValidationResult {
+  valid: boolean;
+  reason?: string;
+}
+
+export function validateBid(params: {
+  team: RoomTeam | undefined;
+  player: Player | null;
+  bidAmountLakhs: number;
+  auctionState: AuctionState;
+  settings: AuctionSettings;
+  purchases: PurchaseRecord[];
+}): BidValidationResult {
+  const { team, player, bidAmountLakhs, auctionState, settings, purchases } = params;
+
+  if (auctionState.status !== 'live') {
+    return { valid: false, reason: 'Auction is not currently live.' };
+  }
+  if (!player || auctionState.phase === 'sold' || auctionState.phase === 'unsold') {
+    return { valid: false, reason: 'No active player is open for bidding right now.' };
+  }
+  if (!team) {
+    return { valid: false, reason: 'Team not found in this auction room.' };
+  }
+  if (team.ownerType === 'empty') {
+    return { valid: false, reason: 'Unassigned franchises cannot place bids.' };
+  }
+  if (!Number.isInteger(bidAmountLakhs) || bidAmountLakhs <= 0) {
+    return { valid: false, reason: 'Bid amount must be a positive whole number in lakhs.' };
+  }
+  if (auctionState.highestBidderTeamId === team.id) {
+    return { valid: false, reason: `${team.code} already holds the highest bid.` };
+  }
+
+  const minRequired =
+    auctionState.highestBidderTeamId === null
+      ? player.basePriceLakhs
+      : auctionState.currentBidLakhs + 20;
+
+  if (bidAmountLakhs < minRequired) {
+    return {
+      valid: false,
+      reason: `Minimum valid bid is ${formatLakhs(minRequired)}.`,
+    };
+  }
+
+  if (bidAmountLakhs > team.purseLakhs) {
+    return {
+      valid: false,
+      reason: `Insufficient purse! ${team.name} only has ${formatLakhs(team.purseLakhs)} remaining.`,
+    };
+  }
+
+  const counts = getTeamRestrictionCounts(team.id, purchases);
+
+  if (counts.squadCount >= settings.maxSquadSize) {
+    return {
+      valid: false,
+      reason: `Squad full! Maximum ${settings.maxSquadSize} players allowed per team.`,
+    };
+  }
+
+  if (
+    settings.enable25CrCap !== false &&
+    bidAmountLakhs >= 2500 &&
+    counts.players25CrPlus >= settings.maxPlayers25CrPlus
+  ) {
+    return {
+      valid: false,
+      reason: `Restriction: Max ${settings.maxPlayers25CrPlus} player(s) allowed at ₹25 Cr+ (${team.code} already reached limit).`,
+    };
+  }
+
+  if (
+    settings.enable15CrCap !== false &&
+    bidAmountLakhs >= 1500 &&
+    counts.players15CrPlus >= settings.maxPlayers15CrPlus
+  ) {
+    return {
+      valid: false,
+      reason: `Restriction: Max ${settings.maxPlayers15CrPlus} players allowed at ₹15 Cr+ (${team.code} already reached limit).`,
+    };
+  }
+
+  if (
+    settings.enableTwoStarCap !== false &&
+    player.starRating === 2 &&
+    counts.twoStarPlayers >= settings.maxTwoStarPlayers
+  ) {
+    return {
+      valid: false,
+      reason: `Restriction: Max ${settings.maxTwoStarPlayers} two-star players allowed per team.`,
+    };
+  }
+
+  return { valid: true };
+}
+
+export function computeTeamStrength(
+  team: RoomTeam,
+  allPurchases: PurchaseRecord[],
+): TeamStrengthReport {
+  const teamPurchases = allPurchases.filter((p) => p.teamId === team.id);
+  const totalSpentLakhs = teamPurchases.reduce((acc, p) => acc + p.priceLakhs, 0);
+
+  const starCounts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  let overallSum = 0;
+  let batterCount = 0;
+  let bowlerCount = 0;
+  let allRounderCount = 0;
+  let wkCount = 0;
+  let totalFantasyPoints = 0;
+  let totalFanPulse = 0;
+
+  for (const p of teamPurchases) {
+    const s = p.player.starRating;
+    starCounts[s] = (starCounts[s] || 0) + 1;
+    overallSum += p.player.overallRating;
+    totalFantasyPoints += getPlayerFantasyPoints(p.player);
+    totalFanPulse += getPlayerFanPulse(p.player);
+
+    if (p.player.role === 'Batter') batterCount += 1;
+    else if (p.player.role === 'Bowler') bowlerCount += 1;
+    else if (p.player.role === 'All-Rounder') allRounderCount += 1;
+    else if (p.player.role === 'Wicketkeeper') wkCount += 1;
+  }
+
+  const count = teamPurchases.length;
+  if (count === 0) {
+    return {
+      teamId: team.id,
+      teamCode: team.code,
+      teamName: team.name,
+      primaryColor: team.primaryColor,
+      ownerType: team.ownerType,
+      ownerName: team.ownerName,
+      botPersonality: team.botProfile?.personality,
+      squadCount: 0,
+      totalSpentLakhs: 0,
+      remainingPurseLakhs: team.purseLakhs,
+      battingStrength: 0,
+      bowlingStrength: 0,
+      allRounderBalance: 0,
+      squadDepth: 0,
+      budgetEfficiency: 0,
+      playerQuality: 0,
+      simulatedScore: 0,
+      totalFantasyPoints: 0,
+      avgFantasyPoints: 0,
+      totalFanPulse: 0,
+      avgFanPulse: 0,
+      squadBalanceScore: 0,
+      purseEfficiencyScore: 0,
+      compositeScore: 0,
+      starCounts,
+      purchases: [],
+    };
+  }
+
+  const topBatters = [...teamPurchases]
+    .sort((a, b) => b.player.battingRating - a.player.battingRating)
+    .slice(0, 6);
+  const topBowlers = [...teamPurchases]
+    .sort((a, b) => b.player.bowlingRating - a.player.bowlingRating)
+    .slice(0, 5);
+
+  const battingStrength = Math.round(
+    topBatters.reduce((s, p) => s + p.player.battingRating, 0) / Math.max(1, topBatters.length),
+  );
+  const bowlingStrength = Math.round(
+    topBowlers.reduce((s, p) => s + p.player.bowlingRating, 0) / Math.max(1, topBowlers.length),
+  );
+
+  // Squad Balance Coverage (Batters >= 3, Bowlers >= 3, AR >= 2, WK >= 1, Size >= 11)
+  const batCoverage = Math.min(25, Math.round((batterCount / 3) * 25));
+  const bowlCoverage = Math.min(25, Math.round((bowlerCount / 3) * 25));
+  const arCoverage = Math.min(20, Math.round((allRounderCount / 2) * 20));
+  const wkCoverage = wkCount >= 1 ? 15 : 0;
+  const depthCoverage = Math.min(15, Math.round((count / 11) * 15));
+  const squadBalanceScore = Math.min(
+    100,
+    batCoverage + bowlCoverage + arCoverage + wkCoverage + depthCoverage,
+  );
+
+  const allRounderBalance = Math.min(
+    100,
+    Math.round(allRounderCount * 20 + wkCount * 18 + Math.min(count, 11) * 3.5),
+  );
+  const squadDepth = Math.min(100, Math.round((count / 15) * 100));
+  const playerQuality = Math.round(overallSum / count);
+  const avgFantasyPoints = Math.round(totalFantasyPoints / count);
+  const avgFanPulse = Math.round(totalFanPulse / count);
+
+  // Purse efficiency: reward high fantasy points gained per lakh spent + healthy purse reserve
+  const fantasyPer100Lakhs = totalFantasyPoints / Math.max(1, totalSpentLakhs / 100);
+  const cushionBonus = Math.min(18, Math.round((team.purseLakhs / Math.max(1, team.startingPurseLakhs)) * 22));
+  const purseEfficiencyScore = Math.max(
+    15,
+    Math.min(100, Math.round(fantasyPer100Lakhs * 0.42 + cushionBonus)),
+  );
+  const budgetEfficiency = purseEfficiencyScore;
+
+  // Composite Winner Score (0-100): Total Fantasy Points (50%) + Squad Balance (30%) + Purse Efficiency (20%)
+  const fantasyComponent = Math.min(
+    100,
+    Math.round((totalFantasyPoints / 16000) * 72 + (avgFantasyPoints / 1700) * 28),
+  );
+  const compositeScore = Math.round(
+    fantasyComponent * 0.5 + squadBalanceScore * 0.3 + purseEfficiencyScore * 0.2,
+  );
+
+  return {
+    teamId: team.id,
+    teamCode: team.code,
+    teamName: team.name,
+    primaryColor: team.primaryColor,
+    ownerType: team.ownerType,
+    ownerName: team.ownerName,
+    botPersonality: team.botProfile?.personality,
+    squadCount: count,
+    totalSpentLakhs,
+    remainingPurseLakhs: team.purseLakhs,
+    battingStrength,
+    bowlingStrength,
+    allRounderBalance,
+    squadDepth,
+    budgetEfficiency,
+    playerQuality,
+    simulatedScore: compositeScore,
+    totalFantasyPoints,
+    avgFantasyPoints,
+    totalFanPulse,
+    avgFanPulse,
+    squadBalanceScore,
+    purseEfficiencyScore,
+    compositeScore,
+    starCounts,
+    purchases: teamPurchases,
+  };
+}
+
+function simulatePointsTable(reports: TeamStrengthReport[]): IplPointsTableRow[] {
+  const n = reports.length;
+  if (n === 0) return [];
+
+  // Deterministic 14-match league simulation across all 10 franchises
+  const powerByTeam = reports.map((r) => {
+    if (r.squadCount === 0) return 0;
+    return (
+      r.compositeScore * 0.55 +
+      r.battingStrength * 0.2 +
+      r.bowlingStrength * 0.2 +
+      r.squadBalanceScore * 0.05
+    );
+  });
+
+  const activePowers = powerByTeam.filter((p) => p > 0);
+  const avgPower =
+    activePowers.length > 0
+      ? activePowers.reduce((a, b) => a + b, 0) / activePowers.length
+      : 50;
+
+  // Pairwise round-robin probabilities scaled cleanly to 14 matches per team (70 total league wins)
+  const rawWins = reports.map((r, i) => {
+    if (r.squadCount === 0) return 0;
+    let expected = 0;
+    for (let j = 0; j < n; j++) {
+      if (i === j) continue;
+      const diff = (powerByTeam[i] - powerByTeam[j]) / 12;
+      const winProb = 1 / (1 + Math.exp(-diff));
+      expected += winProb;
+    }
+    return (expected / Math.max(1, n - 1)) * 14;
+  });
+
+  const totalRaw = rawWins.reduce((a, b) => a + b, 0);
+  const targetTotalWins = Math.round((n * 14) / 2); // 70 total wins across 10 teams
+  const scale = totalRaw > 0 ? targetTotalWins / totalRaw : 1;
+
+  const integerWins = rawWins.map((w, idx) =>
+    reports[idx].squadCount === 0 ? 0 : Math.min(13, Math.max(1, Math.round(w * scale))),
+  );
+
+  // Balance exact total wins to targetTotalWins if any active teams exist
+  if (activePowers.length >= 2) {
+    let sumWins = integerWins.reduce((a, b) => a + b, 0);
+    const rankedIdx = reports
+      .map((_, i) => i)
+      .filter((i) => reports[i].squadCount > 0)
+      .sort((a, b) => powerByTeam[b] - powerByTeam[a]);
+
+    let guard = 0;
+    while (sumWins !== targetTotalWins && guard < 40 && rankedIdx.length > 0) {
+      guard += 1;
+      if (sumWins < targetTotalWins) {
+        for (const idx of rankedIdx) {
+          if (integerWins[idx] < 13) {
+            integerWins[idx] += 1;
+            sumWins += 1;
+            if (sumWins === targetTotalWins) break;
+          }
+        }
+      } else {
+        for (let k = rankedIdx.length - 1; k >= 0; k--) {
+          const idx = rankedIdx[k];
+          if (integerWins[idx] > 1) {
+            integerWins[idx] -= 1;
+            sumWins -= 1;
+            if (sumWins === targetTotalWins) break;
+          }
+        }
+      }
+    }
+  }
+
+  const rows: IplPointsTableRow[] = reports.map((r, i) => {
+    const hasSquad = r.squadCount > 0;
+    const won = hasSquad ? integerWins[i] : 0;
+    const played = hasSquad ? 14 : 0;
+    const lost = hasSquad ? played - won : 0;
+    const delta = !hasSquad ? 0 : (powerByTeam[i] - avgPower) * 0.045;
+    const netRunRate = Number(Math.max(-2.4, Math.min(2.4, delta)).toFixed(3));
+    return {
+      position: 0,
+      teamId: r.teamId,
+      teamCode: r.teamCode,
+      teamName: r.teamName,
+      primaryColor: r.primaryColor,
+      played,
+      won,
+      lost,
+      points: won * 2,
+      netRunRate,
+      fantasyScore: r.totalFantasyPoints,
+      fanPulse: r.totalFanPulse,
+    };
+  });
+
+  rows.sort((a, b) => {
+    if (b.points !== a.points) return b.points - a.points;
+    if (b.netRunRate !== a.netRunRate) return b.netRunRate - a.netRunRate;
+    return b.fantasyScore - a.fantasyScore;
+  });
+
+  return rows.map((row, idx) => ({ ...row, position: idx + 1 }));
+}
+
+export function computeFinalAwards(
+  teams: RoomTeam[],
+  purchases: PurchaseRecord[],
+  unsoldPlayers: Player[],
+): FinalAuctionReport {
+  const reports = teams.map((t) => computeTeamStrength(t, purchases));
+  const leaderboard = [...reports].sort((a, b) => {
+    if (b.compositeScore !== a.compositeScore) return b.compositeScore - a.compositeScore;
+    if (b.totalFantasyPoints !== a.totalFantasyPoints) return b.totalFantasyPoints - a.totalFantasyPoints;
+    return b.remainingPurseLakhs - a.remainingPurseLakhs;
+  });
+
+  const activeTeams = leaderboard.filter((r) => r.squadCount > 0);
+  const bestOverallWinner = activeTeams[0] ?? null;
+
+  const fanPulseLeaderboard = [...reports].sort((a, b) => {
+    if (b.totalFanPulse !== a.totalFanPulse) return b.totalFanPulse - a.totalFanPulse;
+    return b.avgFanPulse - a.avgFanPulse;
+  });
+  const hottestFranchise = fanPulseLeaderboard.find((r) => r.squadCount > 0) ?? null;
+
+  const highestFantasySquad =
+    [...activeTeams].sort((a, b) => b.totalFantasyPoints - a.totalFantasyPoints)[0] ?? null;
+  const hottestFanPulseSquad = hottestFranchise;
+
+  const pointsTable = simulatePointsTable(reports);
+
+  const sortedByPriceDesc = [...purchases].sort((a, b) => b.priceLakhs - a.priceLakhs);
+  const mostExpensivePurchase = sortedByPriceDesc[0] ?? null;
+  const cheapestPurchase = sortedByPriceDesc[sortedByPriceDesc.length - 1] ?? null;
+
+  let bestValuePurchase: { purchase: PurchaseRecord; valueRatio: number } | null = null;
+  let biggestSteal: { purchase: PurchaseRecord; fantasyValueScore: number } | null = null;
+  let worstOverpay: { purchase: PurchaseRecord; overpayLakhs: number } | null = null;
+
+  for (const p of purchases) {
+    const ratio = Number(((p.player.overallRating * 100) / Math.max(20, p.priceLakhs)).toFixed(2));
+    if (!bestValuePurchase || ratio > bestValuePurchase.valueRatio) {
+      bestValuePurchase = { purchase: p, valueRatio: ratio };
+    }
+
+    const fp = getPlayerFantasyPoints(p.player);
+    const fantasyValueScore = Math.round((fp * 100) / Math.max(30, p.priceLakhs));
+    if (!biggestSteal || fantasyValueScore > biggestSteal.fantasyValueScore) {
+      biggestSteal = { purchase: p, fantasyValueScore };
+    }
+
+    const fairValueLakhs = Math.max(
+      p.player.basePriceLakhs,
+      Math.round(fp * 0.48 + p.player.starRating * 110),
+    );
+    const overpayLakhs = Math.round(p.priceLakhs - fairValueLakhs);
+    if (!worstOverpay || overpayLakhs > worstOverpay.overpayLakhs) {
+      worstOverpay = { purchase: p, overpayLakhs };
+    }
+  }
+
+  const mostExpensiveUnsold =
+    [...unsoldPlayers].sort((a, b) => b.basePriceLakhs - a.basePriceLakhs)[0] ?? null;
+
+  let biggestOverpayer: { teamName: string; teamCode: string; overpayLakhs: number } | null = null;
+  for (const r of reports) {
+    if (r.squadCount === 0) continue;
+    const expectedLakhs = r.purchases.reduce(
+      (sum, p) => sum + p.player.basePriceLakhs * (1 + p.player.starRating * 0.6),
+      0,
+    );
+    const overpayLakhs = Math.round(r.totalSpentLakhs - expectedLakhs);
+    if (!biggestOverpayer || overpayLakhs > biggestOverpayer.overpayLakhs) {
+      biggestOverpayer = { teamName: r.teamName, teamCode: r.teamCode, overpayLakhs };
+    }
+  }
+
+  const mostDisciplinedTeam =
+    [...activeTeams].sort((a, b) => b.budgetEfficiency - a.budgetEfficiency)[0] ?? null;
+  const mostBankruptTeam =
+    [...activeTeams].sort((a, b) => a.remainingPurseLakhs - b.remainingPurseLakhs)[0] ?? null;
+
+  const botReports = reports.filter((r) => r.ownerType === 'bot');
+  const activeBotReports = botReports.filter((r) => r.squadCount > 0);
+  const humanReports = reports.filter((r) => r.ownerType === 'human');
+
+  const botAwards: FinalAuctionReport['botAwards'] = [];
+  if (activeBotReports.length > 0) {
+    const topBot = [...activeBotReports].sort((a, b) => b.compositeScore - a.compositeScore)[0];
+    if (topBot) {
+      botAwards.push({
+        title: 'Apex Bot Strategist',
+        teamName: topBot.teamName,
+        personality: topBot.botPersonality || 'bot',
+        reason: `Composite score ${topBot.compositeScore}/100 with ${topBot.totalFantasyPoints.toLocaleString()} Fantasy Pts.`,
+      });
+    }
+    const spenderBot = [...activeBotReports].sort((a, b) => b.totalSpentLakhs - a.totalSpentLakhs)[0];
+    if (spenderBot) {
+      botAwards.push({
+        title: 'Biggest Bot Spender',
+        teamName: spenderBot.teamName,
+        personality: spenderBot.botPersonality || 'bot',
+        reason: `Spent ${formatLakhs(spenderBot.totalSpentLakhs)} across ${spenderBot.squadCount} signings.`,
+      });
+    }
+    const frugalBot = [...activeBotReports].sort(
+      (a, b) => b.budgetEfficiency - a.budgetEfficiency,
+    )[0];
+    if (frugalBot) {
+      botAwards.push({
+        title: 'Smartest Bargain Bot',
+        teamName: frugalBot.teamName,
+        personality: frugalBot.botPersonality || 'bot',
+        reason: `Achieved ${frugalBot.budgetEfficiency}/100 purse efficiency.`,
+      });
+    }
+  }
+
+  const humanAvgScore =
+    humanReports.length > 0
+      ? Math.round(humanReports.reduce((s, r) => s + r.compositeScore, 0) / humanReports.length)
+      : 0;
+  const botAvgScore =
+    botReports.length > 0
+      ? Math.round(botReports.reduce((s, r) => s + r.compositeScore, 0) / botReports.length)
+      : 0;
+
+  return {
+    leaderboard,
+    bestOverallWinner,
+    hottestFranchise,
+    fanPulseLeaderboard,
+    pointsTable,
+    biggestSteal,
+    worstOverpay,
+    highestFantasySquad,
+    hottestFanPulseSquad,
+    mostExpensivePurchase,
+    cheapestPurchase,
+    bestValuePurchase,
+    mostExpensiveUnsold,
+    biggestOverpayer,
+    mostDisciplinedTeam,
+    mostBankruptTeam,
+    botAwards,
+    humanVsBot: {
+      humanAvgScore,
+      botAvgScore,
+      humanCount: humanReports.length,
+      botCount: botReports.length,
+      winnerType:
+        humanAvgScore > botAvgScore ? 'human' : botAvgScore > humanAvgScore ? 'bot' : 'tie',
+    },
+  };
+}
+
+export const CSV_TEMPLATE = [
+  'name,country,age,role,battingStyle,bowlingStyle,category,starRating,basePriceLakhs,battingRating,bowlingRating,overallRating',
+  'Sample Batter,India,26,Batter,Right-hand Bat,Right-arm Offbreak,Elite,5,200,92,35,90',
+  'Sample Bowler,Australia,28,Bowler,Left-hand Bat,Left-arm Fast,Premium,4,100,32,88,85',
+  'Sample All-Rounder,India,22,All-Rounder,Right-hand Bat,Right-arm Medium,Base,2,50,74,72,74',
+].join('\n');
+
+const VALID_ROLES: PlayerRole[] = ['Batter', 'Bowler', 'All-Rounder', 'Wicketkeeper'];
+const VALID_CATEGORIES: PlayerCategory[] = ['Elite', 'Premium', 'Base'];
+
+function normalizeRoleLabel(raw: string): PlayerRole {
+  const clean = raw.trim().toLowerCase();
+  if (clean === 'all-rounder' || clean === 'all rounder') return 'All-Rounder';
+  if (clean === 'wicket-keeper' || clean === 'wicketkeeper') return 'Wicketkeeper';
+  if (clean === 'bowler') return 'Bowler';
+  if (clean === 'batter') return 'Batter';
+  return VALID_ROLES.includes(raw as PlayerRole) ? (raw as PlayerRole) : 'Batter';
+}
+
+function parseBasePriceStr(raw: string): number {
+  const clean = raw.trim().toLowerCase();
+  if (clean.includes('cr')) {
+    const num = parseFloat(clean);
+    return Number.isFinite(num) ? Math.max(30, Math.round(num * 100)) : 100;
+  }
+  const num = parseFloat(clean);
+  return Number.isFinite(num) ? Math.max(30, Math.round(num)) : 50;
+}
+
+export function parsePlayersCsv(csvText: string): { players: Player[]; errors: string[] } {
+  const lines = csvText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  if (lines.length < 2) {
+    return { players: [], errors: ['CSV must include a header row and at least one player row.'] };
+  }
+
+  const headers = lines[0].split(',').map((h) => h.trim());
+  const isRichIplSchema = headers.some((h) => h.toLowerCase() === 'player name' || h.toLowerCase() === 't20_matches');
+  const players: Player[] = [];
+  const errors: string[] = [];
+
+  for (let i = 1; i < lines.length; i++) {
+    const cols = lines[i].split(',').map((c) => c.trim());
+    if (cols.length < 6) {
+      errors.push(`Row ${i + 1}: Not enough columns.`);
+      continue;
+    }
+
+    const row: Record<string, string> = {};
+    headers.forEach((h, idx) => {
+      row[h] = cols[idx] ?? '';
+    });
+
+    if (isRichIplSchema) {
+      const name = row['player name'] || cols[0];
+      if (!name) {
+        errors.push(`Row ${i + 1}: Player name is required.`);
+        continue;
+      }
+      const country = row.country || 'India';
+      const role = normalizeRoleLabel(row.role || 'Batter');
+      const battingStyle = row['batting style'] ? `${row['batting style']} Bat` : 'Right-hand Bat';
+      const bowlingStyle = row['bowling-style'] || (role === 'Wicketkeeper' ? 'Wicketkeeper' : 'Right-arm');
+      const basePriceLakhs = parseBasePriceStr(row.baseprice || '50 Lakh');
+      const position = row.position || 'Middle-order';
+      const matches = Number(row.t20_matches) || 0;
+      const runs = Number(row.t20_runs) || 0;
+      const battingAvg = Number(row.t20_bat_avg) || 0;
+      const strikeRate = Number(row.t20_strike_rate) || 0;
+      const wickets = Number(row.t20_wickets) || 0;
+      const economy = Number(row.t20_economy) || 0;
+      const rating = Math.min(99, Math.max(55, Math.round(Number(row.rating) || 76)));
+      const starRating = (rating >= 92 ? 5 : rating >= 84 ? 4 : rating >= 76 ? 3 : rating >= 68 ? 2 : 1) as 1 | 2 | 3 | 4 | 5;
+      const category: PlayerCategory = starRating >= 4 ? 'Elite' : starRating === 3 ? 'Premium' : 'Base';
+      const fantasyPoints = Math.round(
+        runs * 0.085 + wickets * 3.1 + matches * 0.9 + Math.max(0, rating - 55) * 13.5,
+      );
+      const fanPulse = Math.min(100, Math.max(35, Math.round(rating * 0.9)));
+      const setCode: AuctionSetCode =
+        role === 'Batter'
+          ? 'BA1'
+          : role === 'All-Rounder'
+            ? 'AL1'
+            : role === 'Wicketkeeper'
+              ? 'WK1'
+              : 'FA1';
+
+      players.push({
+        id: `csv_${Date.now()}_${i}`,
+        slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '_'),
+        name,
+        country,
+        age: Math.min(39, Math.max(19, Math.round(20 + matches / 25))),
+        role,
+        battingStyle,
+        bowlingStyle,
+        position,
+        category,
+        starRating,
+        basePriceLakhs,
+        battingRating: role === 'Bowler' ? 40 : rating,
+        bowlingRating: role === 'Batter' || role === 'Wicketkeeper' ? 22 : rating,
+        overallRating: rating,
+        setCode,
+        setName: SET_LABELS[setCode],
+        setOrder: SET_DISPLAY_ORDER.indexOf(setCode) + 1,
+        fantasyPoints,
+        fanPulse,
+        fanPulseLabel: getPlayerFanPulseLabel(fanPulse),
+        matches,
+        runs,
+        battingAvg,
+        strikeRate,
+        wickets,
+        economy,
+        rating,
+        isSample: false,
+      });
+      continue;
+    }
+
+    const name = row.name || cols[0];
+    const country = row.country || cols[1] || 'India';
+    const age = Number(row.age || cols[2] || 25);
+    const role = normalizeRoleLabel(row.role || cols[3] || 'Batter');
+    const battingStyle = row.battingStyle || cols[4] || 'Right-hand Bat';
+    const bowlingStyle = row.bowlingStyle || cols[5] || 'Right-arm Medium';
+    const categoryRaw = (row.category || cols[6] || 'Base') as PlayerCategory;
+    const category: PlayerCategory = VALID_CATEGORIES.includes(categoryRaw) ? categoryRaw : 'Base';
+    const starRaw = Number(row.starRating || cols[7] || 3);
+    const starRating = Math.min(5, Math.max(1, Math.round(starRaw))) as 1 | 2 | 3 | 4 | 5;
+    const basePriceLakhs = Math.max(20, Math.round(Number(row.basePriceLakhs || cols[8] || 50)));
+    const battingRating = Math.min(99, Math.max(10, Math.round(Number(row.battingRating || cols[9] || 70))));
+    const bowlingRating = Math.min(99, Math.max(10, Math.round(Number(row.bowlingRating || cols[10] || 60))));
+    const overallRating = Math.min(
+      99,
+      Math.max(10, Math.round(Number(row.overallRating || cols[11] || Math.round((battingRating + bowlingRating) / 2)))),
+    );
+
+    if (!name) {
+      errors.push(`Row ${i + 1}: Player name is required.`);
+      continue;
+    }
+
+    const setCode: AuctionSetCode =
+      starRating === 5
+        ? 'M1'
+        : role === 'Batter'
+          ? 'BA1'
+          : role === 'All-Rounder'
+            ? 'AL1'
+            : role === 'Wicketkeeper'
+              ? 'WK1'
+              : 'FA1';
+    const fantasyPoints = Math.round(overallRating * 14 + starRating * 95);
+    const fanPulse = Math.min(100, Math.max(35, Math.round(overallRating * 0.85 + starRating * 2)));
+
+    players.push({
+      id: `csv_${Date.now()}_${i}`,
+      name,
+      country,
+      age: Number.isFinite(age) ? age : 25,
+      role,
+      battingStyle,
+      bowlingStyle,
+      category,
+      starRating,
+      basePriceLakhs,
+      battingRating,
+      bowlingRating,
+      overallRating,
+      setCode,
+      setName: SET_LABELS[setCode],
+      setOrder: SET_DISPLAY_ORDER.indexOf(setCode) + 1,
+      fantasyPoints,
+      fanPulse,
+      fanPulseLabel: getPlayerFanPulseLabel(fanPulse),
+      isSample: false,
+    });
+  }
+
+  return { players, errors };
+}
+
+export function exportPlayersCsv(players: Player[]): string {
+  const header =
+    'name,country,age,role,battingStyle,bowlingStyle,category,starRating,basePriceLakhs,battingRating,bowlingRating,overallRating,setCode,fantasyPoints,fanPulse';
+  const rows = players.map((p) =>
+    [
+      p.name.replace(/,/g, ' '),
+      p.country.replace(/,/g, ' '),
+      p.age,
+      p.role,
+      p.battingStyle.replace(/,/g, ' '),
+      p.bowlingStyle.replace(/,/g, ' '),
+      p.category,
+      p.starRating,
+      p.basePriceLakhs,
+      p.battingRating,
+      p.bowlingRating,
+      p.overallRating,
+      p.setCode ?? 'BA1',
+      getPlayerFantasyPoints(p),
+      getPlayerFanPulse(p),
+    ].join(','),
+  );
+  return [header, ...rows].join('\n');
+}

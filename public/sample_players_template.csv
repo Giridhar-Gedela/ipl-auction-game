@@ -1,0 +1,4 @@
+name,country,age,role,battingStyle,bowlingStyle,category,starRating,basePriceLakhs,battingRating,bowlingRating,overallRating
+Sample Batter,India,26,Batter,Right-hand Bat,Right-arm Offbreak,Elite,5,200,92,35,90
+Sample Bowler,Australia,28,Bowler,Left-hand Bat,Left-arm Fast,Premium,4,100,32,88,85
+Sample All-Rounder,India,22,All-Rounder,Right-hand Bat,Right-arm Medium,Base,2,40,74,72,74

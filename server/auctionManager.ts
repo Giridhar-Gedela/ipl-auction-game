@@ -1,0 +1,1119 @@
+import crypto from 'node:crypto';
+import type { WebSocket } from 'ws';
+import type {
+  AuctionRoom,
+  AuctionSettings,
+  AuthUser,
+  BidRecord,
+  BotDifficulty,
+  BotPersonality,
+  CommentaryEventType,
+  CommentaryLine,
+  Player,
+  PurchaseRecord,
+  RoomMode,
+  RoomPrivacy,
+} from '../shared/types';
+import { createInitialTeams } from '../shared/teams';
+import { decideBotBid } from '../src/game/botEngine';
+import {
+  CommentaryEngine,
+  normalizeIntensity,
+  normalizeLanguage,
+} from '../src/game/commentaryEngine';
+import {
+  buildNonRepeatingAuctionSequence,
+  computeFinalAwards,
+  DEFAULT_AUCTION_SETTINGS,
+  formatLakhs,
+  validateBid,
+} from '../src/game/rules';
+import { store } from './store';
+import {
+  syncAuctionResultToSupabase,
+  syncPurchaseToSupabase,
+} from './supabaseServer';
+
+interface ClientConnection {
+  ws: WebSocket;
+  userId: string;
+  roomCode: string | null;
+}
+
+const BOT_PERSONALITIES: BotPersonality[] = [
+  'taklu_uncle',
+  'panic_buyer',
+  'budget_miser',
+  'fanboy',
+];
+
+const NATIONALITIES = ['India', 'Australia', 'England', 'South Africa', 'New Zealand', 'West Indies'];
+
+export class AuctionManager {
+  private clients = new Set<ClientConnection>();
+  private commentaryEngines = new Map<string, CommentaryEngine>();
+  private lastBotTickByRoom = new Map<string, number>();
+  private lastIdleBanterByRoom = new Map<string, number>();
+  private roomLocks = new Set<string>();
+
+  constructor() {
+    // Recover any rooms that were live if server restarted: pause safely so players can resume
+    for (const room of store.getRooms()) {
+      if (room.auctionState.status === 'live') {
+        room.auctionState.status = 'paused';
+        room.auctionState.remainingMsWhenPaused = Math.max(
+          3000,
+          room.auctionState.deadlineAt - Date.now(),
+        );
+        room.auctionState.lastEventMessage = 'Server resumed — auction safely paused until host resumes.';
+      }
+    }
+
+    // Authoritative 250ms tick loop for countdowns, Going Once/Twice/Sold/Unsold, and Server-Side Bots
+    const tickTimer = setInterval(() => {
+      this.tickAllRooms();
+    }, 250);
+    tickTimer.unref?.();
+  }
+
+  private getCommentaryEngine(roomId: string): CommentaryEngine {
+    let eng = this.commentaryEngines.get(roomId);
+    if (!eng) {
+      eng = new CommentaryEngine();
+      this.commentaryEngines.set(roomId, eng);
+    }
+    return eng;
+  }
+
+  public registerClient(ws: WebSocket, userId: string): ClientConnection {
+    const conn: ClientConnection = { ws, userId, roomCode: null };
+    this.clients.add(conn);
+    return conn;
+  }
+
+  public unregisterClient(conn: ClientConnection) {
+    this.clients.delete(conn);
+    if (conn.roomCode) {
+      const room = store.getRoomByCode(conn.roomCode);
+      if (room) {
+        const stillConnected = Array.from(this.clients).some(
+          (c) => c.roomCode === conn.roomCode && c.userId === conn.userId,
+        );
+        if (!stillConnected) {
+          const member = room.members.find((m) => m.userId === conn.userId);
+          if (member) member.connected = false;
+          for (const t of room.teams) {
+            if (t.ownerUserId === conn.userId) t.connected = false;
+          }
+          this.broadcastRoomState(room);
+        }
+      }
+    }
+  }
+
+  public joinClientToRoom(conn: ClientConnection, roomCode: string) {
+    const upper = roomCode.trim().toUpperCase();
+    conn.roomCode = upper;
+    const room = store.getRoomByCode(upper);
+    if (!room) return;
+    const member = room.members.find((m) => m.userId === conn.userId);
+    if (member) member.connected = true;
+    for (const t of room.teams) {
+      if (t.ownerUserId === conn.userId) t.connected = true;
+    }
+    this.broadcastRoomState(room);
+  }
+
+  private broadcast(roomCode: string, payload: unknown) {
+    const raw = JSON.stringify(payload);
+    for (const c of this.clients) {
+      if (c.roomCode === roomCode && c.ws.readyState === 1) {
+        c.ws.send(raw);
+      }
+    }
+  }
+
+  public broadcastRoomState(room: AuctionRoom, soundCue?: string, fxTier?: '15cr' | '20cr' | '25cr') {
+    room.updatedAt = Date.now();
+    store.saveRoom(room);
+    this.broadcast(room.code, {
+      type: 'room:state',
+      room,
+      serverNow: Date.now(),
+      soundCue,
+      fxTier,
+    });
+  }
+
+  private appendCommentary(
+    room: AuctionRoom,
+    eventType: CommentaryEventType,
+    ctx: {
+      playerName?: string;
+      teamName?: string;
+      teamCode?: string;
+      bidAmountCr?: string;
+      basePriceCr?: string;
+      remainingBudgetCr?: string;
+      outbidByCr?: string;
+      bidderName?: string;
+      previousBidderName?: string;
+      squadCount?: number;
+      isBot?: boolean;
+    },
+  ): { hasGuest: boolean } {
+    const engine = this.getCommentaryEngine(room.id);
+    const lines: CommentaryLine[] = engine.generateLines({
+      eventType,
+      context: ctx,
+      characterMode: 'all',
+      language: room.settings.commentaryLanguage,
+      intensity: room.settings.commentaryIntensity,
+    });
+    if (lines.length === 0) return { hasGuest: false };
+
+    room.commentary.unshift(...lines.reverse());
+    if (room.commentary.length > 120) {
+      room.commentary = room.commentary.slice(0, 120);
+    }
+    return { hasGuest: lines.some((l) => Boolean(l.isGuest)) };
+  }
+
+  private generateRoomCode(): string {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = '';
+    for (let i = 0; i < 6; i++) {
+      code += chars[Math.floor(Math.random() * chars.length)];
+    }
+    if (store.getRoomByCode(code)) return this.generateRoomCode();
+    return code;
+  }
+
+  public createRoom(params: {
+    user: AuthUser;
+    name: string;
+    mode: RoomMode;
+    privacy: RoomPrivacy;
+    botCount?: number;
+    botDifficulty?: BotDifficulty;
+    randomBotPersonalities?: boolean;
+    settings?: Partial<AuctionSettings>;
+    players?: Player[];
+    previousSequenceHash?: string;
+  }): AuctionRoom {
+    const mergedSettings: AuctionSettings = {
+      ...DEFAULT_AUCTION_SETTINGS,
+      ...(params.settings ?? {}),
+    };
+    const normLang = normalizeLanguage(mergedSettings.commentaryLanguage);
+    const normIntensity = normalizeIntensity(mergedSettings.commentaryIntensity, normLang);
+    const settings: AuctionSettings = {
+      ...mergedSettings,
+      commentaryLanguage: normLang,
+      commentaryIntensity: normIntensity,
+      commentaryCharacter: 'all',
+    };
+
+    const teams = createInitialTeams(settings.startingPurseLakhs);
+    // Assign host to Team 0 immediately
+    teams[0].ownerType = 'human';
+    teams[0].ownerUserId = params.user.id;
+    teams[0].ownerName = params.user.username;
+    teams[0].connected = true;
+
+    const botCount =
+      params.mode === 'solo'
+        ? Math.min(9, Math.max(1, params.botCount ?? 9))
+        : Math.min(9, Math.max(0, params.botCount ?? 5));
+
+    const difficulty: BotDifficulty = params.botDifficulty ?? 'medium';
+
+    for (let i = 1; i <= botCount && i < teams.length; i++) {
+      const personality = params.randomBotPersonalities
+        ? BOT_PERSONALITIES[Math.floor(Math.random() * BOT_PERSONALITIES.length)]
+        : BOT_PERSONALITIES[(i - 1) % BOT_PERSONALITIES.length];
+
+      teams[i].ownerType = 'bot';
+      teams[i].ownerUserId = `bot_${teams[i].code.toLowerCase()}`;
+      teams[i].ownerName = `${teams[i].code} Bot`;
+      teams[i].connected = true;
+      teams[i].botProfile = {
+        personality,
+        difficulty,
+        thinkingDelayMs: settings.botThinkingDelayMs,
+        favoriteNationality: NATIONALITIES[(i - 1) % NATIONALITIES.length],
+      };
+    }
+
+    const rawPool =
+      params.players && params.players.length > 0
+        ? [...params.players]
+        : [...store.getCustomPlayerPool()];
+
+    const blockedHashes = [
+      ...store.getRecentSequenceHashes(),
+      ...(params.previousSequenceHash ? [params.previousSequenceHash] : []),
+    ];
+    const sequenced = buildNonRepeatingAuctionSequence(rawPool, blockedHashes);
+    const pool = sequenced.players;
+    store.recordSequenceHash(sequenced.sequenceHash);
+
+    const now = Date.now();
+    const room: AuctionRoom = {
+      id: `rm_${crypto.randomUUID()}`,
+      code: this.generateRoomCode(),
+      name: params.name.trim() || `${params.user.username}'s Mega Auction`,
+      mode: params.mode,
+      privacy: params.privacy,
+      hostUserId: params.user.id,
+      hostUsername: params.user.username,
+      settings,
+      teams,
+      players: pool,
+      sequenceHash: sequenced.sequenceHash,
+      members: [
+        {
+          userId: params.user.id,
+          username: params.user.username,
+          teamId: teams[0].id,
+          connected: true,
+          isHost: true,
+          joinedAt: now,
+        },
+      ],
+      auctionState: {
+        status: 'lobby',
+        phase: 'bidding',
+        currentPlayerIndex: 0,
+        currentPlayer: pool[0] ?? null,
+        currentBidLakhs: 0,
+        highestBidderTeamId: null,
+        highestBidderTeamCode: null,
+        highestBidderName: null,
+        bidCountOnCurrentPlayer: 0,
+        distinctBiddersOnCurrentPlayer: [],
+        phaseStartedAt: now,
+        deadlineAt: now + settings.timerSeconds * 1000,
+        remainingMsWhenPaused: null,
+        unsoldPlayerIds: [],
+        lastEventMessage: 'Room created. Waiting for host to start the Mega Auction.',
+        sequenceId: 1,
+      },
+      bids: [],
+      purchases: [],
+      commentary: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    store.saveRoom(room);
+    return room;
+  }
+
+  public joinRoom(code: string, user: AuthUser): AuctionRoom {
+    const room = store.getRoomByCode(code);
+    if (!room) {
+      throw new Error('Room not found. Double-check the 6-character room code.');
+    }
+    const existing = room.members.find((m) => m.userId === user.id);
+    if (!existing) {
+      room.members.push({
+        userId: user.id,
+        username: user.username,
+        teamId: null,
+        connected: true,
+        isHost: room.hostUserId === user.id,
+        joinedAt: Date.now(),
+      });
+    } else {
+      existing.connected = true;
+      existing.username = user.username;
+    }
+    this.broadcastRoomState(room);
+    return room;
+  }
+
+  public selectHumanTeam(roomCode: string, user: AuthUser, teamId: string): AuctionRoom {
+    const room = store.getRoomByCode(roomCode);
+    if (!room) throw new Error('Room not found.');
+
+    const targetTeam = room.teams.find((t) => t.id === teamId);
+    if (!targetTeam) throw new Error('Team not found.');
+
+    if (targetTeam.ownerType === 'human' && targetTeam.ownerUserId !== user.id) {
+      throw new Error(`${targetTeam.name} is already controlled by ${targetTeam.ownerName}.`);
+    }
+    if (targetTeam.ownerType === 'bot' && room.hostUserId !== user.id) {
+      throw new Error(`${targetTeam.name} is currently assigned to a Bot. Ask the Host to free it.`);
+    }
+
+    // Release user's previous team if switching in lobby
+    for (const t of room.teams) {
+      if (t.ownerUserId === user.id && t.id !== teamId) {
+        t.ownerType = 'empty';
+        t.ownerUserId = null;
+        t.ownerName = 'Open Franchise';
+        t.connected = false;
+      }
+    }
+
+    targetTeam.ownerType = 'human';
+    targetTeam.ownerUserId = user.id;
+    targetTeam.ownerName = user.username;
+    targetTeam.botProfile = null;
+    targetTeam.connected = true;
+
+    const member = room.members.find((m) => m.userId === user.id);
+    if (member) member.teamId = targetTeam.id;
+
+    this.broadcastRoomState(room);
+    return room;
+  }
+
+  public configureTeamSlot(
+    roomCode: string,
+    hostUserId: string,
+    teamId: string,
+    payload: {
+      ownerType: 'bot' | 'empty';
+      personality?: BotPersonality;
+      difficulty?: BotDifficulty;
+    },
+  ): AuctionRoom {
+    const room = store.getRoomByCode(roomCode);
+    if (!room) throw new Error('Room not found.');
+    if (room.hostUserId !== hostUserId) throw new Error('Only the room host can configure teams.');
+
+    const team = room.teams.find((t) => t.id === teamId);
+    if (!team) throw new Error('Team not found.');
+    if (team.ownerType === 'human' && team.ownerUserId === hostUserId) {
+      throw new Error('Host cannot overwrite their own active team with a bot.');
+    }
+
+    if (team.ownerType === 'human' && team.ownerUserId) {
+      const m = room.members.find((mem) => mem.userId === team.ownerUserId);
+      if (m) m.teamId = null;
+    }
+
+    if (payload.ownerType === 'empty') {
+      team.ownerType = 'empty';
+      team.ownerUserId = null;
+      team.ownerName = 'Open Franchise';
+      team.botProfile = null;
+      team.connected = false;
+    } else {
+      const personality = payload.personality ?? 'taklu_uncle';
+      const difficulty = payload.difficulty ?? 'medium';
+      team.ownerType = 'bot';
+      team.ownerUserId = `bot_${team.code.toLowerCase()}`;
+      team.ownerName = `${team.code} Bot`;
+      team.connected = true;
+      team.botProfile = {
+        personality,
+        difficulty,
+        thinkingDelayMs: room.settings.botThinkingDelayMs,
+        favoriteNationality: NATIONALITIES[Math.floor(Math.random() * NATIONALITIES.length)],
+      };
+    }
+
+    this.broadcastRoomState(room);
+    return room;
+  }
+
+  public updateSettings(
+    roomCode: string,
+    hostUserId: string,
+    partial: Partial<AuctionSettings>,
+  ): AuctionRoom {
+    const room = store.getRoomByCode(roomCode);
+    if (!room) throw new Error('Room not found.');
+    if (room.hostUserId !== hostUserId) throw new Error('Only the host can update settings.');
+
+    if (
+      room.auctionState.status !== 'lobby' &&
+      partial.showPlayerStatsDuringBidding !== undefined &&
+      Boolean(partial.showPlayerStatsDuringBidding) !==
+        (room.settings.showPlayerStatsDuringBidding !== false)
+    ) {
+      throw new Error('Player stats visibility is locked once the auction has started.');
+    }
+
+    const prevPurse = room.settings.startingPurseLakhs;
+    const merged: AuctionSettings = { ...room.settings, ...partial };
+    const normLang = normalizeLanguage(merged.commentaryLanguage);
+    const normIntensity = normalizeIntensity(merged.commentaryIntensity, normLang);
+    merged.commentaryLanguage = normLang;
+    merged.commentaryIntensity = normIntensity;
+    merged.commentaryCharacter = 'all';
+    if (typeof merged.showPlayerStatsDuringBidding !== 'boolean') {
+      merged.showPlayerStatsDuringBidding = room.settings.showPlayerStatsDuringBidding !== false;
+    }
+    room.settings = merged;
+
+    // If still in lobby and starting purse changed, sync team purses
+    if (
+      room.auctionState.status === 'lobby' &&
+      partial.startingPurseLakhs &&
+      partial.startingPurseLakhs !== prevPurse
+    ) {
+      for (const t of room.teams) {
+        t.purseLakhs = room.settings.startingPurseLakhs;
+        t.startingPurseLakhs = room.settings.startingPurseLakhs;
+      }
+    }
+
+    for (const t of room.teams) {
+      if (t.botProfile && partial.botThinkingDelayMs) {
+        t.botProfile.thinkingDelayMs = partial.botThinkingDelayMs;
+      }
+    }
+
+    this.broadcastRoomState(room);
+    return room;
+  }
+
+  public updateRoomPlayers(roomCode: string, hostUserId: string, players: Player[]): AuctionRoom {
+    const room = store.getRoomByCode(roomCode);
+    if (!room) throw new Error('Room not found.');
+    if (room.hostUserId !== hostUserId) throw new Error('Only the host can update the player pool.');
+    if (players.length === 0) throw new Error('Player pool cannot be empty.');
+
+    if (room.auctionState.status === 'lobby') {
+      const blocked = [
+        ...store.getRecentSequenceHashes(),
+        ...(room.sequenceHash ? [room.sequenceHash] : []),
+      ];
+      const sequenced = buildNonRepeatingAuctionSequence(players, blocked);
+      room.players = sequenced.players;
+      room.sequenceHash = sequenced.sequenceHash;
+      store.recordSequenceHash(sequenced.sequenceHash);
+      room.auctionState.currentPlayerIndex = 0;
+      room.auctionState.currentPlayer = sequenced.players[0];
+    } else {
+      room.players = players;
+    }
+    this.broadcastRoomState(room);
+    return room;
+  }
+
+  public startAuction(roomCode: string, hostUserId: string): AuctionRoom {
+    const room = store.getRoomByCode(roomCode);
+    if (!room) throw new Error('Room not found.');
+    if (room.hostUserId !== hostUserId) throw new Error('Only the host can start the auction.');
+    if (room.players.length === 0) throw new Error('Add players before starting the auction.');
+
+    const now = Date.now();
+    // Auto-fill any empty teams with balanced bots if host starts immediately so all 10 teams participate
+    for (let i = 0; i < room.teams.length; i++) {
+      const t = room.teams[i];
+      if (t.ownerType === 'empty') {
+        t.ownerType = 'bot';
+        t.ownerUserId = `bot_${t.code.toLowerCase()}`;
+        t.ownerName = `${t.code} Bot`;
+        t.connected = true;
+        t.botProfile = {
+          personality: BOT_PERSONALITIES[i % BOT_PERSONALITIES.length],
+          difficulty: 'medium',
+          thinkingDelayMs: room.settings.botThinkingDelayMs,
+          favoriteNationality: NATIONALITIES[i % NATIONALITIES.length],
+        };
+      }
+      t.passedCurrentPlayer = false;
+    }
+
+    room.auctionState = {
+      status: 'live',
+      phase: 'bidding',
+      currentPlayerIndex: 0,
+      currentPlayer: room.players[0],
+      currentBidLakhs: 0,
+      highestBidderTeamId: null,
+      highestBidderTeamCode: null,
+      highestBidderName: null,
+      bidCountOnCurrentPlayer: 0,
+      distinctBiddersOnCurrentPlayer: [],
+      phaseStartedAt: now,
+      deadlineAt: now + room.settings.timerSeconds * 1000,
+      remainingMsWhenPaused: null,
+      unsoldPlayerIds: [],
+      lastEventMessage: `Mega Auction Started! ${room.players[0].name} is on the block.`,
+      sequenceId: room.auctionState.sequenceId + 1,
+    };
+
+    this.appendCommentary(room, 'AUCTION_START', {
+      playerName: room.players[0].name,
+      basePriceCr: formatLakhs(room.players[0].basePriceLakhs),
+    });
+    this.appendCommentary(room, 'PLAYER_ENTER', {
+      playerName: room.players[0].name,
+      basePriceCr: formatLakhs(room.players[0].basePriceLakhs),
+    });
+
+    this.broadcastRoomState(room, 'auction_start');
+    return room;
+  }
+
+  public pauseAuction(roomCode: string, hostUserId: string): AuctionRoom {
+    const room = store.getRoomByCode(roomCode);
+    if (!room) throw new Error('Room not found.');
+    if (room.hostUserId !== hostUserId) throw new Error('Only the host can pause the auction.');
+    if (room.auctionState.status !== 'live') return room;
+
+    room.auctionState.status = 'paused';
+    room.auctionState.remainingMsWhenPaused = Math.max(
+      1500,
+      room.auctionState.deadlineAt - Date.now(),
+    );
+    room.auctionState.lastEventMessage = 'Auction paused by Host.';
+    this.broadcastRoomState(room);
+    return room;
+  }
+
+  public resumeAuction(roomCode: string, hostUserId: string): AuctionRoom {
+    const room = store.getRoomByCode(roomCode);
+    if (!room) throw new Error('Room not found.');
+    if (room.hostUserId !== hostUserId) throw new Error('Only the host can resume the auction.');
+    if (room.auctionState.status !== 'paused') return room;
+
+    const now = Date.now();
+    const remain = room.auctionState.remainingMsWhenPaused ?? room.settings.timerSeconds * 1000;
+    room.auctionState.status = 'live';
+    room.auctionState.deadlineAt = now + remain;
+    room.auctionState.remainingMsWhenPaused = null;
+    room.auctionState.lastEventMessage = 'Auction resumed by Host!';
+    this.broadcastRoomState(room);
+    return room;
+  }
+
+  public restartAuction(roomCode: string, hostUserId: string): AuctionRoom {
+    const room = store.getRoomByCode(roomCode);
+    if (!room) throw new Error('Room not found.');
+    if (room.hostUserId !== hostUserId) throw new Error('Only the host can restart the auction.');
+
+    const blocked = [
+      ...store.getRecentSequenceHashes(),
+      ...(room.sequenceHash ? [room.sequenceHash] : []),
+    ];
+    const sequenced = buildNonRepeatingAuctionSequence(room.players, blocked);
+    room.players = sequenced.players;
+    room.sequenceHash = sequenced.sequenceHash;
+    store.recordSequenceHash(sequenced.sequenceHash);
+
+    for (const t of room.teams) {
+      t.purseLakhs = room.settings.startingPurseLakhs;
+      t.startingPurseLakhs = room.settings.startingPurseLakhs;
+      t.passedCurrentPlayer = false;
+    }
+    room.bids = [];
+    room.purchases = [];
+    room.commentary = [];
+    const now = Date.now();
+    room.auctionState = {
+      status: 'live',
+      phase: 'bidding',
+      currentPlayerIndex: 0,
+      currentPlayer: room.players[0] ?? null,
+      currentBidLakhs: 0,
+      highestBidderTeamId: null,
+      highestBidderTeamCode: null,
+      highestBidderName: null,
+      bidCountOnCurrentPlayer: 0,
+      distinctBiddersOnCurrentPlayer: [],
+      phaseStartedAt: now,
+      deadlineAt: now + room.settings.timerSeconds * 1000,
+      remainingMsWhenPaused: null,
+      unsoldPlayerIds: [],
+      lastEventMessage: 'Auction restarted with fresh set sequence by Host!',
+      sequenceId: room.auctionState.sequenceId + 1,
+    };
+
+    this.appendCommentary(room, 'AUCTION_START', {
+      playerName: room.players[0]?.name,
+      basePriceCr: room.players[0] ? formatLakhs(room.players[0].basePriceLakhs) : undefined,
+    });
+    this.broadcastRoomState(room, 'auction_start');
+    return room;
+  }
+
+  public endAuctionEarly(roomCode: string, hostUserId: string): AuctionRoom {
+    const room = store.getRoomByCode(roomCode);
+    if (!room) throw new Error('Room not found.');
+    if (room.hostUserId !== hostUserId) throw new Error('Only the host can finish the auction.');
+
+    room.auctionState.status = 'finished';
+    room.auctionState.lastEventMessage = 'Auction concluded by Host. Final leaderboard ready!';
+    this.appendCommentary(room, 'SQUAD_COMPLETE', {
+      squadCount: room.purchases.length,
+    });
+    this.syncFinalResult(room);
+    this.broadcastRoomState(room, 'auction_finish');
+    return room;
+  }
+
+  private syncFinalResult(room: AuctionRoom) {
+    const soldIds = new Set(room.purchases.map((p) => p.playerId));
+    const unsoldPlayers = room.players.filter((p) => !soldIds.has(p.id));
+    const report = computeFinalAwards(room.teams, room.purchases, unsoldPlayers);
+    void syncAuctionResultToSupabase(room, report);
+  }
+
+  public skipOrUnsoldCurrent(roomCode: string, hostUserId: string, markUnsold: boolean): AuctionRoom {
+    const room = store.getRoomByCode(roomCode);
+    if (!room) throw new Error('Room not found.');
+    if (room.hostUserId !== hostUserId) throw new Error('Only the host can skip or mark unsold.');
+    if (room.auctionState.status !== 'live' && room.auctionState.status !== 'paused') return room;
+
+    const current = room.auctionState.currentPlayer;
+    if (markUnsold && current && !room.auctionState.unsoldPlayerIds.includes(current.id)) {
+      room.auctionState.unsoldPlayerIds.push(current.id);
+      const isStar = current.starRating >= 4 || current.basePriceLakhs >= 150;
+      this.appendCommentary(room, isStar ? 'UNSOLD_STAR' : 'UNSOLD', {
+        playerName: current.name,
+        basePriceCr: formatLakhs(current.basePriceLakhs),
+      });
+    }
+
+    this.advanceToNextPlayer(room, markUnsold ? `${current?.name ?? 'Player'} marked UNSOLD by Host.` : `Skipped ${current?.name ?? 'player'}.`);
+    this.broadcastRoomState(room, markUnsold ? 'unsold' : undefined);
+    return room;
+  }
+
+  public passCurrentPlayer(roomCode: string, userId: string): AuctionRoom {
+    const room = store.getRoomByCode(roomCode);
+    if (!room) throw new Error('Room not found.');
+    const team = room.teams.find((t) => t.ownerType === 'human' && t.ownerUserId === userId);
+    if (!team) throw new Error('You do not control a team in this room.');
+    if (room.auctionState.highestBidderTeamId === team.id) {
+      throw new Error('Cannot pass while holding the highest bid.');
+    }
+
+    team.passedCurrentPlayer = true;
+    room.auctionState.lastEventMessage = `${team.code} passed on ${room.auctionState.currentPlayer?.name ?? 'player'}.`;
+    this.broadcastRoomState(room);
+    return room;
+  }
+
+  public placeBid(params: {
+    roomCode: string;
+    teamId: string;
+    amountLakhs: number;
+    actorUserId?: string;
+    isBot?: boolean;
+  }): AuctionRoom {
+    const { roomCode, teamId, amountLakhs, actorUserId, isBot } = params;
+    const room = store.getRoomByCode(roomCode);
+    if (!room) throw new Error('Room not found.');
+
+    if (this.roomLocks.has(room.id)) {
+      throw new Error('Another bid is settling right now. Try again!');
+    }
+    this.roomLocks.add(room.id);
+
+    try {
+      const team = room.teams.find((t) => t.id === teamId);
+      if (!isBot && actorUserId && team?.ownerUserId !== actorUserId) {
+        throw new Error('You can only bid for your assigned franchise.');
+      }
+
+      const check = validateBid({
+        team,
+        player: room.auctionState.currentPlayer,
+        bidAmountLakhs: amountLakhs,
+        auctionState: room.auctionState,
+        settings: room.settings,
+        purchases: room.purchases,
+      });
+
+      if (!check.valid || !team || !room.auctionState.currentPlayer) {
+        throw new Error(check.reason ?? 'Bid rejected.');
+      }
+
+      const now = Date.now();
+      const prevAmount = room.auctionState.currentBidLakhs;
+      const prevTeamId = room.auctionState.highestBidderTeamId;
+      const prevBidderName = room.auctionState.highestBidderName;
+      const wasLastMinute = room.auctionState.deadlineAt - now <= 2500 && prevTeamId !== null;
+      const player = room.auctionState.currentPlayer;
+
+      // Record bid
+      const bidRecord: BidRecord = {
+        id: `bid_${crypto.randomUUID()}`,
+        roomId: room.id,
+        playerId: player.id,
+        playerName: player.name,
+        teamId: team.id,
+        teamCode: team.code,
+        teamName: team.name,
+        bidderName: team.ownerName,
+        isBot: Boolean(isBot),
+        amountLakhs,
+        previousAmountLakhs: prevAmount,
+        createdAt: now,
+      };
+      room.bids.unshift(bidRecord);
+      if (room.bids.length > 250) room.bids = room.bids.slice(0, 250);
+
+      // Update auction state & reset timer cleanly (cancels Going Once/Twice)
+      room.auctionState.currentBidLakhs = amountLakhs;
+      room.auctionState.highestBidderTeamId = team.id;
+      room.auctionState.highestBidderTeamCode = team.code;
+      room.auctionState.highestBidderName = team.ownerName;
+      room.auctionState.bidCountOnCurrentPlayer += 1;
+      if (!room.auctionState.distinctBiddersOnCurrentPlayer.includes(team.id)) {
+        room.auctionState.distinctBiddersOnCurrentPlayer.push(team.id);
+      }
+      room.auctionState.phase = 'bidding';
+      room.auctionState.phaseStartedAt = now;
+      room.auctionState.deadlineAt = now + room.settings.timerSeconds * 1000;
+      room.auctionState.sequenceId += 1;
+      room.auctionState.lastEventMessage = `${team.code} bid ${formatLakhs(amountLakhs)} for ${player.name}`;
+      team.passedCurrentPlayer = false;
+
+      // Determine commentary event & visual/sound cues
+      let soundCue = 'bid';
+      let fxTier: '15cr' | '20cr' | '25cr' | undefined;
+      let cmtEvent: CommentaryEventType = 'BID';
+      const bidJump = prevAmount > 0 ? amountLakhs - prevAmount : amountLakhs - player.basePriceLakhs;
+
+      if (amountLakhs >= 2500 && prevAmount < 2500) {
+        cmtEvent = 'ABOVE_25CR';
+        soundCue = 'mass_drum';
+        fxTier = '25cr';
+      } else if (amountLakhs >= 2000 && prevAmount < 2000) {
+        cmtEvent = 'ABOVE_20CR';
+        soundCue = 'shock';
+        fxTier = '20cr';
+      } else if (amountLakhs >= 1500 && prevAmount < 1500) {
+        cmtEvent = 'ABOVE_15CR';
+        soundCue = 'high_bid';
+        fxTier = '15cr';
+      } else if (amountLakhs >= 1000 && prevAmount < 1000) {
+        cmtEvent = 'ABOVE_10CR';
+        soundCue = 'high_bid';
+      } else if (amountLakhs >= 500 && prevAmount < 500) {
+        cmtEvent = 'ABOVE_5CR';
+        soundCue = 'high_bid';
+      } else if (wasLastMinute) {
+        cmtEvent = 'LAST_MINUTE_BID';
+        soundCue = 'shock';
+      } else if (prevAmount === 0) {
+        cmtEvent = isBot && bidJump >= 100 ? 'BOT_SURPRISE_BID' : 'FIRST_BID';
+      } else if (bidJump >= 200) {
+        cmtEvent = 'AGGRESSIVE_BID';
+        soundCue = 'high_bid';
+      } else if (isBot && (bidJump >= 100 || Math.random() < 0.28)) {
+        cmtEvent = 'BOT_SURPRISE_BID';
+      } else if (
+        room.auctionState.distinctBiddersOnCurrentPlayer.length >= 3 &&
+        Math.random() < 0.55
+      ) {
+        cmtEvent = 'MULTIPLE_TEAMS';
+        soundCue = 'high_bid';
+      } else if (
+        room.auctionState.bidCountOnCurrentPlayer >= 5 &&
+        room.auctionState.distinctBiddersOnCurrentPlayer.length >= 2 &&
+        Math.random() < 0.5
+      ) {
+        cmtEvent = 'BIDDING_WAR';
+        soundCue = 'high_bid';
+      } else if (prevTeamId && prevTeamId !== team.id && Math.random() < 0.35) {
+        cmtEvent = 'OUTBID';
+      } else if (amountLakhs >= 1200 && Math.random() < 0.2) {
+        cmtEvent = 'MOVIE_MEME';
+      }
+
+      const cmtMeta = this.appendCommentary(room, cmtEvent, {
+        playerName: player.name,
+        teamName: team.name,
+        teamCode: team.code,
+        bidAmountCr: formatLakhs(amountLakhs),
+        basePriceCr: formatLakhs(player.basePriceLakhs),
+        remainingBudgetCr: formatLakhs(team.purseLakhs - amountLakhs),
+        outbidByCr: formatLakhs(amountLakhs - prevAmount),
+        bidderName: team.ownerName,
+        previousBidderName: prevBidderName ?? 'rival',
+        isBot,
+      });
+
+      if (cmtMeta.hasGuest && soundCue === 'bid') {
+        soundCue = 'guest_entry';
+      }
+
+      this.broadcastRoomState(room, soundCue, fxTier);
+      return room;
+    } finally {
+      this.roomLocks.delete(room.id);
+    }
+  }
+
+  private settleCurrentPlayer(room: AuctionRoom) {
+    if (this.roomLocks.has(room.id)) return;
+    this.roomLocks.add(room.id);
+
+    try {
+      const state = room.auctionState;
+      const player = state.currentPlayer;
+      if (!player || state.phase === 'sold' || state.phase === 'unsold') return;
+
+      // Prevent duplicate purchase
+      if (room.purchases.some((p) => p.playerId === player.id)) {
+        this.advanceToNextPlayer(room, 'Moving to next player.');
+        this.broadcastRoomState(room);
+        return;
+      }
+
+      if (state.highestBidderTeamId && state.currentBidLakhs > 0) {
+        const winningTeam = room.teams.find((t) => t.id === state.highestBidderTeamId);
+        if (winningTeam && winningTeam.purseLakhs >= state.currentBidLakhs) {
+          const prevHighestSold = room.purchases.reduce((m, p) => Math.max(m, p.priceLakhs), 0);
+          const isRecordSale =
+            room.purchases.length >= 2 &&
+            state.currentBidLakhs > prevHighestSold &&
+            state.currentBidLakhs >= 1000;
+
+          winningTeam.purseLakhs -= state.currentBidLakhs;
+          const purchase: PurchaseRecord = {
+            id: `pur_${crypto.randomUUID()}`,
+            roomId: room.id,
+            playerId: player.id,
+            player,
+            teamId: winningTeam.id,
+            teamCode: winningTeam.code,
+            teamName: winningTeam.name,
+            priceLakhs: state.currentBidLakhs,
+            isBot: winningTeam.ownerType === 'bot',
+            botPersonality: winningTeam.botProfile?.personality,
+            purchasedAt: Date.now(),
+          };
+          room.purchases.push(purchase);
+          void syncPurchaseToSupabase(room.code, purchase);
+          state.phase = 'sold';
+          state.sequenceId += 1;
+          state.lastEventMessage = `SOLD! ${player.name} joins ${winningTeam.name} for ${formatLakhs(state.currentBidLakhs)}.`;
+
+          const expectedLakhs = player.basePriceLakhs * (1 + player.starRating * 0.6);
+          const teamSquadSize = room.purchases.filter((p) => p.teamId === winningTeam.id).length;
+
+          let cmtEvent: CommentaryEventType = 'SOLD';
+          if (isRecordSale) {
+            cmtEvent = 'RECORD_PURCHASE';
+          } else if (teamSquadSize >= room.settings.maxSquadSize) {
+            cmtEvent = 'SQUAD_COMPLETE';
+          } else if (winningTeam.purseLakhs < 200) {
+            cmtEvent = 'BANKRUPTCY';
+          } else if (
+            winningTeam.purseLakhs < Math.max(600, Math.round(winningTeam.startingPurseLakhs * 0.12)) &&
+            Math.random() < 0.6
+          ) {
+            cmtEvent = 'PURSE_LOW';
+          } else if (winningTeam.ownerType === 'bot' && Math.random() < 0.45) {
+            cmtEvent = 'BOT_WIN';
+          } else if (state.currentBidLakhs >= Math.max(700, expectedLakhs * 1.45)) {
+            cmtEvent = 'ABOVE_VALUE';
+          } else if (state.currentBidLakhs <= Math.max(50, player.basePriceLakhs * 1.25)) {
+            cmtEvent = 'CHEAP_BUY';
+          }
+
+          this.appendCommentary(room, cmtEvent, {
+            playerName: player.name,
+            teamName: winningTeam.name,
+            teamCode: winningTeam.code,
+            bidAmountCr: formatLakhs(state.currentBidLakhs),
+            basePriceCr: formatLakhs(player.basePriceLakhs),
+            remainingBudgetCr: formatLakhs(winningTeam.purseLakhs),
+            bidderName: winningTeam.ownerName,
+            squadCount: teamSquadSize,
+            isBot: winningTeam.ownerType === 'bot',
+          });
+
+          const soundCue = isRecordSale
+            ? 'mass_drum'
+            : winningTeam.purseLakhs < 200
+              ? 'sad_trombone'
+              : winningTeam.ownerType === 'bot'
+                ? 'bot_win'
+                : 'sold';
+          this.broadcastRoomState(room, soundCue);
+
+          // Hold SOLD banner briefly (2.6s), then advance to next player
+          setTimeout(() => {
+            if (room.auctionState.status === 'live' && room.auctionState.phase === 'sold') {
+              this.advanceToNextPlayer(room, `Next player up!`);
+              this.broadcastRoomState(room);
+            }
+          }, 2600);
+          return;
+        }
+      }
+
+      // Mark UNSOLD
+      state.phase = 'unsold';
+      state.sequenceId += 1;
+      if (!state.unsoldPlayerIds.includes(player.id)) {
+        state.unsoldPlayerIds.push(player.id);
+      }
+      state.lastEventMessage = `UNSOLD! No franchise bid for ${player.name}.`;
+      const isStarPlayer = player.starRating >= 4 || player.basePriceLakhs >= 150;
+      this.appendCommentary(room, isStarPlayer ? 'UNSOLD_STAR' : 'UNSOLD', {
+        playerName: player.name,
+        basePriceCr: formatLakhs(player.basePriceLakhs),
+      });
+      this.broadcastRoomState(room, isStarPlayer ? 'sad_trombone' : 'unsold');
+
+      setTimeout(() => {
+        if (room.auctionState.status === 'live' && room.auctionState.phase === 'unsold') {
+          this.advanceToNextPlayer(room, `Moving to next player!`);
+          this.broadcastRoomState(room);
+        }
+      }, 2200);
+    } finally {
+      this.roomLocks.delete(room.id);
+    }
+  }
+
+  private advanceToNextPlayer(room: AuctionRoom, message: string) {
+    const nextIdx = room.auctionState.currentPlayerIndex + 1;
+    const now = Date.now();
+    for (const t of room.teams) {
+      t.passedCurrentPlayer = false;
+    }
+
+    if (nextIdx >= room.players.length) {
+      room.auctionState.status = 'finished';
+      room.auctionState.currentPlayer = null;
+      room.auctionState.lastEventMessage = 'Mega Auction Completed! View Final Team Leaderboard.';
+      this.appendCommentary(room, 'SQUAD_COMPLETE', {
+        squadCount: room.purchases.length,
+      });
+      this.syncFinalResult(room);
+      return;
+    }
+
+    const nextPlayer = room.players[nextIdx];
+    room.auctionState.currentPlayerIndex = nextIdx;
+    room.auctionState.currentPlayer = nextPlayer;
+    room.auctionState.phase = 'bidding';
+    room.auctionState.currentBidLakhs = 0;
+    room.auctionState.highestBidderTeamId = null;
+    room.auctionState.highestBidderTeamCode = null;
+    room.auctionState.highestBidderName = null;
+    room.auctionState.bidCountOnCurrentPlayer = 0;
+    room.auctionState.distinctBiddersOnCurrentPlayer = [];
+    room.auctionState.phaseStartedAt = now;
+    room.auctionState.deadlineAt = now + room.settings.timerSeconds * 1000;
+    room.auctionState.sequenceId += 1;
+    room.auctionState.lastEventMessage = message;
+
+    this.appendCommentary(room, 'PLAYER_ENTER', {
+      playerName: nextPlayer.name,
+      basePriceCr: formatLakhs(nextPlayer.basePriceLakhs),
+    });
+  }
+
+  private tickAllRooms() {
+    const now = Date.now();
+    for (const room of store.getRooms()) {
+      const state = room.auctionState;
+      if (state.status !== 'live') continue;
+      if (state.phase === 'sold' || state.phase === 'unsold') continue;
+
+      const timeLeftMs = state.deadlineAt - now;
+      const totalMs = room.settings.timerSeconds * 1000;
+      const onceThreshold = Math.min(4000, totalMs * 0.4);
+      const twiceThreshold = Math.min(2000, totalMs * 0.2);
+
+      if (timeLeftMs <= 0) {
+        this.settleCurrentPlayer(room);
+        continue;
+      }
+
+      if (timeLeftMs <= twiceThreshold && state.phase !== 'going_twice') {
+        state.phase = 'going_twice';
+        state.sequenceId += 1;
+        if (state.highestBidderTeamId && state.currentPlayer) {
+          this.appendCommentary(room, 'GOING_TWICE', {
+            playerName: state.currentPlayer.name,
+            teamName: state.highestBidderName ?? '',
+            teamCode: state.highestBidderTeamCode ?? '',
+            bidAmountCr: formatLakhs(state.currentBidLakhs),
+          });
+        }
+        this.broadcastRoomState(room, 'going_twice');
+      } else if (
+        timeLeftMs <= onceThreshold &&
+        timeLeftMs > twiceThreshold &&
+        state.phase === 'bidding'
+      ) {
+        state.phase = 'going_once';
+        state.sequenceId += 1;
+        if (state.highestBidderTeamId && state.currentPlayer) {
+          this.appendCommentary(room, 'GOING_ONCE', {
+            playerName: state.currentPlayer.name,
+            teamName: state.highestBidderName ?? '',
+            teamCode: state.highestBidderTeamCode ?? '',
+            bidAmountCr: formatLakhs(state.currentBidLakhs),
+          });
+        }
+        this.broadcastRoomState(room, 'going_once');
+      }
+
+      // Run Server-Side Bots independently of host browser
+      const lastBotTick = this.lastBotTickByRoom.get(room.id) ?? 0;
+      const botDelay = Math.max(550, room.settings.botThinkingDelayMs);
+      if (now - lastBotTick >= botDelay) {
+        this.lastBotTickByRoom.set(room.id, now);
+        this.runBotStep(room, now);
+      }
+
+      // Keep commentary lively during quiet pauses or announce base price if no opening bid yet
+      const lastIdle = this.lastIdleBanterByRoom.get(room.id) ?? 0;
+      if (
+        now - state.phaseStartedAt > 4500 &&
+        now - lastIdle > 10000 &&
+        state.phase === 'bidding' &&
+        state.currentPlayer
+      ) {
+        this.lastIdleBanterByRoom.set(room.id, now);
+        const idleEvent: CommentaryEventType =
+          state.bidCountOnCurrentPlayer === 0 ? 'BASE_PRICE' : 'IDLE_BANTER';
+        this.appendCommentary(room, idleEvent, {
+          playerName: state.currentPlayer.name,
+          basePriceCr: formatLakhs(state.currentPlayer.basePriceLakhs),
+        });
+        this.broadcastRoomState(room);
+      }
+    }
+  }
+
+  private runBotStep(room: AuctionRoom, now: number) {
+    const botTeams = room.teams
+      .filter((t) => t.ownerType === 'bot' && t.id !== room.auctionState.highestBidderTeamId)
+      .sort(() => Math.random() - 0.5);
+
+    for (const botTeam of botTeams) {
+      const decision = decideBotBid({
+        team: botTeam,
+        auctionState: room.auctionState,
+        settings: room.settings,
+        purchases: room.purchases,
+        nowMs: now,
+      });
+
+      if (decision.shouldBid && decision.amountLakhs) {
+        try {
+          this.placeBid({
+            roomCode: room.code,
+            teamId: botTeam.id,
+            amountLakhs: decision.amountLakhs,
+            isBot: true,
+          });
+          return; // one bot bids per cycle for realistic broadcast pacing
+        } catch {
+          // Ignore race or validation rejection and evaluate next bot
+        }
+      }
+    }
+  }
+}
+
+export const auctionManager = new AuctionManager();

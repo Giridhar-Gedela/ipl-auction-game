@@ -1,0 +1,672 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createInitialTeams, FRANCHISE_TEMPLATES } from '../../shared/teams';
+import { SAMPLE_PLAYERS } from '../../shared/samplePlayers';
+import type { AuctionState, PurchaseRecord } from '../../shared/types';
+import {
+  CSV_TEMPLATE,
+  DEFAULT_AUCTION_SETTINGS,
+  SET_DISPLAY_ORDER,
+  buildNonRepeatingAuctionSequence,
+  computeFinalAwards,
+  computeSequenceHash,
+  exportPlayersCsv,
+  formatLakhs,
+  getPlayerFanPulse,
+  getPlayerFantasyPoints,
+  parsePlayersCsv,
+  validateBid,
+} from './rules';
+import { decideBotBid } from './botEngine';
+import {
+  CommentaryEngine,
+  countTotalUniqueDialogues,
+  getCommentaryBoothConfig,
+  normalizeIntensity,
+  sanitizeCensoredText,
+} from './commentaryEngine';
+import { getTeamLogoUrl, TEAM_LOGO_MAP, TEAM_LOGO_URLS } from '../utils/teamLogos';
+import { getPlayerImageUrl } from '../utils/playerImages';
+import { auctionManager } from '../../server/auctionManager';
+import { store } from '../../server/store';
+
+function createLiveState(player = SAMPLE_PLAYERS[0]): AuctionState {
+  const now = Date.now();
+  return {
+    status: 'live',
+    phase: 'bidding',
+    currentPlayerIndex: 0,
+    currentPlayer: player,
+    currentBidLakhs: 0,
+    highestBidderTeamId: null,
+    highestBidderTeamCode: null,
+    highestBidderName: null,
+    bidCountOnCurrentPlayer: 0,
+    distinctBiddersOnCurrentPlayer: [],
+    phaseStartedAt: now,
+    deadlineAt: now + 15000,
+    remainingMsWhenPaused: null,
+    unsoldPlayerIds: [],
+    lastEventMessage: null,
+    sequenceId: 1,
+  };
+}
+
+test('formatLakhs formats lakhs and crores accurately', () => {
+  assert.equal(formatLakhs(20), '₹20 L');
+  assert.equal(formatLakhs(50), '₹50 L');
+  assert.equal(formatLakhs(100), '₹1 Cr');
+  assert.equal(formatLakhs(12000), '₹120 Cr');
+  assert.equal(formatLakhs(1550), '₹15.5 Cr');
+});
+
+test('validateBid enforces ₹120 Cr starting purse, self-outbid, and minimum increment', () => {
+  const teams = createInitialTeams(12000);
+  teams[0].ownerType = 'human';
+  teams[0].ownerName = 'Owner1';
+  const state = createLiveState(SAMPLE_PLAYERS[0]); // Base 200L
+
+  // Too low for opening bid
+  const lowRes = validateBid({
+    team: teams[0],
+    player: SAMPLE_PLAYERS[0],
+    bidAmountLakhs: 100,
+    auctionState: state,
+    settings: DEFAULT_AUCTION_SETTINGS,
+    purchases: [],
+  });
+  assert.equal(lowRes.valid, false);
+
+  // Valid opening bid
+  const okRes = validateBid({
+    team: teams[0],
+    player: SAMPLE_PLAYERS[0],
+    bidAmountLakhs: 200,
+    auctionState: state,
+    settings: DEFAULT_AUCTION_SETTINGS,
+    purchases: [],
+  });
+  assert.equal(okRes.valid, true);
+
+  // Cannot outbid self
+  state.highestBidderTeamId = teams[0].id;
+  state.currentBidLakhs = 200;
+  const selfRes = validateBid({
+    team: teams[0],
+    player: SAMPLE_PLAYERS[0],
+    bidAmountLakhs: 250,
+    auctionState: state,
+    settings: DEFAULT_AUCTION_SETTINGS,
+    purchases: [],
+  });
+  assert.equal(selfRes.valid, false);
+
+  // Insufficient purse rejection
+  teams[1].ownerType = 'human';
+  teams[1].purseLakhs = 210;
+  const poorRes = validateBid({
+    team: teams[1],
+    player: SAMPLE_PLAYERS[0],
+    bidAmountLakhs: 300,
+    auctionState: state,
+    settings: DEFAULT_AUCTION_SETTINGS,
+    purchases: [],
+  });
+  assert.equal(poorRes.valid, false);
+  assert.match(poorRes.reason ?? '', /Insufficient purse/i);
+});
+
+test('validateBid enforces ₹25Cr+ max-1, ₹15Cr+ max-3, and 2-star max-2 restrictions', () => {
+  const teams = createInitialTeams(12000);
+  teams[0].ownerType = 'human';
+  const twoStarPlayer = SAMPLE_PLAYERS.find((p) => p.starRating === 2)!;
+  const fiveStarPlayer = SAMPLE_PLAYERS.find((p) => p.starRating === 5)!;
+
+  const purchases: PurchaseRecord[] = [
+    {
+      id: 'pur1',
+      roomId: 'r1',
+      playerId: 'x1',
+      player: fiveStarPlayer,
+      teamId: teams[0].id,
+      teamCode: teams[0].code,
+      teamName: teams[0].name,
+      priceLakhs: 2600,
+      isBot: false,
+      purchasedAt: 1,
+    },
+    {
+      id: 'pur2',
+      roomId: 'r1',
+      playerId: 'x2',
+      player: fiveStarPlayer,
+      teamId: teams[0].id,
+      teamCode: teams[0].code,
+      teamName: teams[0].name,
+      priceLakhs: 1600,
+      isBot: false,
+      purchasedAt: 2,
+    },
+    {
+      id: 'pur3',
+      roomId: 'r1',
+      playerId: 'x3',
+      player: fiveStarPlayer,
+      teamId: teams[0].id,
+      teamCode: teams[0].code,
+      teamName: teams[0].name,
+      priceLakhs: 1500,
+      isBot: false,
+      purchasedAt: 3,
+    },
+    {
+      id: 'pur4',
+      roomId: 'r1',
+      playerId: 'x4',
+      player: twoStarPlayer,
+      teamId: teams[0].id,
+      teamCode: teams[0].code,
+      teamName: teams[0].name,
+      priceLakhs: 40,
+      isBot: false,
+      purchasedAt: 4,
+    },
+    {
+      id: 'pur5',
+      roomId: 'r1',
+      playerId: 'x5',
+      player: twoStarPlayer,
+      teamId: teams[0].id,
+      teamCode: teams[0].code,
+      teamName: teams[0].name,
+      priceLakhs: 50,
+      isBot: false,
+      purchasedAt: 5,
+    },
+  ];
+
+  const state = createLiveState(fiveStarPlayer);
+  state.currentBidLakhs = 2450;
+  state.highestBidderTeamId = teams[1].id;
+
+  // Reject 2nd ₹25 Cr+ player
+  const r25 = validateBid({
+    team: teams[0],
+    player: fiveStarPlayer,
+    bidAmountLakhs: 2500,
+    auctionState: state,
+    settings: DEFAULT_AUCTION_SETTINGS,
+    purchases,
+  });
+  assert.equal(r25.valid, false);
+  assert.match(r25.reason ?? '', /25 Cr/i);
+
+  // Reject 4th ₹15 Cr+ player
+  state.currentBidLakhs = 1480;
+  const r15 = validateBid({
+    team: teams[0],
+    player: fiveStarPlayer,
+    bidAmountLakhs: 1500,
+    auctionState: state,
+    settings: DEFAULT_AUCTION_SETTINGS,
+    purchases,
+  });
+  assert.equal(r15.valid, false);
+  assert.match(r15.reason ?? '', /15 Cr/i);
+
+  // Reject 3rd 2-star player
+  const state2 = createLiveState(twoStarPlayer);
+  const r2Star = validateBid({
+    team: teams[0],
+    player: twoStarPlayer,
+    bidAmountLakhs: twoStarPlayer.basePriceLakhs,
+    auctionState: state2,
+    settings: DEFAULT_AUCTION_SETTINGS,
+    purchases,
+  });
+  assert.equal(r2Star.valid, false);
+  assert.match(r2Star.reason ?? '', /two-star/i);
+
+  // Turning rules OFF lets all 3 pass
+  const unrestricted = {
+    ...DEFAULT_AUCTION_SETTINGS,
+    enable25CrCap: false,
+    enable15CrCap: false,
+    enableTwoStarCap: false,
+  };
+  state.currentBidLakhs = 2450;
+  assert.equal(
+    validateBid({
+      team: teams[0],
+      player: fiveStarPlayer,
+      bidAmountLakhs: 2500,
+      auctionState: state,
+      settings: unrestricted,
+      purchases,
+    }).valid,
+    true,
+  );
+  state.currentBidLakhs = 1480;
+  assert.equal(
+    validateBid({
+      team: teams[0],
+      player: fiveStarPlayer,
+      bidAmountLakhs: 1500,
+      auctionState: state,
+      settings: unrestricted,
+      purchases,
+    }).valid,
+    true,
+  );
+  assert.equal(
+    validateBid({
+      team: teams[0],
+      player: twoStarPlayer,
+      bidAmountLakhs: twoStarPlayer.basePriceLakhs,
+      auctionState: state2,
+      settings: unrestricted,
+      purchases,
+    }).valid,
+    true,
+  );
+});
+
+test('Bot engine respects personalities: Budget Miser rejects ₹10 Cr war while Panic Buyer waits until final 2s', () => {
+  const teams = createInitialTeams(12000);
+  teams[0].ownerType = 'bot';
+  teams[0].botProfile = {
+    personality: 'budget_miser',
+    difficulty: 'medium',
+    thinkingDelayMs: 900,
+  };
+  teams[1].ownerType = 'bot';
+  teams[1].botProfile = {
+    personality: 'panic_buyer',
+    difficulty: 'medium',
+    thinkingDelayMs: 900,
+  };
+
+  const star = SAMPLE_PLAYERS[0];
+  const state = createLiveState(star);
+  state.currentBidLakhs = 1000; // ₹10 Cr
+  state.highestBidderTeamId = teams[2].id;
+
+  const miserDecision = decideBotBid({
+    team: teams[0],
+    auctionState: state,
+    settings: DEFAULT_AUCTION_SETTINGS,
+    purchases: [],
+    nowMs: state.phaseStartedAt + 1000,
+    rng: () => 0.5,
+  });
+  assert.equal(miserDecision.shouldBid, false);
+
+  // Panic Buyer early in timer should hold back when rng < 0.88
+  const panicEarly = decideBotBid({
+    team: teams[1],
+    auctionState: state,
+    settings: DEFAULT_AUCTION_SETTINGS,
+    purchases: [],
+    nowMs: state.deadlineAt - 10000,
+    rng: () => 0.2,
+  });
+  assert.equal(panicEarly.shouldBid, false);
+
+  // Panic Buyer inside final 2s fires bid
+  const panicLate = decideBotBid({
+    team: teams[1],
+    auctionState: state,
+    settings: DEFAULT_AUCTION_SETTINGS,
+    purchases: [],
+    nowMs: state.deadlineAt - 1200,
+    rng: () => 0.2,
+  });
+  assert.equal(panicLate.shouldBid, true);
+  assert.equal(panicLate.amountLakhs, 1100);
+});
+
+test('Commentary engine enforces automatic language-mode booths, English Censored-only, Teluglish, and 17 scenarios', () => {
+  assert.ok(countTotalUniqueDialogues() >= 180, 'Expected at least 180 unique dialogue entries');
+
+  const engine = new CommentaryEngine();
+  const baseCtx = {
+    playerName: 'Vikramaditya Rao',
+    teamName: 'Sunrisers Hyderabad',
+    teamCode: 'SRH',
+    bidAmountCr: '₹18 Cr',
+    basePriceCr: '₹2 Cr',
+    remainingBudgetCr: '₹80 Cr',
+    bidderName: 'SRH Owner',
+    squadCount: 15,
+  };
+
+  // 1. Telugu Censored -> strictly Kaushik + Hanuma Vihari, Teluglish only, zero guests
+  const teluguCensored = engine.generateLines({
+    eventType: 'ABOVE_20CR',
+    context: baseCtx,
+    language: 'telugu',
+    intensity: 'censored',
+    forceGuest: 'balayya', // even if forced, censored mode must ignore guests
+  });
+  assert.equal(teluguCensored.length, 2);
+  assert.ok(teluguCensored.some((l) => l.speaker === 'kaushik' && l.speakerName === 'Kaushik'));
+  assert.ok(teluguCensored.some((l) => l.speaker === 'vihari' && l.speakerName === 'Hanuma Vihari'));
+  assert.equal(teluguCensored.some((l) => l.isGuest), false);
+  for (const l of teluguCensored) {
+    assert.equal(/[\u0C00-\u0C7F]/.test(l.text), false, 'Telugu commentary must be Teluglish only');
+    assert.equal(/erripukaa|modda|lanjakodaka|dengai|dengudu/i.test(l.text), false);
+  }
+
+  // 2. Telugu Uncensored -> Munna Bhaiyya + Punju Prasad + optional Telugu guests (Balayya / comedy guests)
+  const teluguUncensoredWithGuest = engine.generateLines({
+    eventType: 'RECORD_PURCHASE',
+    context: baseCtx,
+    language: 'telugu',
+    intensity: 'uncensored',
+    forceGuest: 'balayya',
+  });
+  assert.equal(teluguUncensoredWithGuest.length, 3);
+  assert.ok(teluguUncensoredWithGuest.some((l) => l.speaker === 'munna' && l.speakerName === 'Munna Bhaiyya'));
+  assert.ok(teluguUncensoredWithGuest.some((l) => l.speaker === 'punju' && l.speakerName === 'Punju Prasad'));
+  assert.ok(teluguUncensoredWithGuest.some((l) => l.speaker === 'balayya' && l.isGuest === true));
+  for (const l of teluguUncensoredWithGuest) {
+    assert.equal(/[\u0C00-\u0C7F]/.test(l.text), false, 'Uncensored Telugu must be Teluglish only');
+  }
+
+  // Critical events (GOING_ONCE / GOING_TWICE / PLAYER_ENTER / BASE_PRICE) must NEVER be interrupted by guests
+  const criticalGoingTwice = engine.generateLines({
+    eventType: 'GOING_TWICE',
+    context: baseCtx,
+    language: 'telugu',
+    intensity: 'uncensored',
+    forceGuest: 'balayya',
+  });
+  assert.equal(criticalGoingTwice.length, 2);
+  assert.equal(criticalGoingTwice.some((l) => l.isGuest), false);
+
+  // 3. Censored sanitizer exact prompt mappings
+  assert.equal(sanitizeCensoredText('Nannu dengai manthraa!'), 'Nannu munchesaav manthraa!');
+  assert.equal(sanitizeCensoredText('Erripukaa, em bidding ra!'), 'Ori verri bidding veerudaa!');
+  assert.equal(sanitizeCensoredText('Dengudu bidding'), 'Dummu repina bidding!');
+  assert.equal(sanitizeCensoredText('Pichhi naa kodakaa'), 'Ori verri auction veerudaa!');
+  assert.equal(sanitizeCensoredText('Chavagottav'), 'Chukkalu choopinchaav');
+  assert.equal(sanitizeCensoredText('Entiraa ee gola!'), 'Emayyaa ee raccha!');
+
+  // 4. Hindi Censored & Uncensored -> Suresh Raina + Harbhajan Singh
+  for (const mode of ['censored', 'uncensored'] as const) {
+    const hindiLines = engine.generateLines({
+      eventType: 'SOLD',
+      context: baseCtx,
+      language: 'hindi',
+      intensity: mode,
+    });
+    assert.equal(hindiLines.length, 2);
+    assert.ok(hindiLines.some((l) => l.speaker === 'raina' && l.speakerName === 'Suresh Raina'));
+    assert.ok(hindiLines.some((l) => l.speaker === 'harbhajan' && l.speakerName === 'Harbhajan Singh'));
+  }
+
+  // 5. English -> Ravi Shastri + Harsha Bhogle, Censored ONLY (uncensored forced to censored)
+  assert.equal(normalizeIntensity('uncensored', 'indian_english'), 'censored');
+  assert.equal(getCommentaryBoothConfig('indian_english', 'uncensored').supportsUncensored, false);
+  const engLines = engine.generateLines({
+    eventType: 'SOLD',
+    context: baseCtx,
+    language: 'indian_english',
+    intensity: 'uncensored',
+  });
+  assert.equal(engLines.length, 2);
+  assert.ok(engLines.every((l) => l.intensity === 'censored'));
+  assert.ok(engLines.some((l) => l.speaker === 'ravi' && l.speakerName === 'Ravi Shastri'));
+  assert.ok(engLines.some((l) => l.speaker === 'harsha' && l.speakerName === 'Harsha Bhogle'));
+
+  // 6. All 17 core auction scenarios produce non-empty lines
+  const scenarios = [
+    'PLAYER_ENTER',
+    'BASE_PRICE',
+    'FIRST_BID',
+    'MULTIPLE_TEAMS',
+    'AGGRESSIVE_BID',
+    'BIDDING_WAR',
+    'GOING_ONCE',
+    'GOING_TWICE',
+    'SOLD',
+    'UNSOLD',
+    'UNSOLD_STAR',
+    'RECORD_PURCHASE',
+    'ABOVE_VALUE',
+    'PURSE_LOW',
+    'BANKRUPTCY',
+    'BOT_SURPRISE_BID',
+    'LAST_MINUTE_BID',
+    'SQUAD_COMPLETE',
+  ] as const;
+  for (const ev of scenarios) {
+    const out = engine.generateLines({
+      eventType: ev,
+      context: baseCtx,
+      language: 'telugu',
+      intensity: 'censored',
+    });
+    assert.equal(out.length, 2, `Expected duo lines for ${ev}`);
+  }
+});
+
+test('CSV import/export roundtrip and Final Awards report accuracy', () => {
+  const parsed = parsePlayersCsv(CSV_TEMPLATE);
+  assert.equal(parsed.players.length, 3);
+  assert.equal(parsed.errors.length, 0);
+
+  const exported = exportPlayersCsv(parsed.players);
+  const reparsed = parsePlayersCsv(exported);
+  assert.equal(reparsed.players.length, 3);
+  assert.equal(reparsed.players[0].name, 'Sample Batter');
+
+  const teams = createInitialTeams(12000);
+  teams[0].ownerType = 'human';
+  teams[0].ownerName = 'Human1';
+  teams[0].purseLakhs = 9500;
+  teams[1].ownerType = 'bot';
+  teams[1].ownerName = 'MI Bot';
+  teams[1].botProfile = { personality: 'taklu_uncle', difficulty: 'medium', thinkingDelayMs: 1000 };
+  teams[1].purseLakhs = 11500;
+
+  const purchases: PurchaseRecord[] = [
+    {
+      id: 'p1',
+      roomId: 'r',
+      playerId: SAMPLE_PLAYERS[0].id,
+      player: SAMPLE_PLAYERS[0],
+      teamId: teams[0].id,
+      teamCode: teams[0].code,
+      teamName: teams[0].name,
+      priceLakhs: 2500,
+      isBot: false,
+      purchasedAt: 10,
+    },
+    {
+      id: 'p2',
+      roomId: 'r',
+      playerId: SAMPLE_PLAYERS[50].id,
+      player: SAMPLE_PLAYERS[50],
+      teamId: teams[1].id,
+      teamCode: teams[1].code,
+      teamName: teams[1].name,
+      priceLakhs: 500,
+      isBot: true,
+      botPersonality: 'taklu_uncle',
+      purchasedAt: 20,
+    },
+  ];
+
+  const report = computeFinalAwards(teams, purchases, [SAMPLE_PLAYERS[2]]);
+  assert.equal(report.mostExpensivePurchase?.priceLakhs, 2500);
+  assert.equal(report.cheapestPurchase?.priceLakhs, 500);
+  assert.equal(report.mostExpensiveUnsold?.id, SAMPLE_PLAYERS[2].id);
+  assert.equal(report.leaderboard.length, 10);
+});
+
+test('Franchise templates contain all 10 official IPL teams and codes', () => {
+  assert.equal(FRANCHISE_TEMPLATES.length, 10);
+  assert.deepEqual(
+    FRANCHISE_TEMPLATES.map((t) => `${t.name} (${t.code})`),
+    [
+      'Chennai Super Kings (CSK)',
+      'Mumbai Indians (MI)',
+      'Royal Challengers Bengaluru (RCB)',
+      'Kolkata Knight Riders (KKR)',
+      'Sunrisers Hyderabad (SRH)',
+      'Rajasthan Royals (RR)',
+      'Delhi Capitals (DC)',
+      'Punjab Kings (PBKS)',
+      'Gujarat Titans (GT)',
+      'Lucknow Super Giants (LSG)',
+    ],
+  );
+});
+
+test('Centralized team logo map resolves all 10 IPL franchises to local WebP assets', () => {
+  assert.equal(TEAM_LOGO_URLS.length, 10);
+  for (const template of FRANCHISE_TEMPLATES) {
+    const url = getTeamLogoUrl(template.code);
+    assert.ok(url, `Missing logo URL for ${template.code}`);
+    assert.equal(url, TEAM_LOGO_MAP[template.code]);
+    assert.match(url, /^\/team-logos\/[a-z]+\.webp$/);
+    assert.equal(getTeamLogoUrl(template.code.toLowerCase()), url);
+  }
+});
+
+test('IPL 2018-2026 CSV dataset covers all 300 players, official auction sets, realistic base prices, Fantasy Points, Fan Pulse & portraits', () => {
+  assert.equal(SAMPLE_PLAYERS.length, 300);
+
+  const allowedBasePrices = new Set([30, 50, 75, 100, 150, 200]);
+  const countsBySet = new Map<string, number>();
+
+  for (const player of SAMPLE_PLAYERS) {
+    assert.ok(player.setCode, `Missing setCode for ${player.name}`);
+    countsBySet.set(player.setCode, (countsBySet.get(player.setCode) ?? 0) + 1);
+    assert.ok(
+      allowedBasePrices.has(player.basePriceLakhs),
+      `Unexpected base price ${player.basePriceLakhs} for ${player.name}`,
+    );
+    assert.ok(getPlayerFantasyPoints(player) > 0, `Fantasy points must be > 0 for ${player.name}`);
+    const pulse = getPlayerFanPulse(player);
+    assert.ok(pulse >= 0 && pulse <= 100, `Fan pulse out of range for ${player.name}: ${pulse}`);
+
+    if (['M1', 'BA1', 'AL1', 'WK1'].includes(player.setCode) || pulse >= 90) {
+      const portraitUrl = getPlayerImageUrl(player);
+      assert.ok(portraitUrl?.startsWith('/players/'), `Missing local portrait for ${player.name}`);
+    }
+  }
+
+  for (const code of SET_DISPLAY_ORDER) {
+    assert.ok((countsBySet.get(code) ?? 0) > 0, `Expected players in set ${code}`);
+  }
+});
+
+test('Non-repeating set-ordered sequence keeps M1->USP order and never repeats blocked hash', () => {
+  const firstRun = buildNonRepeatingAuctionSequence(SAMPLE_PLAYERS, []);
+  assert.equal(firstRun.players.length, 300);
+  assert.equal(firstRun.sequenceHash, computeSequenceHash(firstRun.players));
+
+  let prevOrder = 0;
+  for (const p of firstRun.players) {
+    const order = p.setOrder ?? 99;
+    assert.ok(order >= prevOrder, `Set order regressed from ${prevOrder} to ${order} (${p.name})`);
+    prevOrder = order;
+  }
+
+  const secondRun = buildNonRepeatingAuctionSequence(SAMPLE_PLAYERS, [firstRun.sequenceHash]);
+  assert.equal(secondRun.players.length, 300);
+  assert.notEqual(secondRun.sequenceHash, firstRun.sequenceHash);
+});
+
+test('Host stats visibility lock permits lobby edits and blocks changes once auction starts', () => {
+  const host = { id: 'test_host_lock', username: 'TestHost', isGuest: true };
+  const room = auctionManager.createRoom({
+    user: host,
+    name: 'Lock Verification Room',
+    mode: 'solo',
+    privacy: 'private',
+    botCount: 9,
+  });
+
+  try {
+    const lobbyUpdated = auctionManager.updateSettings(room.code, host.id, {
+      showPlayerStatsDuringBidding: false,
+    });
+    assert.equal(lobbyUpdated.settings.showPlayerStatsDuringBidding, false);
+
+    auctionManager.startAuction(room.code, host.id);
+
+    assert.throws(
+      () =>
+        auctionManager.updateSettings(room.code, host.id, {
+          showPlayerStatsDuringBidding: true,
+        }),
+      /locked once the auction has started/i,
+    );
+  } finally {
+    const rooms = store.getRooms();
+    const idx = rooms.findIndex((r) => r.id === room.id);
+    if (idx >= 0) rooms.splice(idx, 1);
+  }
+});
+
+test('Final auction analysis builds 10-team 14-match IPL Points Table, Best Overall Winner, Hottest Franchise & Season Awards', () => {
+  const teams = createInitialTeams(12000).map((t, i) => ({
+    ...t,
+    ownerType: i === 0 ? ('human' as const) : ('bot' as const),
+    ownerName: i === 0 ? 'Tester' : `${t.code} Bot`,
+    purseLakhs: 9500,
+  }));
+
+  const purchases: PurchaseRecord[] = teams.slice(0, 10).flatMap((team, idx) => {
+    const p1 = SAMPLE_PLAYERS[idx];
+    const p2 = SAMPLE_PLAYERS[20 + idx];
+    return [
+      {
+        id: `sim_p1_${idx}`,
+        roomId: 'sim',
+        playerId: p1.id,
+        player: p1,
+        teamId: team.id,
+        teamCode: team.code,
+        teamName: team.name,
+        priceLakhs: idx === 0 ? 300 : idx === 1 ? 2800 : 900 + idx * 50,
+        isBot: idx > 0,
+        purchasedAt: idx + 1,
+      },
+      {
+        id: `sim_p2_${idx}`,
+        roomId: 'sim',
+        playerId: p2.id,
+        player: p2,
+        teamId: team.id,
+        teamCode: team.code,
+        teamName: team.name,
+        priceLakhs: 400 + idx * 40,
+        isBot: idx > 0,
+        purchasedAt: idx + 20,
+      },
+    ];
+  });
+
+  const report = computeFinalAwards(teams, purchases, [SAMPLE_PLAYERS[250]]);
+  assert.ok(report.bestOverallWinner);
+  assert.ok(report.hottestFranchise);
+  assert.ok(report.biggestSteal);
+  assert.ok(report.worstOverpay);
+  assert.ok(report.highestFantasySquad);
+  assert.ok(report.hottestFanPulseSquad);
+  assert.equal(report.fanPulseLeaderboard.length, 10);
+  assert.equal(report.pointsTable.length, 10);
+
+  let totalWins = 0;
+  for (const row of report.pointsTable) {
+    assert.equal(row.played, 14);
+    assert.equal(row.won + row.lost, 14);
+    assert.equal(row.points, row.won * 2);
+    totalWins += row.won;
+  }
+  assert.equal(totalWins, 70);
+});

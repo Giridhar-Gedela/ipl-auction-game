@@ -1,0 +1,6 @@
+{
+  "name": "IPL Auction Madness",
+  "description": "Multiplayer IPL mega cricket auction game with server-authoritative bidding, 4 AI bot personalities, and live Telugu mass commentary by Munna Bhai and Punju.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
