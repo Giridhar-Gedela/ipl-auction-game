@@ -255,9 +255,35 @@ export interface AuctionRoom {
   bids: BidRecord[];
   purchases: PurchaseRecord[];
   commentary: CommentaryLine[];
+  targetPlayerIdsByUser?: Record<string, string[]>;
+  autoBidCapLakhsByUser?: Record<string, number | null>;
   sequenceHash?: string;
   createdAt: number;
   updatedAt: number;
+}
+
+export type WeaknessSlotKey =
+  | 'openers'
+  | 'middle_order'
+  | 'keeper'
+  | 'finisher'
+  | 'new_ball'
+  | 'mid_overs'
+  | 'death';
+
+export interface TeamWeaknessBucket {
+  key: WeaknessSlotKey;
+  label: string;
+  have: number;
+  target: number;
+  status: 'filled' | 'partial' | 'empty';
+}
+
+export interface TeamWeaknessReport {
+  teamId: string;
+  buckets: TeamWeaknessBucket[];
+  needs: string[];
+  overseasCount: number;
 }
 
 export interface TeamStrengthReport {

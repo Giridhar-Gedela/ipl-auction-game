@@ -197,6 +197,18 @@ export const api = {
     apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/pass`, {
       method: 'POST',
     }),
+  fastForward: (code: string) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/fast-forward`, {
+      method: 'POST',
+    }),
+  updateTargets: (
+    code: string,
+    payload: { togglePlayerId?: string; autoBidCapLakhs?: number | null },
+  ) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/targets`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   placeBid: (code: string, teamId: string, amountLakhs: number) =>
     apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/bid`, {
       method: 'POST',

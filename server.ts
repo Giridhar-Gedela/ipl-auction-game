@@ -400,6 +400,33 @@ async function startServer() {
     }
   });
 
+  app.post('/api/rooms/:code/fast-forward', requireAuth, (req, res) => {
+    try {
+      const room = auctionManager.fastForwardCurrent(String(req.params.code), req.user!.id);
+      return res.json({ room, serverNow: Date.now() });
+    } catch (err) {
+      return res.status(403).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post('/api/rooms/:code/targets', requireAuth, (req, res) => {
+    try {
+      const { togglePlayerId, autoBidCapLakhs } = req.body ?? {};
+      const room = auctionManager.updateUserTargets(String(req.params.code), req.user!.id, {
+        togglePlayerId: typeof togglePlayerId === 'string' ? togglePlayerId : undefined,
+        autoBidCapLakhs:
+          autoBidCapLakhs === null
+            ? null
+            : typeof autoBidCapLakhs === 'number'
+              ? autoBidCapLakhs
+              : undefined,
+      });
+      return res.json({ room, serverNow: Date.now() });
+    } catch (err) {
+      return res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
   app.post('/api/rooms/:code/bid', requireAuth, rateLimit(180), (req, res) => {
     try {
       const { teamId, amountLakhs } = req.body ?? {};

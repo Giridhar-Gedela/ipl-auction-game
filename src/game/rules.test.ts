@@ -10,8 +10,11 @@ import {
   buildNonRepeatingAuctionSequence,
   computeFinalAwards,
   computeSequenceHash,
+  computeTeamWeakness,
   exportPlayersCsv,
   formatLakhs,
+  getMinBidIncrementLakhs,
+  getNextSteppedBidLakhs,
   getPlayerFanPulse,
   getPlayerFantasyPoints,
   parsePlayersCsv,
@@ -669,4 +672,83 @@ test('Final auction analysis builds 10-team 14-match IPL Points Table, Best Over
     totalWins += row.won;
   }
   assert.equal(totalWins, 70);
+});
+
+test('Stepped bid increment helper follows ₹5L / ₹10L / ₹20L rules and validates correctly', () => {
+  assert.equal(getMinBidIncrementLakhs(30, 30), 5);
+  assert.equal(getNextSteppedBidLakhs(30, 30, true), 35);
+  assert.equal(getNextSteppedBidLakhs(30, 30, false), 30);
+
+  assert.equal(getMinBidIncrementLakhs(120, 100), 10);
+  assert.equal(getNextSteppedBidLakhs(120, 100, true), 130);
+
+  assert.equal(getMinBidIncrementLakhs(200, 200), 20);
+  assert.equal(getNextSteppedBidLakhs(1280, 125, true), 1300);
+});
+
+test('computeTeamWeakness tracks all 7 tactical squad buckets and remaining needs', () => {
+  const teams = createInitialTeams(12000);
+  const keeper = SAMPLE_PLAYERS.find((p) => p.role === 'Wicketkeeper')!;
+  const bowler = SAMPLE_PLAYERS.find((p) => p.role === 'Bowler')!;
+  const purchases: PurchaseRecord[] = [
+    {
+      id: 'w1',
+      roomId: 'r',
+      playerId: keeper.id,
+      player: keeper,
+      teamId: teams[0].id,
+      teamCode: teams[0].code,
+      teamName: teams[0].name,
+      priceLakhs: 500,
+      isBot: false,
+      purchasedAt: 1,
+    },
+    {
+      id: 'w2',
+      roomId: 'r',
+      playerId: bowler.id,
+      player: bowler,
+      teamId: teams[0].id,
+      teamCode: teams[0].code,
+      teamName: teams[0].name,
+      priceLakhs: 600,
+      isBot: false,
+      purchasedAt: 2,
+    },
+  ];
+  const report = computeTeamWeakness(teams[0].id, purchases);
+  assert.equal(report.buckets.length, 7);
+  const keeperBucket = report.buckets.find((b) => b.key === 'keeper');
+  assert.equal(keeperBucket?.status, 'filled');
+  assert.equal(keeperBucket?.have, 1);
+  assert.ok(report.needs.includes('openers'));
+});
+
+test('Target bookmarking, auto-bid cap, and fast-forward resolve cleanly in auctionManager', () => {
+  const host = { id: 'test_ff_host', username: 'FFHost', isGuest: true };
+  const room = auctionManager.createRoom({
+    user: host,
+    name: 'Fast Forward Test Room',
+    mode: 'solo',
+    privacy: 'private',
+    botCount: 9,
+  });
+
+  try {
+    auctionManager.startAuction(room.code, host.id);
+    const activeId = room.auctionState.currentPlayer!.id;
+    const updated = auctionManager.updateUserTargets(room.code, host.id, {
+      togglePlayerId: activeId,
+      autoBidCapLakhs: 400,
+    });
+    assert.ok(updated.targetPlayerIdsByUser?.[host.id]?.includes(activeId));
+    assert.equal(updated.autoBidCapLakhsByUser?.[host.id], 400);
+
+    const ff = auctionManager.fastForwardCurrent(room.code, host.id);
+    assert.ok(ff.auctionState.phase === 'sold' || ff.auctionState.phase === 'unsold');
+  } finally {
+    const rooms = store.getRooms();
+    const idx = rooms.findIndex((r) => r.id === room.id);
+    if (idx >= 0) rooms.splice(idx, 1);
+  }
 });

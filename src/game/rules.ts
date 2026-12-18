@@ -10,6 +10,8 @@ import type {
   PurchaseRecord,
   RoomTeam,
   TeamStrengthReport,
+  TeamWeaknessBucket,
+  TeamWeaknessReport,
 } from '../../shared/types';
 
 export const DEFAULT_AUCTION_SETTINGS: AuctionSettings = {
@@ -68,6 +70,151 @@ export function formatLakhs(lakhs: number): string {
     return `₹${formatted} Cr`;
   }
   return `₹${safe} L`;
+}
+
+export function isPlayerOverseas(player: Pick<Player, 'country'>): boolean {
+  return player.country.trim().toLowerCase() !== 'india';
+}
+
+export function getMinBidIncrementLakhs(currentBidLakhs: number, basePriceLakhs: number): number {
+  if (currentBidLakhs < 100 && basePriceLakhs <= 30) return 5;
+  if (currentBidLakhs < 200) return 10;
+  return 20;
+}
+
+export function getNextSteppedBidLakhs(
+  currentBidLakhs: number,
+  basePriceLakhs: number,
+  hasCurrentBid: boolean,
+): number {
+  if (!hasCurrentBid) return basePriceLakhs;
+  return currentBidLakhs + getMinBidIncrementLakhs(currentBidLakhs, basePriceLakhs);
+}
+
+export function getPlayerPhaseSummary(player: Player): string {
+  const pos = (player.position ?? '').trim().toLowerCase();
+  const bowl = (player.bowlingDiscipline ?? '').trim().toLowerCase();
+  const bowlStyle = (player.bowlingStyle ?? '').toLowerCase();
+
+  if (player.role === 'Bowler') {
+    const discipline =
+      bowl === 'spin' || bowlStyle.includes('spin') || bowlStyle.includes('break') || bowlStyle.includes('orthodox')
+        ? 'Spinner'
+        : 'Pacer';
+    const phases =
+      discipline === 'Spinner'
+        ? 'Mid overs'
+        : pos.includes('death')
+          ? 'New ball & death'
+          : 'New ball & death';
+    return `${phases} · ${discipline}`;
+  }
+
+  if (player.role === 'All-Rounder') {
+    const batLabel = pos.includes('open')
+      ? 'Opener / Middle order'
+      : pos.includes('lower') || pos.includes('finish')
+        ? 'Finisher / Middle order'
+        : 'Middle order / Finisher';
+    const bowlLabel =
+      bowl === 'spin' || bowlStyle.includes('spin') || bowlStyle.includes('break')
+        ? 'mid overs'
+        : 'new ball & death';
+    return `${batLabel} · ${bowlLabel}`;
+  }
+
+  if (pos.includes('open') || pos.includes('top')) return 'Opener / Top order';
+  if (pos.includes('lower') || pos.includes('finish')) return 'Finisher / Middle order';
+  return 'Middle order / Top order';
+}
+
+export function computeTeamWeakness(
+  teamId: string,
+  purchases: PurchaseRecord[],
+): TeamWeaknessReport {
+  const teamPurchases = purchases.filter((p) => p.teamId === teamId);
+  let openers = 0;
+  let middleOrder = 0;
+  let keeper = 0;
+  let finisher = 0;
+  let newBall = 0;
+  let midOvers = 0;
+  let death = 0;
+  let overseasCount = 0;
+
+  for (const pur of teamPurchases) {
+    const pl = pur.player;
+    if (isPlayerOverseas(pl)) overseasCount += 1;
+    const pos = (pl.position ?? '').toLowerCase();
+    const bowl = (pl.bowlingDiscipline ?? '').toLowerCase();
+    const bowlStyle = (pl.bowlingStyle ?? '').toLowerCase();
+    const isSpinner =
+      bowl === 'spin' ||
+      bowlStyle.includes('spin') ||
+      bowlStyle.includes('break') ||
+      bowlStyle.includes('orthodox') ||
+      bowlStyle.includes('chinaman');
+    const isBowlerCapable =
+      pl.role === 'Bowler' ||
+      (pl.role === 'All-Rounder' && pl.bowlingRating >= 55);
+
+    if (pl.role === 'Wicketkeeper') {
+      keeper += 1;
+    }
+    if (pos.includes('open') || pos.includes('top')) {
+      openers += 1;
+    } else if (pos.includes('middle') && pl.role !== 'Bowler') {
+      middleOrder += 1;
+    }
+    if (
+      (pos.includes('lower') || pos.includes('finish') || (pl.role === 'All-Rounder' && pl.battingRating >= 68)) &&
+      pl.role !== 'Bowler'
+    ) {
+      finisher += 1;
+    }
+    if (pl.role === 'Batter' && !pos.includes('open') && !pos.includes('top') && !pos.includes('lower')) {
+      // ensure pure batters count in middle order if unspecified
+      if (!pos.includes('middle')) middleOrder += 1;
+    }
+
+    if (isBowlerCapable) {
+      if (isSpinner) {
+        midOvers += 1;
+      } else {
+        newBall += 1;
+        death += 1;
+      }
+    }
+  }
+
+  const makeBucket = (
+    key: TeamWeaknessBucket['key'],
+    label: string,
+    have: number,
+    target: number,
+  ): TeamWeaknessBucket => ({
+    key,
+    label,
+    have,
+    target,
+    status: have >= target ? 'filled' : have > 0 ? 'partial' : 'empty',
+  });
+
+  const buckets: TeamWeaknessBucket[] = [
+    makeBucket('openers', 'Openers', openers, 2),
+    makeBucket('middle_order', 'Middle order', middleOrder, 2),
+    makeBucket('keeper', 'Keeper', keeper, 1),
+    makeBucket('finisher', 'Finisher', finisher, 1),
+    makeBucket('new_ball', 'New ball', newBall, 2),
+    makeBucket('mid_overs', 'Mid overs', midOvers, 2),
+    makeBucket('death', 'Death', death, 2),
+  ];
+
+  const needs = buckets
+    .filter((b) => b.have < b.target)
+    .map((b) => b.label.toLowerCase());
+
+  return { teamId, buckets, needs, overseasCount };
 }
 
 export function getPlayerFantasyPoints(player: Player): number {
@@ -259,7 +406,8 @@ export function validateBid(params: {
   const minRequired =
     auctionState.highestBidderTeamId === null
       ? player.basePriceLakhs
-      : auctionState.currentBidLakhs + 20;
+      : auctionState.currentBidLakhs +
+        getMinBidIncrementLakhs(auctionState.currentBidLakhs, player.basePriceLakhs);
 
   if (bidAmountLakhs < minRequired) {
     return {
