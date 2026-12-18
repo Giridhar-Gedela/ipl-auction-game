@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Star } from 'lucide-react';
+import { Plane, Star } from 'lucide-react';
 import type { AuctionRoom, Player } from '../../shared/types';
 import {
   formatLakhs,
@@ -30,8 +30,198 @@ const COUNTRY_FLAGS: Record<string, string> = {
   usa: '🇺🇸',
 };
 
+const COUNTRY_FLAG_IMAGES: Record<string, string> = {
+  india: '/assets/aistudio/download__2__d6bd671f.jpeg',
+  england: '/assets/aistudio/download__1__cac7dd2b.jpeg',
+  australia:
+    '/assets/aistudio/Bandeira_da_Austr_lia__a_bandeira_da_Austr_lia___Vetor_Premium_6b5bebf5.jpeg',
+  'new zealand':
+    '/assets/aistudio/File_Flag_of_New_Zealand__3-2__svg_-_Wikimedia_Commons_854bd50b.jpeg',
+  'west indies':
+    '/assets/aistudio/West_Indies_Polyester_Fabric_Flag_5ft_x_3ft_f83dbc3d.jpeg',
+  afghanistan: '/assets/aistudio/Afghanistan_Facts_23c67a26.jpeg',
+  'sri lanka':
+    '/assets/aistudio/File_Flag_of_Sri_Lanka__3-2__svg_-_Wikimedia_Commons_a1e13ad4.jpeg',
+  'south africa':
+    '/assets/aistudio/Barbados_things_2561___barbados__places__3047b356.jpeg',
+  usa: '/assets/aistudio/Download_united_states_of_america_flag_icon_for____e8ccf2a5.jpeg',
+};
+
 export function getCountryFlag(country: string): string {
   return COUNTRY_FLAGS[country.trim().toLowerCase()] ?? '🏏';
+}
+
+function CountryFlag({ country }: { country: string }) {
+  const key = country.trim().toLowerCase();
+  const imgSrc = COUNTRY_FLAG_IMAGES[key];
+
+  if (imgSrc) {
+    return (
+      <img
+        src={imgSrc}
+        alt={`${country} flag`}
+        referrerPolicy="no-referrer"
+        className="w-[18px] h-[12px] rounded-[2px] object-cover border border-white/15 shrink-0"
+      />
+    );
+  }
+
+  if (key === 'bangladesh') {
+    return (
+      <svg
+        viewBox="0 0 18 12"
+        aria-label={`${country} flag`}
+        className="w-[18px] h-[12px] rounded-[2px] border border-white/15 shrink-0"
+      >
+        <rect width="18" height="12" fill="#006A4E" />
+        <circle cx="8" cy="6" r="3.4" fill="#F42A41" />
+      </svg>
+    );
+  }
+
+  if (key === 'nepal') {
+    return (
+      <svg
+        viewBox="0 0 18 12"
+        aria-label={`${country} flag`}
+        className="w-[18px] h-[12px] rounded-[2px] border border-white/15 bg-[#09090B] shrink-0"
+      >
+        <polygon points="3,1 13,6 6,6 14,11 3,11" fill="#DC143C" stroke="#003893" strokeWidth="1" />
+      </svg>
+    );
+  }
+
+  if (key === 'ireland') {
+    return (
+      <svg
+        viewBox="0 0 18 12"
+        aria-label={`${country} flag`}
+        className="w-[18px] h-[12px] rounded-[2px] border border-white/15 shrink-0"
+      >
+        <rect x="0" width="6" height="12" fill="#169B62" />
+        <rect x="6" width="6" height="12" fill="#FFFFFF" />
+        <rect x="12" width="6" height="12" fill="#FF883E" />
+      </svg>
+    );
+  }
+
+  if (key === 'netherlands') {
+    return (
+      <svg
+        viewBox="0 0 18 12"
+        aria-label={`${country} flag`}
+        className="w-[18px] h-[12px] rounded-[2px] border border-white/15 shrink-0"
+      >
+        <rect y="0" width="18" height="4" fill="#AE1C28" />
+        <rect y="4" width="18" height="4" fill="#FFFFFF" />
+        <rect y="8" width="18" height="4" fill="#21468B" />
+      </svg>
+    );
+  }
+
+  if (key === 'zimbabwe') {
+    return (
+      <svg
+        viewBox="0 0 18 12"
+        aria-label={`${country} flag`}
+        className="w-[18px] h-[12px] rounded-[2px] border border-white/15 shrink-0"
+      >
+        <rect y="0" width="18" height="2.4" fill="#319208" />
+        <rect y="2.4" width="18" height="2.4" fill="#FFD200" />
+        <rect y="4.8" width="18" height="2.4" fill="#DE2010" />
+        <rect y="7.2" width="18" height="2.4" fill="#FFD200" />
+        <rect y="9.6" width="18" height="2.4" fill="#319208" />
+        <polygon points="0,0 7,6 0,12" fill="#FFFFFF" stroke="#000000" strokeWidth="0.6" />
+      </svg>
+    );
+  }
+
+  return (
+    <span aria-hidden="true" className="text-xs leading-none">
+      {getCountryFlag(country)}
+    </span>
+  );
+}
+
+function RoleSymbol({ role }: { role: Player['role'] }) {
+  if (role === 'Bowler') {
+    return (
+      <svg
+        viewBox="0 0 16 16"
+        aria-hidden="true"
+        className="w-3.5 h-3.5 text-rose-400 shrink-0"
+        fill="none"
+      >
+        <circle cx="8" cy="8" r="6" fill="currentColor" fillOpacity="0.2" stroke="currentColor" strokeWidth="1.4" />
+        <path
+          d="M4.2 4.5C6.2 6.6 6.2 9.4 4.2 11.5M11.8 4.5C9.8 6.6 9.8 9.4 11.8 11.5"
+          stroke="currentColor"
+          strokeWidth="1.2"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+
+  if (role === 'All-Rounder') {
+    return (
+      <svg
+        viewBox="0 0 16 16"
+        aria-hidden="true"
+        className="w-3.5 h-3.5 text-[#D4AF37] shrink-0"
+        fill="none"
+      >
+        <path
+          d="M12.2 2.4L13.6 3.8L7.4 10L6 8.6L12.2 2.4Z"
+          fill="currentColor"
+          fillOpacity="0.25"
+          stroke="currentColor"
+          strokeWidth="1.3"
+          strokeLinejoin="round"
+        />
+        <path d="M6.3 9.7L4.2 11.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        <circle cx="11.5" cy="11.5" r="2.3" fill="currentColor" fillOpacity="0.2" stroke="currentColor" strokeWidth="1.2" />
+      </svg>
+    );
+  }
+
+  if (role === 'Wicketkeeper') {
+    return (
+      <svg
+        viewBox="0 0 16 16"
+        aria-hidden="true"
+        className="w-3.5 h-3.5 text-sky-400 shrink-0"
+        fill="none"
+      >
+        <path
+          d="M4 13V4.5M8 13V4.5M12 13V4.5M3 4.5H13"
+          stroke="currentColor"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+
+  // Batter
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+      className="w-3.5 h-3.5 text-[#D4AF37] shrink-0"
+      fill="none"
+    >
+      <path
+        d="M11.8 2.2L13.8 4.2L7.3 10.7L5.3 8.7L11.8 2.2Z"
+        fill="currentColor"
+        fillOpacity="0.25"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinejoin="round"
+      />
+      <path d="M6.1 9.9L3.2 12.8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
 }
 
 interface AuctionStageCardProps {
@@ -67,8 +257,6 @@ export function AuctionStageCard({
     state.status === 'paused'
       ? state.remainingMsWhenPaused ?? 0
       : Math.max(0, state.deadlineAt - nowMs);
-  const totalMs = room.settings.timerSeconds * 1000;
-  const pctLeft = Math.min(100, Math.max(0, (timeLeftMs / Math.max(1, totalMs)) * 100));
   const secondsCeil = Math.max(0, Math.ceil(timeLeftMs / 1000));
 
   const hasCurrentBid = state.highestBidderTeamId !== null && state.currentBidLakhs > 0;
@@ -216,28 +404,35 @@ export function AuctionStageCard({
             const primaryStatVal = isBowlerPrimary
               ? player.bowlingRating
               : player.battingRating;
-            const flag = getCountryFlag(player.country);
-
             return (
               <>
-                {/* Top Row: Clean Unboxed Metadata + Target Bookmark */}
+                {/* Top Row: Role Symbol, Phase, Country Flag, Overseas Flight Highlight + Target Bookmark */}
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3.5 min-w-0 flex-1">
                     <PlayerSilhouettePortrait player={player} />
 
                     <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#A1A1AA]">
-                        <span className="font-semibold text-[#D4AF37]">{player.role}</span>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#A1A1AA]">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-[#D4AF37]">
+                          <RoleSymbol role={player.role} />
+                          <span>{player.role}</span>
+                        </span>
                         <span aria-hidden="true">·</span>
                         <span className="truncate">{getPlayerPhaseSummary(player)}</span>
                         <span aria-hidden="true">·</span>
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                          <span aria-hidden="true">{flag}</span>
+                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[#FAFAFA]/90">
+                          <CountryFlag country={player.country} />
                           <span>{player.country}</span>
-                          {overseas && (
-                            <span className="text-[#D4AF37] font-semibold">· OS</span>
-                          )}
                         </span>
+                        {overseas && (
+                          <span
+                            title="Overseas Player"
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#D4AF37]/15 border border-[#D4AF37]/45 text-[#E2C15A] text-[10px] font-bold tracking-wider uppercase whitespace-nowrap"
+                          >
+                            <Plane className="w-3 h-3" aria-hidden="true" />
+                            <span>OS</span>
+                          </span>
+                        )}
                       </div>
 
                       <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#FAFAFA] uppercase leading-tight truncate">
@@ -363,8 +558,8 @@ export function AuctionStageCard({
                   )}
                 </div>
 
-                {/* Bid Readout & Leading Franchise */}
-                <div className="flex items-end justify-between gap-4 pt-1">
+                {/* Bid Readout, Leading Franchise & Numeric Countdown Box */}
+                <div className="flex items-end justify-between gap-3 pt-1">
                   <div>
                     <div className="text-xs text-[#A1A1AA] font-mono-tabular">
                       Base {formatLakhs(player.basePriceLakhs)}
@@ -377,52 +572,42 @@ export function AuctionStageCard({
                     </div>
                   </div>
 
-                  {leadingTeam ? (
-                    <div className="flex items-center gap-2.5 rounded-xl bg-[#09090B] border border-white/[0.08] px-3 py-2 min-w-0">
-                      <TeamCrest
-                        code={leadingTeam.code}
-                        color={leadingTeam.primaryColor}
-                        size={30}
-                      />
-                      <span className="text-xs sm:text-sm font-semibold text-[#FAFAFA] truncate">
-                        {leadingTeam.name}
+                  <div className="flex items-end gap-2.5 min-w-0">
+                    {leadingTeam ? (
+                      <div className="flex items-center gap-2.5 rounded-xl bg-[#09090B] border border-white/[0.08] px-3 py-2 min-w-0">
+                        <TeamCrest
+                          code={leadingTeam.code}
+                          color={leadingTeam.primaryColor}
+                          size={30}
+                        />
+                        <span className="text-xs sm:text-sm font-semibold text-[#FAFAFA] truncate">
+                          {leadingTeam.name}
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="text-xs text-[#A1A1AA] pb-1.5 hidden sm:block">
+                        Awaiting opening bid
+                      </div>
+                    )}
+
+                    <div
+                      aria-live="polite"
+                      className={`min-w-[54px] h-[50px] px-2.5 rounded-xl border flex flex-col items-center justify-center shrink-0 transition-colors ${
+                        state.status === 'paused'
+                          ? 'bg-[#09090B] border-zinc-700 text-zinc-400'
+                          : timeLeftMs <= 3000
+                            ? 'bg-rose-950/50 border-rose-500/70 text-rose-300'
+                            : 'bg-[#1D1607]/85 border-[#D4AF37]/55 text-[#E2C15A]'
+                      }`}
+                    >
+                      <span className="font-mono-tabular text-lg font-extrabold leading-none">
+                        {state.status === 'paused' ? '||' : secondsCeil}
+                      </span>
+                      <span className="text-[9px] font-bold tracking-widest uppercase opacity-80 mt-0.5">
+                        {state.status === 'paused' ? 'PAUSE' : 'SEC'}
                       </span>
                     </div>
-                  ) : (
-                    <div className="text-xs text-[#A1A1AA] pb-1">
-                      Awaiting opening bid
-                    </div>
-                  )}
-                </div>
-
-                {/* Slim Horizontal Countdown Progress Bar + Seconds */}
-                <div className="flex items-center gap-3 pt-1">
-                  <div className="flex-1 h-1.5 rounded-full bg-zinc-800 overflow-hidden">
-                    <div
-                      className={`h-full transition-all duration-150 ${
-                        state.status === 'paused'
-                          ? 'bg-zinc-500'
-                          : timeLeftMs <= 3000
-                            ? 'bg-rose-500'
-                            : timeLeftMs <= 5500
-                              ? 'bg-[#D4AF37]'
-                              : 'bg-[#F5F2EB]'
-                      }`}
-                      style={{ width: `${pctLeft}%` }}
-                    />
                   </div>
-                  <span
-                    aria-live="polite"
-                    className={`font-mono-tabular text-xs font-bold min-w-[30px] text-right ${
-                      state.status === 'paused'
-                        ? 'text-zinc-400'
-                        : timeLeftMs <= 3000
-                          ? 'text-rose-400'
-                          : 'text-[#FAFAFA]'
-                    }`}
-                  >
-                    {state.status === 'paused' ? 'PAUSE' : `${secondsCeil}s`}
-                  </span>
                 </div>
               </>
             );
