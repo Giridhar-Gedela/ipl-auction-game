@@ -8,9 +8,9 @@ import type {
   Player,
   RoomMode,
   RoomPrivacy,
+  TeamMatchPlan,
 } from '../../shared/types';
 
-// Keep auth token strictly in JS memory (never localStorage) for session hygiene
 let memoryToken: string | null = null;
 
 export function setAuthToken(token: string | null) {
@@ -124,6 +124,7 @@ export const api = {
     name: string;
     mode: RoomMode;
     privacy: RoomPrivacy;
+    selectedTeamId?: string;
     botCount?: number;
     botDifficulty?: BotDifficulty;
     randomBotPersonalities?: boolean;
@@ -135,10 +136,20 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  importRoom: (room: AuctionRoom) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>('/api/rooms/import', {
+      method: 'POST',
+      body: JSON.stringify({ room }),
+    }),
   getRoom: (code: string) => apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}`),
   joinRoom: (code: string) =>
     apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/join`, {
       method: 'POST',
+    }),
+  sendChat: (code: string, text: string) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/chat`, {
+      method: 'POST',
+      body: JSON.stringify({ text }),
     }),
   selectTeam: (code: string, teamId: string) =>
     apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/select-team`, {
@@ -158,6 +169,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  setBotDifficulty: (code: string, difficulty: BotDifficulty) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/bot-difficulty`, {
+      method: 'POST',
+      body: JSON.stringify({ difficulty }),
+    }),
   updateSettings: (code: string, settings: Partial<AuctionSettings>) =>
     apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/settings`, {
       method: 'PATCH',
@@ -171,6 +187,11 @@ export const api = {
   startAuction: (code: string) =>
     apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/start`, {
       method: 'POST',
+    }),
+  makeDraftPick: (code: string, playerId: string) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/draft-pick`, {
+      method: 'POST',
+      body: JSON.stringify({ playerId }),
     }),
   pauseAuction: (code: string) =>
     apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/pause`, {
@@ -189,6 +210,10 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ markUnsold }),
     }),
+  fastForward: (code: string) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/fast-forward`, {
+      method: 'POST',
+    }),
   finishAuction: (code: string) =>
     apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/finish`, {
       method: 'POST',
@@ -197,9 +222,80 @@ export const api = {
     apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/pass`, {
       method: 'POST',
     }),
+  setAutoBid: (code: string, teamId: string, playerId: string, maxLakhs: number) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/auto-bid`, {
+      method: 'POST',
+      body: JSON.stringify({ teamId, playerId, maxLakhs }),
+    }),
+  toggleTargetPlayer: (code: string, playerId: string) =>
+    apiFetch<{ room: AuctionRoom; targets: string[]; serverNow: number }>(`/api/rooms/${code}/targets`, {
+      method: 'POST',
+      body: JSON.stringify({ playerId }),
+    }),
   placeBid: (code: string, teamId: string, amountLakhs: number) =>
     apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/bid`, {
       method: 'POST',
       body: JSON.stringify({ teamId, amountLakhs }),
+    }),
+  respondRtm: (
+    code: string,
+    action: 'match' | 'decline' | 'counter',
+    counterBidLakhs?: number,
+  ) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/rtm`, {
+      method: 'POST',
+      body: JSON.stringify({ action, counterBidLakhs }),
+    }),
+  startRecall: (code: string) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/recall/start`, {
+      method: 'POST',
+    }),
+  nominateRecall: (code: string, playerId: string) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/recall/nominate`, {
+      method: 'POST',
+      body: JSON.stringify({ playerId }),
+    }),
+  startTradeWindow: (code: string) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/trade/start`, {
+      method: 'POST',
+    }),
+  proposeTrade: (
+    code: string,
+    payload: {
+      fromTeamId: string;
+      toTeamId: string;
+      offerPlayerIds: string[];
+      requestPlayerIds: string[];
+      offerCashLakhs: number;
+      requestCashLakhs: number;
+    },
+  ) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/trade/propose`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  respondTrade: (code: string, tradeId: string, accept: boolean) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/trade/respond`, {
+      method: 'POST',
+      body: JSON.stringify({ tradeId, accept }),
+    }),
+  startSeason: (code: string) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/season/start`, {
+      method: 'POST',
+    }),
+  updateMatchPlan: (code: string, teamId: string, plan: TeamMatchPlan) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/season/plan`, {
+      method: 'POST',
+      body: JSON.stringify({ teamId, plan }),
+    }),
+  simulateSeasonStep: (code: string, autoRest = false) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/season/simulate`, {
+      method: 'POST',
+      body: JSON.stringify({ autoRest }),
+    }),
+  startNextSeason: (code: string, retainedPlayerIds: string[]) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/season/next`, {
+      method: 'POST',
+      body: JSON.stringify({ retainedPlayerIds }),
     }),
 };

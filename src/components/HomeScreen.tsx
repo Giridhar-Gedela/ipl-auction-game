@@ -3,17 +3,17 @@ import {
   Database,
   LogIn,
   SlidersHorizontal,
+  Upload,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import type {
+  AuctionRoom,
   AuctionSettings,
   AuthUser,
-  BotDifficulty,
-  CommentaryIntensity,
-  CommentaryLanguage,
+  GameFormat,
 } from '../../shared/types';
-import { normalizeIntensity, normalizeLanguage } from '../game/commentaryEngine';
+import { applyFormatPresetToSettings, GAME_FORMAT_PRESETS } from '../game/rules';
 import { api } from '../utils/apiClient';
 import { BrandLogo } from './BrandLogo';
 
@@ -26,23 +26,19 @@ interface HomeScreenProps {
   onOpenAuth: () => void;
   onOpenDatabase: () => void;
   onOpenSettings: () => void;
-  onQuickSoloStart: (opts: {
-    ownerName: string;
-    botCount: number;
-    botDifficulty: BotDifficulty;
-    randomPersonalities: boolean;
-  }) => Promise<void>;
+  onQuickSoloStart: (opts: { ownerName: string }) => Promise<void>;
   onCreateMultiplayer: (
     ownerName: string,
     roomName: string,
     privacy: 'private' | 'public',
   ) => Promise<void>;
   onJoinByCode: (ownerName: string, code: string) => Promise<void>;
+  onImportSavedGame: (ownerName: string, snapshot: AuctionRoom) => Promise<void>;
   busy: boolean;
   errorMsg: string | null;
 }
 
-const TIMER_OPTIONS: (5 | 10 | 15 | 30)[] = [5, 10, 15, 30];
+const FORMAT_LIST: GameFormat[] = ['mega_auction', 'impact_squad', 'quick_auction', 'playing_xi'];
 
 export function HomeScreen({
   user,
@@ -56,17 +52,16 @@ export function HomeScreen({
   onQuickSoloStart,
   onCreateMultiplayer,
   onJoinByCode,
+  onImportSavedGame,
   busy,
   errorMsg,
 }: HomeScreenProps) {
   const [ownerName, setOwnerName] = useState(user?.username ?? '');
   const [nameError, setNameError] = useState<string | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
   const [joinCode, setJoinCode] = useState('');
   const [roomName, setRoomName] = useState('');
   const [privacy, setPrivacy] = useState<'private' | 'public'>('private');
-  const [botCount, setBotCount] = useState(9);
-  const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>('medium');
-  const [randomPersonalities, setRandomPersonalities] = useState(false);
   const [publicRooms, setPublicRooms] = useState<
     {
       code: string;
@@ -79,6 +74,7 @@ export function HomeScreen({
   >([]);
 
   const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (user?.username) {
@@ -109,18 +105,17 @@ export function HomeScreen({
   function handleSoloAction() {
     const validName = requireValidOwnerName();
     if (!validName) return;
-    void onQuickSoloStart({
-      ownerName: validName,
-      botCount,
-      botDifficulty,
-      randomPersonalities,
-    });
+    void onQuickSoloStart({ ownerName: validName });
   }
 
   function handleCreateAction() {
     const validName = requireValidOwnerName();
     if (!validName) return;
-    void onCreateMultiplayer(validName, roomName.trim() || 'The Bidding Room', privacy);
+    void onCreateMultiplayer(
+      validName,
+      roomName.trim() || 'The Bidding Room',
+      privacy,
+    );
   }
 
   function handleJoinAction(code: string) {
@@ -129,25 +124,33 @@ export function HomeScreen({
     void onJoinByCode(validName, code);
   }
 
-  const activeLanguage = normalizeLanguage(draftSettings.commentaryLanguage);
-  const activeIntensity = normalizeIntensity(draftSettings.commentaryIntensity, activeLanguage);
-
-  function handleLanguageChange(lang: CommentaryLanguage) {
-    onUpdateDraftSettings({
-      commentaryLanguage: lang,
-      commentaryIntensity: normalizeIntensity(activeIntensity, lang),
-      commentaryCharacter: 'all',
-    });
+  async function handleFileLoad(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setLocalError(null);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as AuctionRoom | { room?: AuctionRoom };
+      const snapshot = 'teams' in parsed ? parsed : parsed.room;
+      if (!snapshot || !Array.isArray(snapshot.teams)) {
+        throw new Error('Invalid saved game JSON file.');
+      }
+      const validName = ownerName.trim().length >= 2 ? ownerName.trim() : snapshot.hostUsername || 'Owner';
+      await onImportSavedGame(validName, snapshot);
+    } catch (err) {
+      setLocalError((err as Error).message);
+    }
   }
 
-  function handleIntensityChange(mode: CommentaryIntensity) {
-    onUpdateDraftSettings({
-      commentaryIntensity: normalizeIntensity(mode, activeLanguage),
-      commentaryCharacter: 'all',
-    });
+  const activeFormat: GameFormat = draftSettings.gameFormat ?? 'mega_auction';
+
+  function handleFormatChange(fmt: GameFormat) {
+    const next = applyFormatPresetToSettings(draftSettings, fmt);
+    onUpdateDraftSettings(next);
   }
 
-  const showStats = draftSettings.showPlayerStatsDuringBidding !== false;
+  const activeFormatPreset = GAME_FORMAT_PRESETS[activeFormat];
 
   return (
     <div className="min-h-screen bg-[#09090B] text-[#FAFAFA] flex flex-col">
@@ -179,12 +182,11 @@ export function HomeScreen({
       </header>
 
       {/* Spacious 2-Column Hero */}
-      <section className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-8 lg:py-14">
+      <section className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-6 lg:py-10">
         <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-          {/* Left: Minimal Typographic Proposition */}
           <div className="lg:col-span-7 space-y-5">
             <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
-              10 FRANCHISES · ₹120 CR PURSE
+              {activeFormatPreset.tagline}
             </p>
 
             <div className="space-y-2">
@@ -197,12 +199,12 @@ export function HomeScreen({
             </div>
 
             <p className="text-sm sm:text-base text-[#A1A1AA] max-w-lg leading-relaxed">
-              Outbid friends or AI owners. Build the smartest XI.
+              Outbid friends and rival franchise owners. Draft your XI, trade squads, and battle through a full IPL season.
             </p>
 
-            {errorMsg && (
+            {(errorMsg || localError) && (
               <div className="rounded-xl bg-rose-950/50 border border-rose-500/30 px-4 py-3 text-sm text-rose-200 max-w-lg">
-                {errorMsg}
+                {errorMsg || localError}
               </div>
             )}
 
@@ -225,29 +227,42 @@ export function HomeScreen({
               >
                 Create Room
               </button>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={handleFileLoad}
+              />
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => fileInputRef.current?.click()}
+                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#111114] border border-white/[0.08] hover:border-[#D4AF37]/50 text-[#FAFAFA] font-medium text-xs sm:text-sm whitespace-nowrap shrink-0 flex items-center gap-2 transition-colors"
+              >
+                <Upload className="w-4 h-4 text-[#D4AF37]" />
+                Load Saved Game (.json)
+              </button>
             </div>
           </div>
 
-          {/* Right: Chess-Piece Strategy Visual Seamlessly Blended into #09090B */}
           <div className="lg:col-span-5">
-            <div className="relative h-[280px] sm:h-[330px] lg:h-[360px] w-full overflow-hidden rounded-2xl bg-[#09090B] flex justify-end select-none">
+            <div className="relative h-[240px] sm:h-[300px] lg:h-[320px] w-full overflow-hidden rounded-2xl bg-[#09090B] flex justify-end select-none">
               <div className="relative h-full aspect-[459/650] max-w-full overflow-hidden">
                 <img
                   src="/assets/aistudio/WhatsApp_Image_2026-12-17_at_8.25.15_PM_e5a95c20.jpeg"
                   alt="Gold chess king outmaneuvering silver king representing auction strategy"
                   className="w-full h-auto -translate-y-[3%] opacity-90"
                 />
-                {/* Top-left radial mask hiding original corner emblem completely */}
                 <div
                   aria-hidden="true"
                   className="absolute inset-0 bg-[radial-gradient(circle_at_14%_14%,#09090B_34%,transparent_64%)]"
                 />
-                {/* Left-to-right seamless obsidian blend */}
                 <div
                   aria-hidden="true"
                   className="absolute inset-0 bg-gradient-to-r from-[#09090B] via-[#09090B]/65 via-30% to-transparent"
                 />
-                {/* Top & bottom fades keeping only chess pieces and chessboard */}
                 <div
                   aria-hidden="true"
                   className="absolute inset-0 bg-gradient-to-t from-[#09090B] via-transparent via-25% to-[#09090B]/40"
@@ -262,21 +277,19 @@ export function HomeScreen({
         </div>
       </section>
 
-      {/* Single Clean Setup & Lobby Card Below Hero */}
+      {/* Setup Card Below Hero */}
       <main className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pb-12 flex-1">
-        <section className="rounded-[16px] bg-[#111114] border border-white/[0.08] p-6 sm:p-8 space-y-7">
-          {/* Owner Name + Utility Actions Row */}
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 pb-7 border-b border-white/[0.08]">
+        <section className="rounded-[16px] bg-[#111114] border border-white/[0.08] p-5 sm:p-8 space-y-7">
+          {/* Owner Name + Utility Actions */}
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 pb-6 border-b border-white/[0.08]">
             <div className="flex-1 max-w-md space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor="home-owner-name"
-                  className="text-sm font-semibold text-[#FAFAFA] flex items-center gap-1.5"
-                >
-                  Franchise Owner Name
-                  <span className="text-[#D4AF37]">*</span>
-                </label>
-              </div>
+              <label
+                htmlFor="home-owner-name"
+                className="text-sm font-semibold text-[#FAFAFA] flex items-center gap-1.5"
+              >
+                Franchise Owner Name
+                <span className="text-[#D4AF37]">*</span>
+              </label>
               <input
                 ref={nameInputRef}
                 id="home-owner-name"
@@ -304,7 +317,7 @@ export function HomeScreen({
                 </p>
               ) : (
                 <p className="text-xs text-[#A1A1AA]">
-                  Enter your name first before picking your IPL franchise.
+                  Enter your name to create or join a room, then choose your franchise inside.
                 </p>
               )}
             </div>
@@ -325,221 +338,56 @@ export function HomeScreen({
                 className="min-h-[40px] px-4 py-2 rounded-xl bg-[#09090B] border border-white/[0.08] hover:border-white/20 text-xs font-medium text-[#FAFAFA] flex items-center gap-2 transition-colors whitespace-nowrap"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5 text-[#A1A1AA]" />
-                Audio &amp; Voices
+                Settings
               </button>
             </div>
           </div>
 
-          {/* Unified 2-Column Lobby Settings & Multiplayer Controls */}
+          {/* Format & Online Multiplayer */}
           <div className="grid lg:grid-cols-12 gap-8">
-            {/* Left: Lobby Settings & Solo AI Controls */}
-            <div className="lg:col-span-7 space-y-6">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-lg font-bold text-[#FAFAFA]">
-                  Lobby Settings
-                </h2>
-                <span className="text-xs font-mono-tabular text-[#D4AF37]">
-                  {botCount + 1} Franchises Active
-                </span>
-              </div>
-
-              {/* Timer, Mode & Language */}
-              <div className="grid sm:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <span className="block text-xs font-medium text-[#A1A1AA]">Bid Timer</span>
-                  <div
-                    role="group"
-                    aria-label="Bid Timer"
-                    className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#09090B] border border-white/[0.08]"
-                  >
-                    {TIMER_OPTIONS.map((sec) => {
-                      const active = draftSettings.timerSeconds === sec;
-                      return (
-                        <button
-                          key={sec}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => onUpdateDraftSettings({ timerSeconds: sec })}
-                          className={`min-h-[36px] rounded-lg text-xs font-mono-tabular font-semibold transition-colors ${
-                            active
-                              ? 'bg-[#D4AF37] text-[#09090B]'
-                              : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
-                          }`}
-                        >
-                          {sec}s
-                        </button>
-                      );
-                    })}
-                  </div>
+            <div className="lg:col-span-7 space-y-5">
+              {/* Game Format Selector */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-[#A1A1AA]">Format</span>
+                  <span className="text-[11px] font-mono-tabular text-[#D4AF37]">
+                    {activeFormatPreset.tagline}
+                  </span>
                 </div>
-
-                <div className="space-y-2">
-                  <span className="block text-xs font-medium text-[#A1A1AA]">Commentary Mode</span>
-                  <div className="grid grid-cols-[1fr_auto] gap-2">
-                    <select
-                      aria-label="Commentary Language"
-                      value={activeLanguage}
-                      onChange={(e) => handleLanguageChange(e.target.value as CommentaryLanguage)}
-                      className="h-[44px] min-w-0 rounded-xl bg-[#09090B] border border-white/[0.08] focus:border-[#D4AF37] focus:outline-none px-3 text-xs font-medium text-[#FAFAFA]"
-                    >
-                      <option value="telugu">Telugu</option>
-                      <option value="hindi">Hindi</option>
-                      <option value="indian_english">English</option>
-                    </select>
-
-                    <div
-                      role="group"
-                      aria-label="Commentary Mode"
-                      className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#09090B] border border-white/[0.08]"
-                    >
-                      {(['censored', 'uncensored'] as CommentaryIntensity[]).map((mode) => {
-                        const disabled =
-                          mode === 'uncensored' && activeLanguage === 'indian_english';
-                        const active = activeIntensity === mode;
-                        return (
-                          <button
-                            key={mode}
-                            type="button"
-                            disabled={disabled}
-                            aria-pressed={active}
-                            onClick={() => handleIntensityChange(mode)}
-                            className={`px-2.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-colors disabled:opacity-35 ${
-                              active
-                                ? 'bg-[#1A1A20] text-[#D4AF37] border border-[#D4AF37]/40'
-                                : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
-                            }`}
-                          >
-                            {mode === 'censored' ? 'Censored' : 'Uncensored'}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Pre-Game Stats Toggle */}
-              <button
-                type="button"
-                role="switch"
-                aria-checked={showStats}
-                onClick={() =>
-                  onUpdateDraftSettings({ showPlayerStatsDuringBidding: !showStats })
-                }
-                className="w-full min-h-[48px] rounded-xl bg-[#09090B] border border-white/[0.08] hover:border-white/20 px-4 py-2.5 flex items-center justify-between gap-4 text-left transition-colors"
-              >
-                <div>
-                  <div className="text-xs font-medium text-[#FAFAFA]">
-                    Show Player Stats During Bidding
-                  </div>
-                  <div className="text-[11px] text-[#A1A1AA]">
-                    Career stats on auction card (locks once auction starts)
-                  </div>
-                </div>
-                <span
-                  aria-hidden="true"
-                  className={`w-9 h-5 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${
-                    showStats ? 'bg-[#D4AF37]' : 'bg-zinc-800'
-                  }`}
-                >
-                  <span
-                    className={`w-4 h-4 rounded-full transition-transform ${
-                      showStats ? 'translate-x-4 bg-[#09090B]' : 'translate-x-0 bg-zinc-400'
-                    }`}
-                  />
-                </span>
-              </button>
-
-              {/* Solo AI Opponents */}
-              <div className="pt-2 border-t border-white/[0.08] space-y-4">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-[#A1A1AA]">Solo AI Opponents</span>
-                    <span className="font-mono-tabular font-semibold text-[#D4AF37]">
-                      {botCount} {botCount === 1 ? 'Bot' : 'Bots'}
-                    </span>
-                  </div>
-                  <div
-                    role="group"
-                    aria-label="Number of AI Bot Teams"
-                    className="grid grid-cols-9 gap-1 p-1 rounded-xl bg-[#09090B] border border-white/[0.08]"
-                  >
-                    {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((count) => {
-                      const active = botCount === count;
-                      return (
-                        <button
-                          key={count}
-                          type="button"
-                          aria-label={`${count} AI bot ${count === 1 ? 'team' : 'teams'}`}
-                          aria-pressed={active}
-                          onClick={() => setBotCount(count)}
-                          className={`min-h-[38px] rounded-lg text-xs font-mono-tabular font-semibold transition-colors ${
-                            active
-                              ? 'bg-[#D4AF37] text-[#09090B]'
-                              : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
-                          }`}
-                        >
-                          {count}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="grid sm:grid-cols-2 gap-3 items-center">
-                  <div
-                    role="group"
-                    aria-label="Bot Difficulty"
-                    className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#09090B] border border-white/[0.08]"
-                  >
-                    {(['easy', 'medium', 'hard'] as const).map((level) => {
-                      const active = botDifficulty === level;
-                      return (
-                        <button
-                          key={level}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => setBotDifficulty(level)}
-                          className={`min-h-[38px] rounded-lg text-xs font-semibold capitalize transition-colors ${
-                            active
-                              ? 'bg-[#1A1A20] text-[#D4AF37] border border-[#D4AF37]/40'
-                              : 'text-[#A1A1AA] hover:text-[#FAFAFA] border border-transparent'
-                          }`}
-                        >
-                          {level}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={randomPersonalities}
-                    onClick={() => setRandomPersonalities((prev) => !prev)}
-                    className="min-h-[46px] rounded-xl bg-[#09090B] border border-white/[0.08] hover:border-white/20 px-3.5 py-2 flex items-center justify-between gap-3 text-left transition-colors"
-                  >
-                    <span className="text-xs font-medium text-[#FAFAFA]">
-                      Random AI Traits
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className={`w-9 h-5 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${
-                        randomPersonalities ? 'bg-[#D4AF37]' : 'bg-zinc-800'
-                      }`}
-                    >
-                      <span
-                        className={`w-4 h-4 rounded-full transition-transform ${
-                          randomPersonalities ? 'translate-x-4 bg-[#09090B]' : 'translate-x-0 bg-zinc-400'
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {FORMAT_LIST.map((fmt) => {
+                    const preset = GAME_FORMAT_PRESETS[fmt];
+                    const active = activeFormat === fmt;
+                    return (
+                      <button
+                        key={fmt}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => handleFormatChange(fmt)}
+                        className={`rounded-xl p-2.5 border text-left transition-colors ${
+                          active
+                            ? 'bg-[#D4AF37]/12 border-[#D4AF37] text-[#FAFAFA]'
+                            : 'bg-[#09090B] border-white/[0.08] hover:border-white/20 text-[#A1A1AA]'
                         }`}
-                      />
-                    </span>
-                  </button>
+                      >
+                        <div className="text-xs font-semibold text-[#FAFAFA] whitespace-nowrap">
+                          {preset.label}
+                        </div>
+                        <div className="text-[10px] font-mono-tabular text-[#A1A1AA] mt-0.5">
+                          ₹{preset.startingPurseLakhs / 100}Cr · {preset.maxSquadSize} ply
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
+              </div>
+
+              <div className="rounded-xl bg-[#09090B] border border-white/[0.08] px-4 py-3.5 text-xs text-[#A1A1AA] leading-relaxed">
+                Franchise selection, Pick Mode, Bid Timer, Commentary, Player Stats, and AI Opponents are configured inside the Auction Room Lobby before kickoff.
               </div>
             </div>
 
-            {/* Right: Online Multiplayer Room Setup & Join */}
+            {/* Right: Online Multiplayer */}
             <div className="lg:col-span-5 lg:border-l lg:border-white/[0.08] lg:pl-8 space-y-5">
               <div>
                 <h2 className="font-display text-lg font-bold text-[#FAFAFA]">
@@ -639,7 +487,7 @@ export function HomeScreen({
                       >
                         <span className="font-medium text-[#FAFAFA] truncate">{r.name}</span>
                         <span className="font-mono-tabular text-[#D4AF37] shrink-0 ml-2">
-                          {r.code} · {r.humanCount}H/{r.botCount}B
+                          {r.code} · {r.humanCount}/10 Joined
                         </span>
                       </button>
                     ))}
@@ -651,7 +499,6 @@ export function HomeScreen({
         </section>
       </main>
 
-      {/* Creative Telugu Footer */}
       <footer className="border-t border-white/[0.08] px-4 sm:px-8 py-5 text-center text-xs text-[#A1A1AA]">
         Made with ❤️ · &ldquo;Purse khali ayina parledu, rival team purse bokka padithe chalu!&rdquo;
       </footer>

@@ -31,7 +31,6 @@ export function PlayerDatabaseModal({
   const [setFilter, setSetFilter] = useState<string>('ALL');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
   const [countryFilter, setCountryFilter] = useState<string>('ALL');
-  const [starFilter, setStarFilter] = useState<string>('ALL');
   const [showAddForm, setShowAddForm] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -42,7 +41,6 @@ export function PlayerDatabaseModal({
     age: number;
     role: PlayerRole;
     category: PlayerCategory;
-    starRating: 1 | 2 | 3 | 4 | 5;
     basePriceLakhs: number;
     battingRating: number;
     bowlingRating: number;
@@ -52,7 +50,6 @@ export function PlayerDatabaseModal({
     age: 25,
     role: 'Batter',
     category: 'Premium',
-    starRating: 3,
     basePriceLakhs: 100,
     battingRating: 82,
     bowlingRating: 35,
@@ -69,10 +66,9 @@ export function PlayerDatabaseModal({
       if (setFilter !== 'ALL' && p.setCode !== setFilter) return false;
       if (roleFilter !== 'ALL' && p.role !== roleFilter) return false;
       if (countryFilter !== 'ALL' && p.country !== countryFilter) return false;
-      if (starFilter !== 'ALL' && String(p.starRating) !== starFilter) return false;
       return true;
     });
-  }, [players, search, setFilter, roleFilter, countryFilter, starFilter]);
+  }, [players, search, setFilter, roleFilter, countryFilter]);
 
   if (!isOpen) return null;
 
@@ -107,11 +103,23 @@ export function PlayerDatabaseModal({
   async function handleAddPlayer(e: React.FormEvent) {
     e.preventDefault();
     if (!newPlayer.name.trim()) return;
-    const overallRating = Math.round(
-      newPlayer.role === 'All-Rounder'
-        ? (newPlayer.battingRating + newPlayer.bowlingRating) / 2 + 5
-        : Math.max(newPlayer.battingRating, newPlayer.bowlingRating) * 0.85 + 10,
+    const overallRating = Math.min(
+      99,
+      Math.max(
+        40,
+        Math.round(
+          newPlayer.role === 'All-Rounder'
+            ? (newPlayer.battingRating + newPlayer.bowlingRating) / 2 + 5
+            : Math.max(newPlayer.battingRating, newPlayer.bowlingRating) * 0.85 + 10,
+        ),
+      ),
     );
+    const derivedStar = (overallRating >= 90 ? 5 : overallRating >= 84 ? 4 : overallRating >= 76 ? 3 : 2) as
+      | 1
+      | 2
+      | 3
+      | 4
+      | 5;
     const added: Player = {
       id: `custom_${Date.now()}`,
       name: newPlayer.name.trim(),
@@ -121,11 +129,11 @@ export function PlayerDatabaseModal({
       battingStyle: 'Right-hand Bat',
       bowlingStyle: newPlayer.role === 'Wicketkeeper' ? 'Wicketkeeper' : 'Right-arm Medium',
       category: newPlayer.category,
-      starRating: newPlayer.starRating,
+      starRating: derivedStar,
       basePriceLakhs: newPlayer.basePriceLakhs,
       battingRating: newPlayer.battingRating,
       bowlingRating: newPlayer.bowlingRating,
-      overallRating: Math.min(99, Math.max(40, overallRating)),
+      overallRating,
       isSample: false,
     };
     await onSavePlayers([added, ...players]);
@@ -213,20 +221,6 @@ export function PlayerDatabaseModal({
               {countries.map((c) => (
                 <option key={c} value={c}>
                   {c}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Filter by star rating"
-              value={starFilter}
-              onChange={(e) => setStarFilter(e.target.value)}
-              className="rounded-lg bg-[#111114] border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-200"
-            >
-              <option value="ALL">All Stars</option>
-              {[5, 4, 3, 2, 1].map((s) => (
-                <option key={s} value={String(s)}>
-                  {s} Star
                 </option>
               ))}
             </select>
@@ -326,20 +320,18 @@ export function PlayerDatabaseModal({
               <option value="Wicketkeeper">Wicketkeeper</option>
             </select>
             <select
-              value={newPlayer.starRating}
+              value={newPlayer.category}
               onChange={(e) =>
                 setNewPlayer({
                   ...newPlayer,
-                  starRating: Number(e.target.value) as 1 | 2 | 3 | 4 | 5,
+                  category: e.target.value as PlayerCategory,
                 })
               }
               className="rounded-md bg-[#09090B] border border-zinc-800 px-2.5 py-1.5 text-zinc-100"
             >
-              {[5, 4, 3, 2, 1].map((s) => (
-                <option key={s} value={s}>
-                  {s} Star
-                </option>
-              ))}
+              <option value="Elite">Elite</option>
+              <option value="Premium">Premium</option>
+              <option value="Base">Base</option>
             </select>
             <div className="flex gap-2">
               <input
@@ -373,8 +365,8 @@ export function PlayerDatabaseModal({
                 <th className="py-2.5 px-3 font-semibold">Country</th>
                 <th className="py-2.5 px-3 font-semibold">Role</th>
                 <th className="py-2.5 px-3 font-semibold text-right">Base Price</th>
-                <th className="py-2.5 px-3 font-semibold text-right">Fantasy Pts</th>
-                <th className="py-2.5 px-3 font-semibold text-right">Fan Pulse</th>
+                <th className="py-2.5 px-3 font-semibold text-right">Fantasy (0–100)</th>
+                <th className="py-2.5 px-3 font-semibold text-right">Fan Pulse (0–10)</th>
                 <th className="py-2.5 px-4 font-semibold text-right">MAT · RUNS · WKTS</th>
               </tr>
             </thead>
@@ -393,10 +385,10 @@ export function PlayerDatabaseModal({
                     {formatLakhs(p.basePriceLakhs)}
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono-tabular font-semibold text-[#D4AF37]">
-                    {getPlayerFantasyPoints(p).toLocaleString()}
+                    {getPlayerFantasyPoints(p)}/100
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono-tabular text-rose-300">
-                    {getPlayerFanPulse(p)}/100
+                    {getPlayerFanPulse(p).toFixed(1)}/10
                   </td>
                   <td className="py-2.5 px-4 text-right font-mono-tabular text-zinc-400">
                     {p.matches ?? '-'} · {p.runs ?? '-'} · {p.wickets ?? '-'}

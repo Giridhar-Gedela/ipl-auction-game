@@ -32,8 +32,42 @@ function isLegacyPlayerPool(players: Player[] | undefined | null): boolean {
       p.isSample === true ||
       !p.setCode ||
       typeof p.fantasyPoints !== 'number' ||
-      typeof p.fanPulse !== 'number',
+      typeof p.fanPulse !== 'number' ||
+      p.fantasyPoints > 100 ||
+      p.fanPulse > 10,
   );
+}
+
+const SAMPLE_BY_ID = new Map(SAMPLE_PLAYERS.map((p) => [p.id, p]));
+const SAMPLE_BY_NAME = new Map(SAMPLE_PLAYERS.map((p) => [p.name.trim().toLowerCase(), p]));
+
+function enrichPoolWithFormerTeams(players: Player[]): { players: Player[]; changed: boolean } {
+  let changed = false;
+  const enriched = players.map((p) => {
+    const ref = SAMPLE_BY_ID.get(p.id) ?? SAMPLE_BY_NAME.get(p.name.trim().toLowerCase());
+    if (!ref) return p;
+
+    const needsFormer = Boolean(!p.previousTeamCode && ref.previousTeamCode && ref.previousTeamId);
+    const needsMetricsSync =
+      (typeof p.fantasyPoints === 'number' && p.fantasyPoints > 100) ||
+      (typeof p.fanPulse === 'number' && p.fanPulse > 10) ||
+      (typeof ref.fantasyPoints === 'number' && p.fantasyPoints !== ref.fantasyPoints) ||
+      (typeof ref.fanPulse === 'number' && p.fanPulse !== ref.fanPulse);
+
+    if (needsFormer || needsMetricsSync) {
+      changed = true;
+      return {
+        ...p,
+        previousTeamId: p.previousTeamId ?? ref.previousTeamId,
+        previousTeamCode: p.previousTeamCode ?? ref.previousTeamCode,
+        fantasyPoints: ref.fantasyPoints ?? p.fantasyPoints,
+        fanPulse: ref.fanPulse ?? p.fanPulse,
+        fanPulseLabel: ref.fanPulseLabel ?? p.fanPulseLabel,
+      };
+    }
+    return p;
+  });
+  return { players: enriched, changed };
 }
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -63,7 +97,12 @@ class PersistentStore {
   public async hydrateFromSupabase(): Promise<void> {
     const { rooms, customPlayerPool } = await loadSupabaseInitialState();
     if (customPlayerPool && customPlayerPool.length > 0 && !isLegacyPlayerPool(customPlayerPool)) {
-      this.data.customPlayerPool = customPlayerPool;
+      const { players: enriched, changed } = enrichPoolWithFormerTeams(customPlayerPool);
+      this.data.customPlayerPool = enriched;
+      if (changed) {
+        void syncPlayerPoolToSupabase(this.data.customPlayerPool, 'system_rtm_upgrade');
+        this.persistNow();
+      }
     } else if (customPlayerPool && isLegacyPlayerPool(customPlayerPool)) {
       this.data.customPlayerPool = [...SAMPLE_PLAYERS];
       void syncPlayerPoolToSupabase(this.data.customPlayerPool, 'system_csv_upgrade');
@@ -106,17 +145,18 @@ class PersistentStore {
         const raw = fs.readFileSync(DB_PATH, 'utf8');
         const parsed = JSON.parse(raw) as Partial<DatabaseSnapshot>;
         const shouldUpgradePool = isLegacyPlayerPool(parsed.customPlayerPool);
+        const enrichedPool = !shouldUpgradePool
+          ? enrichPoolWithFormerTeams(parsed.customPlayerPool as Player[])
+          : { players: [...SAMPLE_PLAYERS], changed: true };
         this.data = {
           users: Array.isArray(parsed.users) ? parsed.users : [],
           rooms: Array.isArray(parsed.rooms) ? parsed.rooms : [],
-          customPlayerPool: shouldUpgradePool
-            ? [...SAMPLE_PLAYERS]
-            : (parsed.customPlayerPool as Player[]),
+          customPlayerPool: enrichedPool.players,
           recentSequenceHashes: Array.isArray(parsed.recentSequenceHashes)
             ? parsed.recentSequenceHashes.slice(-12)
             : [],
         };
-        if (shouldUpgradePool) {
+        if (shouldUpgradePool || enrichedPool.changed) {
           this.persistNow();
         }
       } else {

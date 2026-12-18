@@ -384,3 +384,231 @@ export function PlayerSilhouettePortrait({ player }: { player: Player }) {
     </div>
   );
 }
+
+const COUNTRY_FLAG_MAP: Record<string, string> = {
+  india: '🇮🇳',
+  ind: '🇮🇳',
+  australia: '🇦🇺',
+  aus: '🇦🇺',
+  england: '🏴󠁧󠁢󠁥󠁮󠁧󠁿',
+  eng: '🏴󠁧󠁢󠁥󠁮󠁧󠁿',
+  'south africa': '🇿🇦',
+  sa: '🇿🇦',
+  rsa: '🇿🇦',
+  'new zealand': '🇳🇿',
+  nz: '🇳🇿',
+  'west indies': '🌴',
+  wi: '🌴',
+  afghanistan: '🇦🇫',
+  afg: '🇦🇫',
+  'sri lanka': '🇱🇰',
+  sl: '🇱🇰',
+  bangladesh: '🇧🇩',
+  ban: '🇧🇩',
+  zimbabwe: '🇿🇼',
+  zim: '🇿🇼',
+  ireland: '🇮🇪',
+  ire: '🇮🇪',
+  singapore: '🇸🇬',
+  namibia: '🇳🇦',
+  scotland: '🏴󠁧󠁢󠁳󠁣󠁴󠁿',
+  usa: '🇺🇸',
+  uae: '🇦🇪',
+  nepal: '🇳🇵',
+};
+
+export function getCountryFlag(country: string): string {
+  const key = (country || '').trim().toLowerCase();
+  return COUNTRY_FLAG_MAP[key] ?? '🏏';
+}
+
+export function CricketRoleIcon({
+  role,
+  size = 15,
+  className = '',
+}: {
+  role: Player['role'];
+  size?: number;
+  className?: string;
+}) {
+  if (role === 'Batter') {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+        className={className}
+      >
+        <path
+          d="M17.5 3.5L20.5 6.5L18.2 8.8L15.2 5.8L17.5 3.5Z"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M15.2 5.8L6.2 14.8C5.4 15.6 5.4 16.9 6.2 17.7L6.3 17.8C7.1 18.6 8.4 18.6 9.2 17.8L18.2 8.8"
+          fill="currentColor"
+          fillOpacity="0.18"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M6.2 17.8L3.5 20.5"
+          stroke="currentColor"
+          strokeWidth="2.1"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+
+  if (role === 'Bowler') {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+        className={className}
+      >
+        <circle
+          cx="12"
+          cy="12"
+          r="8.5"
+          fill="currentColor"
+          fillOpacity="0.18"
+          stroke="currentColor"
+          strokeWidth="1.8"
+        />
+        <path
+          d="M6.2 6.8C9.8 9.2 14.2 14.8 17.8 17.2"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeDasharray="2 2"
+        />
+        <path
+          d="M7.6 5.4C11.2 7.8 15.6 13.4 19.2 15.8"
+          stroke="currentColor"
+          strokeWidth="1.2"
+          strokeLinecap="round"
+          strokeDasharray="2 2"
+        />
+      </svg>
+    );
+  }
+
+  if (role === 'Wicketkeeper') {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+        className={className}
+      >
+        <path d="M7 20V6M12 20V6M17 20V6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        <path d="M6 5.5H11M13 5.5H18" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
+        <circle cx="19" cy="17" r="2.5" fill="currentColor" />
+      </svg>
+    );
+  }
+
+  // All-Rounder: crossed Cricket Bat + Stitched Ball
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <path
+        d="M16.5 3.5L20 7L10 17L6.5 13.5L16.5 3.5Z"
+        fill="currentColor"
+        fillOpacity="0.16"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+      <path d="M6.5 17.5L3.5 20.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <circle
+        cx="17"
+        cy="17"
+        r="3.8"
+        fill="currentColor"
+        fillOpacity="0.22"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+    </svg>
+  );
+}
+
+export function TeamJerseyEmptyAvatar({
+  code,
+  primaryColor,
+  accentColor,
+  size = 42,
+}: {
+  code: string;
+  primaryColor: string;
+  accentColor?: string;
+  size?: number;
+}) {
+  const accent = accentColor || '#FAFAFA';
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 64 64"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <circle cx="32" cy="32" r="30" fill="#141418" stroke="#27272A" strokeWidth="1.5" />
+      {/* Minimal head silhouette */}
+      <circle cx="32" cy="21" r="9.5" fill="#52525B" />
+      {/* Shoulders & IPL Team Jersey */}
+      <path
+        d="M12.5 55.5C13.8 42.5 21.5 34.5 32 34.5C42.5 34.5 50.2 42.5 51.5 55.5C46.2 59.6 39.4 62 32 62C24.6 62 17.8 59.6 12.5 55.5Z"
+        fill={primaryColor}
+      />
+      {/* Jersey V-neck collar & diagonal trim */}
+      <path d="M26.5 35L32 41L37.5 35" fill="#09090B" fillOpacity="0.55" />
+      <path
+        d="M25.5 35L32 42L38.5 35"
+        stroke={accent}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M16.5 46.5L47.5 42.5"
+        stroke={accent}
+        strokeOpacity="0.35"
+        strokeWidth="2.5"
+      />
+      <text
+        x="32"
+        y="53.5"
+        textAnchor="middle"
+        fill="#09090B"
+        fillOpacity="0.88"
+        fontSize="8.5"
+        fontWeight="900"
+        fontFamily="Plus Jakarta Sans, sans-serif"
+      >
+        {code.slice(0, 4)}
+      </text>
+    </svg>
+  );
+}

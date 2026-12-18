@@ -89,14 +89,19 @@ export const PLAYER_IMAGE_MAP: Record<string, string> = {
 
 const preloadedImages = new Set<string>();
 
-export function getPlayerImageUrl(player: Pick<Player, 'id' | 'imageUrl'>): string | null {
+export function getPlayerImageUrl(player: Pick<Player, 'id' | 'slug' | 'imageUrl'>): string | null {
   if (player.imageUrl && (player.imageUrl.startsWith('/players/') || /^https?:\/\//i.test(player.imageUrl))) {
     return player.imageUrl;
   }
-  return PLAYER_IMAGE_MAP[player.id] ?? null;
+  if (PLAYER_IMAGE_MAP[player.id]) return PLAYER_IMAGE_MAP[player.id];
+  if (player.slug) {
+    const matched = Object.values(PLAYER_IMAGE_MAP).find((url) => url === `/players/${player.slug}.png`);
+    if (matched) return matched;
+  }
+  return null;
 }
 
-export function preloadPlayerImages(players: Pick<Player, 'id' | 'imageUrl'>[]): void {
+export function preloadPlayerImages(players: Pick<Player, 'id' | 'slug' | 'imageUrl'>[]): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
   for (const p of players) {

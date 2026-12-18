@@ -1,8 +1,10 @@
 import type {
+  AuctionRoom,
   AuctionSetCode,
   AuctionSettings,
   AuctionState,
   FinalAuctionReport,
+  GameFormat,
   IplPointsTableRow,
   Player,
   PlayerCategory,
@@ -12,17 +14,86 @@ import type {
   TeamStrengthReport,
 } from '../../shared/types';
 
+export interface GameFormatPreset {
+  id: GameFormat;
+  label: string;
+  tagline: string;
+  startingPurseLakhs: number;
+  maxSquadSize: number;
+  minSquadSize: number;
+  maxOverseas: number;
+  impactPlayerEnabled: boolean;
+}
+
+export const GAME_FORMAT_PRESETS: Record<GameFormat, GameFormatPreset> = {
+  mega_auction: {
+    id: 'mega_auction',
+    label: 'Mega Auction',
+    tagline: '₹120 Cr · 25-man squad · 8 OS · Impact Player',
+    startingPurseLakhs: 12000,
+    maxSquadSize: 25,
+    minSquadSize: 18,
+    maxOverseas: 8,
+    impactPlayerEnabled: true,
+  },
+  impact_squad: {
+    id: 'impact_squad',
+    label: 'Impact Squad',
+    tagline: '₹90 Cr · 16-man squad · 6 OS · Impact Player',
+    startingPurseLakhs: 9000,
+    maxSquadSize: 16,
+    minSquadSize: 13,
+    maxOverseas: 6,
+    impactPlayerEnabled: true,
+  },
+  quick_auction: {
+    id: 'quick_auction',
+    label: 'Quick Auction',
+    tagline: '₹60 Cr · 12-man squad · 5 OS · Fast Rounds',
+    startingPurseLakhs: 6000,
+    maxSquadSize: 12,
+    minSquadSize: 11,
+    maxOverseas: 5,
+    impactPlayerEnabled: false,
+  },
+  playing_xi: {
+    id: 'playing_xi',
+    label: 'Playing XI',
+    tagline: '₹90 Cr · Exact 11 picks · Max 4 Overseas',
+    startingPurseLakhs: 9000,
+    maxSquadSize: 11,
+    minSquadSize: 11,
+    maxOverseas: 4,
+    impactPlayerEnabled: false,
+  },
+};
+
 export const DEFAULT_AUCTION_SETTINGS: AuctionSettings = {
+  gameFormat: 'mega_auction',
+  pickMode: 'auction',
   startingPurseLakhs: 12000, // ₹120 Crore
   timerSeconds: 15,
-  defaultIncrementLakhs: 50,
-  enable25CrCap: true,
-  enable15CrCap: true,
-  enableTwoStarCap: true,
+  defaultIncrementLakhs: 20,
+  tradeWindowMinutes: 2,
+  aiManagersBid: true,
+  aiDifficulty: 'medium',
+  soloBotCount: 9,
+  enableAutoBid: true,
+  enableWeaknessAssist: true,
+  maxOverseas: 8,
+  minSquadSize: 18,
+  impactPlayerEnabled: true,
+  enable25CrCap: false,
+  enable15CrCap: false,
+  enableTwoStarCap: false,
+  enableFiveStarCap: false,
   maxPlayers25CrPlus: 1,
   maxPlayers15CrPlus: 3,
-  maxTwoStarPlayers: 2,
+  maxTwoStarPlayers: 6,
+  maxFiveStarPlayers: 2,
   maxSquadSize: 25,
+  enableRtmCards: true,
+  rtmCardsPerTeam: 2,
   botThinkingDelayMs: 1100,
   commentaryCharacter: 'all',
   commentaryLanguage: 'telugu',
@@ -60,6 +131,27 @@ export const SET_LABELS: Record<AuctionSetCode, string> = {
   USP: 'Set 11 · Emerging Spinners',
 };
 
+export function applyFormatPresetToSettings(
+  current: AuctionSettings,
+  format: GameFormat,
+): AuctionSettings {
+  const preset = GAME_FORMAT_PRESETS[format] ?? GAME_FORMAT_PRESETS.mega_auction;
+  return {
+    ...current,
+    gameFormat: preset.id,
+    startingPurseLakhs: preset.startingPurseLakhs,
+    maxSquadSize: preset.maxSquadSize,
+    minSquadSize: preset.minSquadSize,
+    maxOverseas: preset.maxOverseas,
+    impactPlayerEnabled: preset.impactPlayerEnabled,
+  };
+}
+
+export function isPlayerOverseas(player: Pick<Player, 'country' | 'isOverseas'>): boolean {
+  if (typeof player.isOverseas === 'boolean') return player.isOverseas;
+  return player.country.trim().toLowerCase() !== 'india';
+}
+
 export function formatLakhs(lakhs: number): string {
   const safe = Math.max(0, Math.round(lakhs));
   if (safe >= 100) {
@@ -72,26 +164,38 @@ export function formatLakhs(lakhs: number): string {
 
 export function getPlayerFantasyPoints(player: Player): number {
   if (typeof player.fantasyPoints === 'number' && Number.isFinite(player.fantasyPoints)) {
-    return Math.round(player.fantasyPoints);
+    const val = player.fantasyPoints > 100 ? player.fantasyPoints / 50 : player.fantasyPoints;
+    return Math.min(100, Math.max(0, Math.round(val)));
   }
-  return Math.round(player.overallRating * 14 + player.starRating * 95);
+  return Math.min(100, Math.max(20, Math.round(player.overallRating * 0.96)));
 }
 
 export function getPlayerFanPulse(player: Player): number {
   if (typeof player.fanPulse === 'number' && Number.isFinite(player.fanPulse)) {
-    return Math.min(100, Math.max(0, Math.round(player.fanPulse)));
+    const val = player.fanPulse > 10 ? player.fanPulse / 10 : player.fanPulse;
+    return Number(Math.min(10, Math.max(0, val)).toFixed(1));
   }
-  return Math.min(100, Math.max(30, Math.round(player.overallRating * 0.85 + player.starRating * 2)));
+  return Number(Math.min(10, Math.max(3.0, (player.overallRating * 0.95) / 10)).toFixed(1));
 }
 
 export function getPlayerFanPulseLabel(fanPulse: number, fallback?: string): string {
   if (fallback) return fallback;
-  if (fanPulse >= 93) return 'Fan Favorite';
-  if (fanPulse >= 86) return 'Clutch Icon';
-  if (fanPulse >= 78) return 'Crowd Puller';
-  if (fanPulse >= 68) return 'Cult Hero';
-  if (fanPulse >= 56) return 'Rising Spark';
+  const score = fanPulse > 10 ? fanPulse / 10 : fanPulse;
+  if (score >= 9.0) return 'Fan Favorite';
+  if (score >= 8.3) return 'Clutch Icon';
+  if (score >= 7.5) return 'Crowd Puller';
+  if (score >= 6.5) return 'Cult Hero';
+  if (score >= 5.5) return 'Rising Spark';
   return 'Dark Horse';
+}
+
+export function getPlayerFairValueLakhs(player: Player): number {
+  if (typeof player.fairPriceCr === 'number' && Number.isFinite(player.fairPriceCr) && player.fairPriceCr > 0) {
+    return Math.max(player.basePriceLakhs, Math.round(player.fairPriceCr * 100));
+  }
+  const fp = getPlayerFantasyPoints(player);
+  const tierBonus = Math.max(0, player.overallRating - 72) * 18;
+  return Math.max(player.basePriceLakhs, Math.round(fp * 6.8 + tierBonus));
 }
 
 export function computeSequenceHash(players: Pick<Player, 'id'>[]): string {
@@ -127,11 +231,6 @@ function cryptoFallbackRng(): number {
   return Math.random();
 }
 
-/**
- * Keeps official IPL Auction Set order (M1 -> BA1 -> AL1 -> WK1 -> FA1 -> SP1 -> Set 7+)
- * while applying a non-repeating Fisher-Yates shuffle inside each set so consecutive games
- * never present the exact same player order.
- */
 export function buildNonRepeatingAuctionSequence(
   players: Player[],
   previousHashes: string[] = [],
@@ -140,58 +239,22 @@ export function buildNonRepeatingAuctionSequence(
   const rand = rng ?? cryptoFallbackRng;
   const blocked = new Set(previousHashes.filter(Boolean));
 
-  const getSetOrder = (p: Player): number => {
-    if (typeof p.setOrder === 'number') return p.setOrder;
-    if (p.setCode) {
-      const idx = SET_DISPLAY_ORDER.indexOf(p.setCode);
-      if (idx >= 0) return idx + 1;
-    }
-    return 99;
-  };
-
-  const groupsMap = new Map<number, Player[]>();
-  for (const p of players) {
-    const order = getSetOrder(p);
-    const list = groupsMap.get(order);
-    if (list) list.push(p);
-    else groupsMap.set(order, [p]);
-  }
-  const sortedOrders = Array.from(groupsMap.keys()).sort((a, b) => a - b);
-
   let ordered: Player[] = [];
   let hash = '';
 
   for (let attempt = 0; attempt < 12; attempt++) {
-    const candidate: Player[] = [];
-    for (const order of sortedOrders) {
-      const bucket = [...(groupsMap.get(order) ?? [])];
-      fisherYatesInPlace(bucket, rand);
-      candidate.push(...bucket);
-    }
+    const candidate = [...players];
+    fisherYatesInPlace(candidate, rand);
     hash = computeSequenceHash(candidate);
     ordered = candidate;
     if (!blocked.has(hash)) break;
   }
 
-  // Deterministic tie-breaker swap inside largest bucket if a tiny pool repeated
   if (blocked.has(hash) && ordered.length >= 2) {
-    let bestOrder = sortedOrders[0];
-    let bestLen = 0;
-    for (const order of sortedOrders) {
-      const len = (groupsMap.get(order) ?? []).length;
-      if (len > bestLen) {
-        bestLen = len;
-        bestOrder = order;
-      }
-    }
-    const startIdx = ordered.findIndex((p) => getSetOrder(p) === bestOrder);
-    if (startIdx >= 0 && startIdx + 1 < ordered.length) {
-      const swapTarget = startIdx + 1;
-      const tmp = ordered[startIdx];
-      ordered[startIdx] = ordered[swapTarget];
-      ordered[swapTarget] = tmp;
-      hash = computeSequenceHash(ordered);
-    }
+    const tmp = ordered[0];
+    ordered[0] = ordered[1];
+    ordered[1] = tmp;
+    hash = computeSequenceHash(ordered);
   }
 
   return { players: ordered, sequenceHash: hash };
@@ -204,11 +267,15 @@ export function getTeamRestrictionCounts(
   players25CrPlus: number;
   players15CrPlus: number;
   twoStarPlayers: number;
+  fiveStarPlayers: number;
+  overseasCount: number;
   squadCount: number;
 } {
   let players25CrPlus = 0;
   let players15CrPlus = 0;
   let twoStarPlayers = 0;
+  let fiveStarPlayers = 0;
+  let overseasCount = 0;
   let squadCount = 0;
 
   for (const p of purchases) {
@@ -217,9 +284,47 @@ export function getTeamRestrictionCounts(
     if (p.priceLakhs >= 2500) players25CrPlus += 1;
     if (p.priceLakhs >= 1500) players15CrPlus += 1;
     if (p.player.starRating === 2) twoStarPlayers += 1;
+    if (p.player.starRating === 5) fiveStarPlayers += 1;
+    if (isPlayerOverseas(p.player)) overseasCount += 1;
   }
 
-  return { players25CrPlus, players15CrPlus, twoStarPlayers, squadCount };
+  return {
+    players25CrPlus,
+    players15CrPlus,
+    twoStarPlayers,
+    fiveStarPlayers,
+    overseasCount,
+    squadCount,
+  };
+}
+
+export function getMinReserveLakhsForTeam(
+  squadCount: number,
+  settings: AuctionSettings,
+): number {
+  const minSquad = settings.minSquadSize ?? 11;
+  const remainingSlotsAfterThis = Math.max(0, minSquad - squadCount - 1);
+  return remainingSlotsAfterThis * 30;
+}
+
+export interface BidIncrementRules {
+  minStep: number;
+  quickSteps: number[];
+  allowedSteps: number[];
+}
+
+export function getBidIncrementRules(
+  _basePriceLakhs: number,
+  currentBidLakhs: number,
+  _isRecallRound = false,
+): BidIncrementRules {
+  if (currentBidLakhs < 100) {
+    return { minStep: 5, quickSteps: [5], allowedSteps: [5] };
+  }
+  if (currentBidLakhs < 200) {
+    return { minStep: 10, quickSteps: [10], allowedSteps: [10] };
+  }
+  return { minStep: 20, quickSteps: [20], allowedSteps: [20] };
 }
 
 export interface BidValidationResult {
@@ -237,10 +342,15 @@ export function validateBid(params: {
 }): BidValidationResult {
   const { team, player, bidAmountLakhs, auctionState, settings, purchases } = params;
 
-  if (auctionState.status !== 'live') {
+  if (auctionState.status !== 'live' && auctionState.status !== 'recall') {
     return { valid: false, reason: 'Auction is not currently live.' };
   }
-  if (!player || auctionState.phase === 'sold' || auctionState.phase === 'unsold') {
+  if (
+    !player ||
+    auctionState.phase === 'sold' ||
+    auctionState.phase === 'unsold' ||
+    auctionState.phase === 'rtm_pending'
+  ) {
     return { valid: false, reason: 'No active player is open for bidding right now.' };
   }
   if (!team) {
@@ -256,15 +366,43 @@ export function validateBid(params: {
     return { valid: false, reason: `${team.code} already holds the highest bid.` };
   }
 
-  const minRequired =
-    auctionState.highestBidderTeamId === null
-      ? player.basePriceLakhs
-      : auctionState.currentBidLakhs + 20;
+  const minOpenPrice = auctionState.isRecallRound
+    ? Math.max(15, Math.round(player.basePriceLakhs / 2))
+    : player.basePriceLakhs;
+
+  const hasHighest = auctionState.highestBidderTeamId !== null;
+  const stepRules = getBidIncrementRules(
+    player.basePriceLakhs,
+    hasHighest ? auctionState.currentBidLakhs : minOpenPrice,
+    auctionState.isRecallRound,
+  );
+
+  const minRequired = hasHighest
+    ? auctionState.currentBidLakhs + stepRules.minStep
+    : minOpenPrice;
 
   if (bidAmountLakhs < minRequired) {
     return {
       valid: false,
       reason: `Minimum valid bid is ${formatLakhs(minRequired)}.`,
+    };
+  }
+
+  if (hasHighest) {
+    const jump = bidAmountLakhs - auctionState.currentBidLakhs;
+    if (!stepRules.allowedSteps.includes(jump)) {
+      return {
+        valid: false,
+        reason: `Fixed bid steps only (${stepRules.quickSteps.map((s) => `+${formatLakhs(s).replace('₹', '')}`).join(' / ')}). Custom bids are disabled.`,
+      };
+    }
+  } else if (
+    bidAmountLakhs !== minOpenPrice &&
+    !stepRules.allowedSteps.includes(bidAmountLakhs - minOpenPrice)
+  ) {
+    return {
+      valid: false,
+      reason: `Opening bid must be ${formatLakhs(minOpenPrice)} or a fixed step above base price.`,
     };
   }
 
@@ -284,8 +422,24 @@ export function validateBid(params: {
     };
   }
 
+  const maxOverseas = settings.maxOverseas ?? 8;
+  if (isPlayerOverseas(player) && counts.overseasCount >= maxOverseas) {
+    return {
+      valid: false,
+      reason: `Overseas cap reached! Max ${maxOverseas} overseas players allowed in this format.`,
+    };
+  }
+
+  const reserveLakhs = getMinReserveLakhsForTeam(counts.squadCount, settings);
+  if (team.purseLakhs - bidAmountLakhs < reserveLakhs) {
+    return {
+      valid: false,
+      reason: `Must keep at least ${formatLakhs(reserveLakhs)} to fill remaining minimum squad slots.`,
+    };
+  }
+
   if (
-    settings.enable25CrCap !== false &&
+    settings.enable25CrCap === true &&
     bidAmountLakhs >= 2500 &&
     counts.players25CrPlus >= settings.maxPlayers25CrPlus
   ) {
@@ -296,7 +450,7 @@ export function validateBid(params: {
   }
 
   if (
-    settings.enable15CrCap !== false &&
+    settings.enable15CrCap === true &&
     bidAmountLakhs >= 1500 &&
     counts.players15CrPlus >= settings.maxPlayers15CrPlus
   ) {
@@ -306,18 +460,311 @@ export function validateBid(params: {
     };
   }
 
+  return { valid: true };
+}
+
+export function canTeamAffordPrice(params: {
+  team: RoomTeam | undefined;
+  player: Player | null;
+  priceLakhs: number;
+  settings: AuctionSettings;
+  purchases: PurchaseRecord[];
+}): BidValidationResult {
+  const { team, player, priceLakhs, settings, purchases } = params;
+
+  if (!player) {
+    return { valid: false, reason: 'No active player selected.' };
+  }
+  if (!team) {
+    return { valid: false, reason: 'Team not found.' };
+  }
+  if (team.ownerType === 'empty') {
+    return { valid: false, reason: 'Unassigned franchises cannot acquire players.' };
+  }
+  if (!Number.isInteger(priceLakhs) || priceLakhs <= 0) {
+    return { valid: false, reason: 'Price must be a positive whole number in lakhs.' };
+  }
+  if (priceLakhs > team.purseLakhs) {
+    return {
+      valid: false,
+      reason: `Insufficient purse (${formatLakhs(team.purseLakhs)} left).`,
+    };
+  }
+
+  const counts = getTeamRestrictionCounts(team.id, purchases);
+  if (counts.squadCount >= settings.maxSquadSize) {
+    return {
+      valid: false,
+      reason: `Squad full! Maximum ${settings.maxSquadSize} players allowed.`,
+    };
+  }
+
+  const maxOverseas = settings.maxOverseas ?? 8;
+  if (isPlayerOverseas(player) && counts.overseasCount >= maxOverseas) {
+    return {
+      valid: false,
+      reason: `Overseas cap reached (${maxOverseas} max).`,
+    };
+  }
+
+  const reserveLakhs = getMinReserveLakhsForTeam(counts.squadCount, settings);
+  if (team.purseLakhs - priceLakhs < reserveLakhs) {
+    return {
+      valid: false,
+      reason: `Must keep ${formatLakhs(reserveLakhs)} in reserve for remaining squad slots.`,
+    };
+  }
+
   if (
-    settings.enableTwoStarCap !== false &&
-    player.starRating === 2 &&
-    counts.twoStarPlayers >= settings.maxTwoStarPlayers
+    settings.enable25CrCap === true &&
+    priceLakhs >= 2500 &&
+    counts.players25CrPlus >= settings.maxPlayers25CrPlus
   ) {
     return {
       valid: false,
-      reason: `Restriction: Max ${settings.maxTwoStarPlayers} two-star players allowed per team.`,
+      reason: `Max ${settings.maxPlayers25CrPlus} player(s) allowed at ₹25 Cr+.`,
+    };
+  }
+
+  if (
+    settings.enable15CrCap === true &&
+    priceLakhs >= 1500 &&
+    counts.players15CrPlus >= settings.maxPlayers15CrPlus
+  ) {
+    return {
+      valid: false,
+      reason: `Max ${settings.maxPlayers15CrPlus} players allowed at ₹15 Cr+.`,
     };
   }
 
   return { valid: true };
+}
+
+export function findEligibleRtmTeam(params: {
+  player: Player | null;
+  winnerTeamId: string | null;
+  matchedBidLakhs: number;
+  teams: RoomTeam[];
+  settings: AuctionSettings;
+  purchases: PurchaseRecord[];
+}): RoomTeam | null {
+  const { player, winnerTeamId, matchedBidLakhs, teams, settings, purchases } = params;
+  if (settings.enableRtmCards === false) return null;
+  if (!player || !winnerTeamId || matchedBidLakhs <= 0) return null;
+
+  const formerTeamId = player.previousTeamId;
+  if (!formerTeamId || formerTeamId === winnerTeamId) return null;
+
+  const formerTeam = teams.find(
+    (t) =>
+      t.id === formerTeamId ||
+      (player.previousTeamCode && t.code === player.previousTeamCode),
+  );
+  if (!formerTeam) return null;
+  if (formerTeam.id === winnerTeamId || formerTeam.ownerType === 'empty') return null;
+  if ((formerTeam.rtmCardsLeft ?? 0) <= 0) return null;
+
+  const check = canTeamAffordPrice({
+    team: formerTeam,
+    player,
+    priceLakhs: matchedBidLakhs,
+    settings,
+    purchases,
+  });
+  if (!check.valid) return null;
+
+  return formerTeam;
+}
+
+export interface TradeReadinessResult {
+  ready: boolean;
+  required: number;
+  incompleteTeams: Array<{
+    teamId: string;
+    teamCode: string;
+    have: number;
+    required: number;
+  }>;
+}
+
+export function getTradeReadiness(
+  room: Pick<AuctionRoom, 'teams' | 'purchases' | 'settings'>,
+): TradeReadinessResult {
+  const formatPreset = GAME_FORMAT_PRESETS[room.settings.gameFormat ?? 'mega_auction'];
+  const required = room.settings.minSquadSize ?? formatPreset?.minSquadSize ?? 11;
+  const activeTeams = room.teams.filter((t) => t.ownerType !== 'empty');
+
+  if (activeTeams.length === 0) {
+    return { ready: false, required, incompleteTeams: [] };
+  }
+
+  const countsByTeam = new Map<string, number>();
+  for (const purchase of room.purchases) {
+    countsByTeam.set(purchase.teamId, (countsByTeam.get(purchase.teamId) ?? 0) + 1);
+  }
+
+  const incompleteTeams: TradeReadinessResult['incompleteTeams'] = [];
+  for (const team of activeTeams) {
+    const have = countsByTeam.get(team.id) ?? 0;
+    if (have < required) {
+      incompleteTeams.push({
+        teamId: team.id,
+        teamCode: team.code,
+        have,
+        required,
+      });
+    }
+  }
+
+  return {
+    ready: incompleteTeams.length === 0,
+    required,
+    incompleteTeams,
+  };
+}
+
+export interface WeaknessSlot {
+  key: 'openers' | 'middle' | 'keeper' | 'finisher' | 'new_ball' | 'mid_overs' | 'death';
+  label: string;
+  have: number;
+  target: number;
+}
+
+export interface TeamWeaknessReport {
+  slots: WeaknessSlot[];
+  missingLabels: string[];
+  totalHave: number;
+  totalTarget: number;
+  needsText: string;
+}
+
+export function computeTeamWeakness(
+  teamId: string,
+  purchases: PurchaseRecord[],
+): TeamWeaknessReport {
+  const squad = purchases.filter((p) => p.teamId === teamId).map((p) => p.player);
+
+  let openers = 0;
+  let middle = 0;
+  let keeper = 0;
+  let finisher = 0;
+  let newBall = 0;
+  let midOvers = 0;
+  let death = 0;
+
+  for (const p of squad) {
+    const batPhase =
+      p.primaryBatPhase ||
+      (p.position === 'Opener'
+        ? 'Opener'
+        : p.position === 'Lower-order'
+          ? 'Finisher'
+          : 'Middle Order');
+
+    if (p.role === 'Wicketkeeper') {
+      keeper += 1;
+    }
+    if (p.role !== 'Bowler') {
+      if (batPhase === 'Opener') openers += 1;
+      else if (batPhase === 'Finisher') finisher += 1;
+      else middle += 1;
+    }
+
+    if (p.role === 'Bowler' || p.role === 'All-Rounder') {
+      const bowlPhase =
+        p.primaryBowlPhase ||
+        (p.bowlingDiscipline === 'Spin'
+          ? 'Middle'
+          : p.overallRating >= 84
+            ? 'Death'
+            : 'Powerplay');
+      if (bowlPhase === 'Powerplay') newBall += 1;
+      else if (bowlPhase === 'Death') death += 1;
+      else midOvers += 1;
+    }
+  }
+
+  const slots: WeaknessSlot[] = [
+    { key: 'openers', label: 'Openers', have: openers, target: 2 },
+    { key: 'middle', label: 'Middle order', have: middle, target: 2 },
+    { key: 'keeper', label: 'Keeper', have: keeper, target: 1 },
+    { key: 'finisher', label: 'Finisher', have: finisher, target: 1 },
+    { key: 'new_ball', label: 'New ball', have: newBall, target: 2 },
+    { key: 'mid_overs', label: 'Mid overs', have: midOvers, target: 2 },
+    { key: 'death', label: 'Death', have: death, target: 2 },
+  ];
+
+  const missingLabels = slots.filter((s) => s.have < s.target).map((s) => s.label);
+  const totalHave = slots.reduce((s, x) => s + Math.min(x.have, x.target), 0);
+  const totalTarget = slots.reduce((s, x) => s + x.target, 0);
+
+  return {
+    slots,
+    missingLabels,
+    totalHave,
+    totalTarget,
+    needsText: missingLabels.length > 0 ? missingLabels.join(', ') : 'Balanced XI core covered',
+  };
+}
+
+export function computeContextualAuctionTip(
+  team: RoomTeam | undefined,
+  purchases: PurchaseRecord[],
+  auctionState: AuctionState,
+  settings: AuctionSettings,
+): { title: string; body: string; tone: 'gold' | 'warn' | 'good' } | null {
+  if (!team) return null;
+  const counts = getTeamRestrictionCounts(team.id, purchases);
+  const minSquad = settings.minSquadSize ?? 11;
+  const neededPlayers = Math.max(0, minSquad - counts.squadCount);
+  const reserve = neededPlayers * 30;
+  const weakness = computeTeamWeakness(team.id, purchases);
+  const player = auctionState.currentPlayer;
+
+  if (neededPlayers > 0 && team.purseLakhs - reserve < 600) {
+    return {
+      title: 'RUNNING LOW',
+      body: `You still need ${neededPlayers} more players and only have ${formatLakhs(team.purseLakhs)} left. Stick near base price bids.`,
+      tone: 'warn',
+    };
+  }
+
+  if (player && weakness.slots.find((s) => s.key === 'keeper' && s.have === 0) && player.role === 'Wicketkeeper') {
+    return {
+      title: 'KEEPER TARGET',
+      body: `${team.code} has no Wicketkeeper yet. ${player.name} fills a mandatory XI slot.`,
+      tone: 'gold',
+    };
+  }
+
+  const maxOs = settings.maxOverseas ?? 8;
+  if (player && isPlayerOverseas(player) && counts.overseasCount >= maxOs - 1) {
+    return {
+      title: 'OVERSEAS CAP WATCH',
+      body: `${team.code} has ${counts.overseasCount}/${maxOs} overseas slots filled. Save remaining slots carefully.`,
+      tone: 'warn',
+    };
+  }
+
+  const minSpend = Math.round(team.startingPurseLakhs * 0.75);
+  const spent = team.startingPurseLakhs - team.purseLakhs;
+  if (counts.squadCount >= minSquad - 3 && spent < minSpend * 0.6) {
+    return {
+      title: 'SPEND FLOOR ALERT',
+      body: `IPL rules target 75% spend (${formatLakhs(minSpend)}). You have ${formatLakhs(team.purseLakhs)} to deploy on upgrades.`,
+      tone: 'gold',
+    };
+  }
+
+  if (weakness.missingLabels.length > 0) {
+    return {
+      title: 'SQUAD NEEDS',
+      body: `Priority gaps for ${team.code}: ${weakness.missingLabels.slice(0, 3).join(', ')}.`,
+      tone: 'good',
+    };
+  }
+
+  return null;
 }
 
 export function computeTeamStrength(
@@ -395,7 +842,6 @@ export function computeTeamStrength(
     topBowlers.reduce((s, p) => s + p.player.bowlingRating, 0) / Math.max(1, topBowlers.length),
   );
 
-  // Squad Balance Coverage (Batters >= 3, Bowlers >= 3, AR >= 2, WK >= 1, Size >= 11)
   const batCoverage = Math.min(25, Math.round((batterCount / 3) * 25));
   const bowlCoverage = Math.min(25, Math.round((bowlerCount / 3) * 25));
   const arCoverage = Math.min(20, Math.round((allRounderCount / 2) * 20));
@@ -413,21 +859,20 @@ export function computeTeamStrength(
   const squadDepth = Math.min(100, Math.round((count / 15) * 100));
   const playerQuality = Math.round(overallSum / count);
   const avgFantasyPoints = Math.round(totalFantasyPoints / count);
-  const avgFanPulse = Math.round(totalFanPulse / count);
+  const avgFanPulse = Number((totalFanPulse / count).toFixed(1));
+  totalFanPulse = Number(totalFanPulse.toFixed(1));
 
-  // Purse efficiency: reward high fantasy points gained per lakh spent + healthy purse reserve
   const fantasyPer100Lakhs = totalFantasyPoints / Math.max(1, totalSpentLakhs / 100);
   const cushionBonus = Math.min(18, Math.round((team.purseLakhs / Math.max(1, team.startingPurseLakhs)) * 22));
   const purseEfficiencyScore = Math.max(
     15,
-    Math.min(100, Math.round(fantasyPer100Lakhs * 0.42 + cushionBonus)),
+    Math.min(100, Math.round(fantasyPer100Lakhs * 5.2 + cushionBonus)),
   );
   const budgetEfficiency = purseEfficiencyScore;
 
-  // Composite Winner Score (0-100): Total Fantasy Points (50%) + Squad Balance (30%) + Purse Efficiency (20%)
   const fantasyComponent = Math.min(
     100,
-    Math.round((totalFantasyPoints / 16000) * 72 + (avgFantasyPoints / 1700) * 28),
+    Math.round((totalFantasyPoints / 1350) * 65 + (avgFantasyPoints / 90) * 35),
   );
   const compositeScore = Math.round(
     fantasyComponent * 0.5 + squadBalanceScore * 0.3 + purseEfficiencyScore * 0.2,
@@ -467,7 +912,6 @@ function simulatePointsTable(reports: TeamStrengthReport[]): IplPointsTableRow[]
   const n = reports.length;
   if (n === 0) return [];
 
-  // Deterministic 14-match league simulation across all 10 franchises
   const powerByTeam = reports.map((r) => {
     if (r.squadCount === 0) return 0;
     return (
@@ -484,7 +928,6 @@ function simulatePointsTable(reports: TeamStrengthReport[]): IplPointsTableRow[]
       ? activePowers.reduce((a, b) => a + b, 0) / activePowers.length
       : 50;
 
-  // Pairwise round-robin probabilities scaled cleanly to 14 matches per team (70 total league wins)
   const rawWins = reports.map((r, i) => {
     if (r.squadCount === 0) return 0;
     let expected = 0;
@@ -498,14 +941,13 @@ function simulatePointsTable(reports: TeamStrengthReport[]): IplPointsTableRow[]
   });
 
   const totalRaw = rawWins.reduce((a, b) => a + b, 0);
-  const targetTotalWins = Math.round((n * 14) / 2); // 70 total wins across 10 teams
+  const targetTotalWins = Math.round((n * 14) / 2);
   const scale = totalRaw > 0 ? targetTotalWins / totalRaw : 1;
 
   const integerWins = rawWins.map((w, idx) =>
     reports[idx].squadCount === 0 ? 0 : Math.min(13, Math.max(1, Math.round(w * scale))),
   );
 
-  // Balance exact total wins to targetTotalWins if any active teams exist
   if (activePowers.length >= 2) {
     let sumWins = integerWins.reduce((a, b) => a + b, 0);
     const rankedIdx = reports
@@ -616,10 +1058,7 @@ export function computeFinalAwards(
       biggestSteal = { purchase: p, fantasyValueScore };
     }
 
-    const fairValueLakhs = Math.max(
-      p.player.basePriceLakhs,
-      Math.round(fp * 0.48 + p.player.starRating * 110),
-    );
+    const fairValueLakhs = getPlayerFairValueLakhs(p.player);
     const overpayLakhs = Math.round(p.priceLakhs - fairValueLakhs);
     if (!worstOverpay || overpayLakhs > worstOverpay.overpayLakhs) {
       worstOverpay = { purchase: p, overpayLakhs };
@@ -633,7 +1072,7 @@ export function computeFinalAwards(
   for (const r of reports) {
     if (r.squadCount === 0) continue;
     const expectedLakhs = r.purchases.reduce(
-      (sum, p) => sum + p.player.basePriceLakhs * (1 + p.player.starRating * 0.6),
+      (sum, p) => sum + getPlayerFairValueLakhs(p.player),
       0,
     );
     const overpayLakhs = Math.round(r.totalSpentLakhs - expectedLakhs);
@@ -799,10 +1238,11 @@ export function parsePlayersCsv(csvText: string): { players: Player[]; errors: s
       const rating = Math.min(99, Math.max(55, Math.round(Number(row.rating) || 76)));
       const starRating = (rating >= 92 ? 5 : rating >= 84 ? 4 : rating >= 76 ? 3 : rating >= 68 ? 2 : 1) as 1 | 2 | 3 | 4 | 5;
       const category: PlayerCategory = starRating >= 4 ? 'Elite' : starRating === 3 ? 'Premium' : 'Base';
-      const fantasyPoints = Math.round(
-        runs * 0.085 + wickets * 3.1 + matches * 0.9 + Math.max(0, rating - 55) * 13.5,
+      const fantasyPoints = Math.min(
+        100,
+        Math.max(20, Math.round(rating * 0.8 + runs * 0.002 + wickets * 0.08 + matches * 0.04)),
       );
-      const fanPulse = Math.min(100, Math.max(35, Math.round(rating * 0.9)));
+      const fanPulse = Number(Math.min(10, Math.max(3.0, rating * 0.095)).toFixed(1));
       const setCode: AuctionSetCode =
         role === 'Batter'
           ? 'BA1'
@@ -817,6 +1257,7 @@ export function parsePlayersCsv(csvText: string): { players: Player[]; errors: s
         slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '_'),
         name,
         country,
+        isOverseas: country.toLowerCase() !== 'india',
         age: Math.min(39, Math.max(19, Math.round(20 + matches / 25))),
         role,
         battingStyle,
@@ -879,13 +1320,19 @@ export function parsePlayersCsv(csvText: string): { players: Player[]; errors: s
             : role === 'Wicketkeeper'
               ? 'WK1'
               : 'FA1';
-    const fantasyPoints = Math.round(overallRating * 14 + starRating * 95);
-    const fanPulse = Math.min(100, Math.max(35, Math.round(overallRating * 0.85 + starRating * 2)));
+    const fantasyPoints = Math.min(
+      100,
+      Math.max(20, Math.round(overallRating * 0.82 + starRating * 3.5)),
+    );
+    const fanPulse = Number(
+      Math.min(10, Math.max(3.0, (overallRating * 0.85 + starRating * 2) / 10)).toFixed(1),
+    );
 
     players.push({
       id: `csv_${Date.now()}_${i}`,
       name,
       country,
+      isOverseas: country.toLowerCase() !== 'india',
       age: Number.isFinite(age) ? age : 25,
       role,
       battingStyle,
