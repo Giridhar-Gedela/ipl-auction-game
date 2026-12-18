@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plane, Star } from 'lucide-react';
+import { Bookmark, Plane } from 'lucide-react';
 import type { AuctionRoom, Player } from '../../shared/types';
 import {
   formatLakhs,
@@ -449,20 +449,18 @@ export function AuctionStageCard({
                   <button
                     type="button"
                     onClick={() => onToggleStar(player.id)}
-                    aria-label={isStarred ? 'Remove target star' : 'Star as target player'}
+                    aria-label={isStarred ? 'Remove from watchlist' : 'Bookmark as target player'}
                     className={`min-h-[40px] min-w-[40px] px-2.5 rounded-xl border flex items-center justify-center gap-1.5 text-xs font-semibold shrink-0 transition-colors ${
                       isStarred
                         ? 'bg-[#D4AF37]/15 border-[#D4AF37]/60 text-[#E2C15A]'
                         : 'bg-[#09090B] border-white/[0.08] text-[#A1A1AA] hover:text-[#FAFAFA]'
                     }`}
                   >
-                    <Star className={`w-4 h-4 ${isStarred ? 'fill-current' : ''}`} />
+                    <Bookmark className={`w-4 h-4 ${isStarred ? 'fill-current' : ''}`} />
                     <span className="hidden sm:inline whitespace-nowrap">
                       {isStarred && autoBidCapLakhs
                         ? `Auto ≤ ${formatLakhs(autoBidCapLakhs)}`
-                        : isStarred
-                          ? 'Target'
-                          : 'Target'}
+                        : 'Target'}
                     </span>
                   </button>
                 </div>

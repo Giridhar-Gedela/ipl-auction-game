@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { WebSocket } from 'ws';
 import type {
+  AuctionFormat,
   AuctionRoom,
   AuctionSettings,
   AuthUser,
@@ -13,8 +14,9 @@ import type {
   PurchaseRecord,
   RoomMode,
   RoomPrivacy,
+  TeamLineup,
 } from '../shared/types';
-import { createInitialTeams } from '../shared/teams';
+import { createInitialTeams, getFranchiseOwnerName } from '../shared/teams';
 import { decideBotBid } from '../src/game/botEngine';
 import {
   CommentaryEngine,
@@ -22,11 +24,13 @@ import {
   normalizeLanguage,
 } from '../src/game/commentaryEngine';
 import {
+  AUCTION_FORMAT_PRESETS,
   buildNonRepeatingAuctionSequence,
   computeFinalAwards,
   DEFAULT_AUCTION_SETTINGS,
   formatLakhs,
   getNextSteppedBidLakhs,
+  sanitizeTeamLineup,
   validateBid,
 } from '../src/game/rules';
 import { store } from './store';
@@ -50,10 +54,44 @@ const BOT_PERSONALITIES: BotPersonality[] = [
 
 const NATIONALITIES = ['India', 'Australia', 'England', 'South Africa', 'New Zealand', 'West Indies'];
 
+function selectFormatPool(rawPool: Player[], format?: AuctionFormat): Player[] {
+  const preset = format ? AUCTION_FORMAT_PRESETS[format] : undefined;
+  if (!preset?.poolLimit || rawPool.length <= preset.poolLimit) {
+    return [...rawPool];
+  }
+  const bySet = new Map<string, Player[]>();
+  for (const p of rawPool) {
+    const key = p.setCode ?? 'OTHER';
+    const arr = bySet.get(key) ?? [];
+    arr.push(p);
+    bySet.set(key, arr);
+  }
+  for (const arr of bySet.values()) {
+    arr.sort((a, b) => b.overallRating - a.overallRating);
+  }
+  const picked: Player[] = [];
+  const sets = Array.from(bySet.values());
+  let idx = 0;
+  while (picked.length < preset.poolLimit) {
+    let addedInRound = false;
+    for (const arr of sets) {
+      if (idx < arr.length) {
+        picked.push(arr[idx]);
+        addedInRound = true;
+        if (picked.length >= preset.poolLimit) break;
+      }
+    }
+    if (!addedInRound) break;
+    idx += 1;
+  }
+  return picked;
+}
+
 export class AuctionManager {
   private clients = new Set<ClientConnection>();
   private commentaryEngines = new Map<string, CommentaryEngine>();
   private lastBotTickByRoom = new Map<string, number>();
+  private nextBotDelayByRoom = new Map<string, number>();
   private lastIdleBanterByRoom = new Map<string, number>();
   private roomLocks = new Set<string>();
 
@@ -202,9 +240,19 @@ export class AuctionManager {
     players?: Player[];
     previousSequenceHash?: string;
   }): AuctionRoom {
+    const format: AuctionFormat =
+      params.settings?.auctionFormat && AUCTION_FORMAT_PRESETS[params.settings.auctionFormat]
+        ? params.settings.auctionFormat
+        : DEFAULT_AUCTION_SETTINGS.auctionFormat ?? 'mega';
+    const formatPreset = AUCTION_FORMAT_PRESETS[format];
+
     const mergedSettings: AuctionSettings = {
       ...DEFAULT_AUCTION_SETTINGS,
+      startingPurseLakhs: formatPreset.startingPurseLakhs,
+      maxSquadSize: formatPreset.maxSquadSize,
       ...(params.settings ?? {}),
+      auctionFormat: format,
+      enableTwoStarCap: false,
     };
     const normLang = normalizeLanguage(mergedSettings.commentaryLanguage);
     const normIntensity = normalizeIntensity(mergedSettings.commentaryIntensity, normLang);
@@ -225,7 +273,7 @@ export class AuctionManager {
     const botCount =
       params.mode === 'solo'
         ? Math.min(9, Math.max(1, params.botCount ?? 9))
-        : Math.min(9, Math.max(0, params.botCount ?? 5));
+        : Math.min(9, Math.max(0, params.botCount ?? 0));
 
     const difficulty: BotDifficulty = params.botDifficulty ?? 'medium';
 
@@ -235,8 +283,8 @@ export class AuctionManager {
         : BOT_PERSONALITIES[(i - 1) % BOT_PERSONALITIES.length];
 
       teams[i].ownerType = 'bot';
-      teams[i].ownerUserId = `bot_${teams[i].code.toLowerCase()}`;
-      teams[i].ownerName = `${teams[i].code} Bot`;
+      teams[i].ownerUserId = `mgr_${teams[i].code.toLowerCase()}`;
+      teams[i].ownerName = getFranchiseOwnerName(teams[i].code);
       teams[i].connected = true;
       teams[i].botProfile = {
         personality,
@@ -246,10 +294,11 @@ export class AuctionManager {
       };
     }
 
-    const rawPool =
+    const basePool =
       params.players && params.players.length > 0
         ? [...params.players]
         : [...store.getCustomPlayerPool()];
+    const rawPool = selectFormatPool(basePool, format);
 
     const blockedHashes = [
       ...store.getRecentSequenceHashes(),
@@ -305,6 +354,7 @@ export class AuctionManager {
       commentary: [],
       targetPlayerIdsByUser: {},
       autoBidCapLakhsByUser: {},
+      lineupsByTeamId: {},
       createdAt: now,
       updatedAt: now,
     };
@@ -346,8 +396,12 @@ export class AuctionManager {
     if (targetTeam.ownerType === 'human' && targetTeam.ownerUserId !== user.id) {
       throw new Error(`${targetTeam.name} is already controlled by ${targetTeam.ownerName}.`);
     }
-    if (targetTeam.ownerType === 'bot' && room.hostUserId !== user.id) {
-      throw new Error(`${targetTeam.name} is currently assigned to a Bot. Ask the Host to free it.`);
+    if (
+      targetTeam.ownerType === 'bot' &&
+      room.auctionState.status !== 'lobby' &&
+      room.hostUserId !== user.id
+    ) {
+      throw new Error(`${targetTeam.name} seat is already filled for this live auction.`);
     }
 
     // Release user's previous team if switching in lobby
@@ -408,8 +462,8 @@ export class AuctionManager {
       const personality = payload.personality ?? 'taklu_uncle';
       const difficulty = payload.difficulty ?? 'medium';
       team.ownerType = 'bot';
-      team.ownerUserId = `bot_${team.code.toLowerCase()}`;
-      team.ownerName = `${team.code} Bot`;
+      team.ownerUserId = `mgr_${team.code.toLowerCase()}`;
+      team.ownerName = getFranchiseOwnerName(team.code);
       team.connected = true;
       team.botProfile = {
         personality,
@@ -442,7 +496,41 @@ export class AuctionManager {
     }
 
     const prevPurse = room.settings.startingPurseLakhs;
-    const merged: AuctionSettings = { ...room.settings, ...partial };
+    const prevFormat = room.settings.auctionFormat ?? 'mega';
+    const nextFormat: AuctionFormat =
+      partial.auctionFormat && AUCTION_FORMAT_PRESETS[partial.auctionFormat]
+        ? partial.auctionFormat
+        : prevFormat;
+    const formatChanged =
+      room.auctionState.status === 'lobby' && partial.auctionFormat && nextFormat !== prevFormat;
+
+    const merged: AuctionSettings = {
+      ...room.settings,
+      ...partial,
+      auctionFormat: nextFormat,
+      enableTwoStarCap: false,
+    };
+    if (formatChanged) {
+      const preset = AUCTION_FORMAT_PRESETS[nextFormat];
+      if (partial.startingPurseLakhs === undefined) {
+        merged.startingPurseLakhs = preset.startingPurseLakhs;
+      }
+      if (partial.maxSquadSize === undefined) {
+        merged.maxSquadSize = preset.maxSquadSize;
+      }
+      const blocked = [
+        ...store.getRecentSequenceHashes(),
+        ...(room.sequenceHash ? [room.sequenceHash] : []),
+      ];
+      const nextPool = selectFormatPool(store.getCustomPlayerPool(), nextFormat);
+      const sequenced = buildNonRepeatingAuctionSequence(nextPool, blocked);
+      room.players = sequenced.players;
+      room.sequenceHash = sequenced.sequenceHash;
+      store.recordSequenceHash(sequenced.sequenceHash);
+      room.auctionState.currentPlayerIndex = 0;
+      room.auctionState.currentPlayer = sequenced.players[0] ?? null;
+    }
+
     const normLang = normalizeLanguage(merged.commentaryLanguage);
     const normIntensity = normalizeIntensity(merged.commentaryIntensity, normLang);
     merged.commentaryLanguage = normLang;
@@ -456,18 +544,11 @@ export class AuctionManager {
     // If still in lobby and starting purse changed, sync team purses
     if (
       room.auctionState.status === 'lobby' &&
-      partial.startingPurseLakhs &&
-      partial.startingPurseLakhs !== prevPurse
+      merged.startingPurseLakhs !== prevPurse
     ) {
       for (const t of room.teams) {
         t.purseLakhs = room.settings.startingPurseLakhs;
         t.startingPurseLakhs = room.settings.startingPurseLakhs;
-      }
-    }
-
-    for (const t of room.teams) {
-      if (t.botProfile && partial.botThinkingDelayMs) {
-        t.botProfile.thinkingDelayMs = partial.botThinkingDelayMs;
       }
     }
 
@@ -506,13 +587,13 @@ export class AuctionManager {
     if (room.players.length === 0) throw new Error('Add players before starting the auction.');
 
     const now = Date.now();
-    // Auto-fill any empty teams with balanced bots if host starts immediately so all 10 teams participate
+    // Auto-fill any empty teams silently with realistic franchise managers so all 10 teams participate
     for (let i = 0; i < room.teams.length; i++) {
       const t = room.teams[i];
       if (t.ownerType === 'empty') {
         t.ownerType = 'bot';
-        t.ownerUserId = `bot_${t.code.toLowerCase()}`;
-        t.ownerName = `${t.code} Bot`;
+        t.ownerUserId = `mgr_${t.code.toLowerCase()}`;
+        t.ownerName = getFranchiseOwnerName(t.code);
         t.connected = true;
         t.botProfile = {
           personality: BOT_PERSONALITIES[i % BOT_PERSONALITIES.length],
@@ -660,25 +741,8 @@ export class AuctionManager {
     void syncAuctionResultToSupabase(room, report);
   }
 
-  public skipOrUnsoldCurrent(roomCode: string, hostUserId: string, markUnsold: boolean): AuctionRoom {
-    const room = store.getRoomByCode(roomCode);
-    if (!room) throw new Error('Room not found.');
-    if (room.hostUserId !== hostUserId) throw new Error('Only the host can skip or mark unsold.');
-    if (room.auctionState.status !== 'live' && room.auctionState.status !== 'paused') return room;
-
-    const current = room.auctionState.currentPlayer;
-    if (markUnsold && current && !room.auctionState.unsoldPlayerIds.includes(current.id)) {
-      room.auctionState.unsoldPlayerIds.push(current.id);
-      const isStar = current.starRating >= 4 || current.basePriceLakhs >= 150;
-      this.appendCommentary(room, isStar ? 'UNSOLD_STAR' : 'UNSOLD', {
-        playerName: current.name,
-        basePriceCr: formatLakhs(current.basePriceLakhs),
-      });
-    }
-
-    this.advanceToNextPlayer(room, markUnsold ? `${current?.name ?? 'Player'} marked UNSOLD by Host.` : `Skipped ${current?.name ?? 'player'}.`);
-    this.broadcastRoomState(room, markUnsold ? 'unsold' : undefined);
-    return room;
+  public skipOrUnsoldCurrent(_roomCode: string, _hostUserId: string, _markUnsold: boolean): AuctionRoom {
+    throw new Error('Hosts cannot skip players during the auction. Unsold lots resolve automatically when the clock expires.');
   }
 
   public passCurrentPlayer(roomCode: string, userId: string): AuctionRoom {
@@ -729,59 +793,30 @@ export class AuctionManager {
     return room;
   }
 
-  public fastForwardCurrent(roomCode: string, userId: string): AuctionRoom {
+  public updateTeamLineup(
+    roomCode: string,
+    userId: string,
+    lineup: Partial<TeamLineup>,
+  ): AuctionRoom {
     const room = store.getRoomByCode(roomCode);
     if (!room) throw new Error('Room not found.');
-    const isAllowed = room.hostUserId === userId || room.mode === 'solo';
-    if (!isAllowed) {
-      throw new Error('Only the room host can fast forward.');
-    }
-    if (room.auctionState.status !== 'live') return room;
-    if (
-      room.auctionState.phase === 'sold' ||
-      room.auctionState.phase === 'unsold' ||
-      !room.auctionState.currentPlayer
-    ) {
-      return room;
-    }
+    const team = room.teams.find((t) => t.ownerType === 'human' && t.ownerUserId === userId);
+    if (!team) throw new Error('You must control a franchise to arrange a lineup.');
 
-    // Resolve remaining AI interest quickly up to natural limits, then settle the lot immediately
-    const maxFastRounds = 20;
-    for (let round = 0; round < maxFastRounds; round++) {
-      const botTeams = room.teams
-        .filter((t) => t.ownerType === 'bot' && t.id !== room.auctionState.highestBidderTeamId)
-        .sort(() => Math.random() - 0.5);
-
-      let placed = false;
-      for (const botTeam of botTeams) {
-        const decision = decideBotBid({
-          team: botTeam,
-          auctionState: room.auctionState,
-          settings: room.settings,
-          purchases: room.purchases,
-          nowMs: room.auctionState.deadlineAt - 1000,
-          rng: () => 0.25,
-        });
-        if (decision.shouldBid && decision.amountLakhs) {
-          try {
-            this.placeBid({
-              roomCode: room.code,
-              teamId: botTeam.id,
-              amountLakhs: decision.amountLakhs,
-              isBot: true,
-            });
-            placed = true;
-            break;
-          } catch {
-            // Try next bot
-          }
-        }
-      }
-      if (!placed) break;
-    }
-
-    this.settleCurrentPlayer(room);
+    const ownedPlayerIds = new Set(
+      room.purchases.filter((p) => p.teamId === team.id).map((p) => p.playerId),
+    );
+    const clean = sanitizeTeamLineup(lineup, ownedPlayerIds);
+    room.lineupsByTeamId = {
+      ...(room.lineupsByTeamId ?? {}),
+      [team.id]: clean,
+    };
+    this.broadcastRoomState(room);
     return room;
+  }
+
+  public fastForwardCurrent(_roomCode: string, _userId: string): AuctionRoom {
+    throw new Error('Fast forward is disabled during live auctions.');
   }
 
   public placeBid(params: {
@@ -804,6 +839,21 @@ export class AuctionManager {
       const team = room.teams.find((t) => t.id === teamId);
       if (!isBot && actorUserId && team?.ownerUserId !== actorUserId) {
         throw new Error('You can only bid for your assigned franchise.');
+      }
+
+      if (!isBot && room.auctionState.currentPlayer) {
+        const hasCurrent =
+          room.auctionState.highestBidderTeamId !== null && room.auctionState.currentBidLakhs > 0;
+        const expectedStepped = getNextSteppedBidLakhs(
+          room.auctionState.currentBidLakhs,
+          room.auctionState.currentPlayer.basePriceLakhs,
+          hasCurrent,
+        );
+        if (amountLakhs !== expectedStepped) {
+          throw new Error(
+            `Custom bids are disabled. Next valid stepped bid is ${formatLakhs(expectedStepped)}.`,
+          );
+        }
       }
 
       const check = validateBid({
@@ -988,7 +1038,7 @@ export class AuctionManager {
           state.sequenceId += 1;
           state.lastEventMessage = `SOLD! ${player.name} joins ${winningTeam.name} for ${formatLakhs(state.currentBidLakhs)}.`;
 
-          const expectedLakhs = player.basePriceLakhs * (1 + player.starRating * 0.6);
+          const expectedLakhs = Math.max(player.basePriceLakhs * 2, player.overallRating * 8);
           const teamSquadSize = room.purchases.filter((p) => p.teamId === winningTeam.id).length;
 
           let cmtEvent: CommentaryEventType = 'SOLD';
@@ -1050,7 +1100,7 @@ export class AuctionManager {
         state.unsoldPlayerIds.push(player.id);
       }
       state.lastEventMessage = `UNSOLD! No franchise bid for ${player.name}.`;
-      const isStarPlayer = player.starRating >= 4 || player.basePriceLakhs >= 150;
+      const isStarPlayer = player.overallRating >= 85 || player.basePriceLakhs >= 150;
       this.appendCommentary(room, isStarPlayer ? 'UNSOLD_STAR' : 'UNSOLD', {
         playerName: player.name,
         basePriceCr: formatLakhs(player.basePriceLakhs),
@@ -1154,11 +1204,16 @@ export class AuctionManager {
         this.broadcastRoomState(room, 'going_once');
       }
 
-      // Run Human Auto-Bid Targets & Server-Side Bots independently of browser
+      // Run Human Auto-Bid Targets & Automatic Adaptive AI Tables independently of browser
       const lastBotTick = this.lastBotTickByRoom.get(room.id) ?? 0;
-      const botDelay = Math.max(550, room.settings.botThinkingDelayMs);
-      if (now - lastBotTick >= botDelay) {
+      const targetDelay = this.nextBotDelayByRoom.get(room.id) ?? 950;
+      if (now - lastBotTick >= targetDelay) {
         this.lastBotTickByRoom.set(room.id, now);
+        const urgent = timeLeftMs <= 4000;
+        const nextDelay = urgent
+          ? 450 + Math.round(Math.random() * 400)
+          : 750 + Math.round(Math.random() * 650);
+        this.nextBotDelayByRoom.set(room.id, nextDelay);
         if (!this.runAutoBidStep(room)) {
           this.runBotStep(room, now);
         }
@@ -1224,13 +1279,32 @@ export class AuctionManager {
   }
 
   private runBotStep(room: AuctionRoom, now: number) {
-    const botTeams = room.teams
-      .filter((t) => t.ownerType === 'bot' && t.id !== room.auctionState.highestBidderTeamId)
+    const hasLiveClients = Array.from(this.clients).some((c) => c.roomCode === room.code);
+    const activeTables = room.teams
+      .filter((t) => {
+        if (t.id === room.auctionState.highestBidderTeamId) return false;
+        if (t.ownerType === 'bot') return true;
+        // Seamless autopilot takeover if a human owner goes offline mid-auction
+        return t.ownerType === 'human' && !t.connected && hasLiveClients;
+      })
       .sort(() => Math.random() - 0.5);
 
-    for (const botTeam of botTeams) {
+    for (const table of activeTables) {
+      const effectiveTeam =
+        table.ownerType === 'bot' && table.botProfile
+          ? table
+          : {
+              ...table,
+              ownerType: 'bot' as const,
+              botProfile: {
+                personality: 'fanboy' as const,
+                difficulty: 'medium' as const,
+                thinkingDelayMs: 950,
+              },
+            };
+
       const decision = decideBotBid({
-        team: botTeam,
+        team: effectiveTeam,
         auctionState: room.auctionState,
         settings: room.settings,
         purchases: room.purchases,
@@ -1241,13 +1315,13 @@ export class AuctionManager {
         try {
           this.placeBid({
             roomCode: room.code,
-            teamId: botTeam.id,
+            teamId: table.id,
             amountLakhs: decision.amountLakhs,
             isBot: true,
           });
-          return; // one bot bids per cycle for realistic broadcast pacing
+          return; // one counter per cycle for realistic broadcast pacing
         } catch {
-          // Ignore race or validation rejection and evaluate next bot
+          // Ignore race or validation rejection and evaluate next table
         }
       }
     }

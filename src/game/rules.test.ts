@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createInitialTeams, FRANCHISE_TEMPLATES } from '../../shared/teams';
+import { createInitialTeams, FRANCHISE_TEMPLATES, getFranchiseOwnerName } from '../../shared/teams';
 import { SAMPLE_PLAYERS } from '../../shared/samplePlayers';
 import type { AuctionState, PurchaseRecord } from '../../shared/types';
 import {
@@ -119,18 +119,18 @@ test('validateBid enforces ₹120 Cr starting purse, self-outbid, and minimum in
   assert.match(poorRes.reason ?? '', /Insufficient purse/i);
 });
 
-test('validateBid enforces ₹25Cr+ max-1, ₹15Cr+ max-3, and 2-star max-2 restrictions', () => {
+test('validateBid enforces ₹25Cr+ max-1 and ₹15Cr+ max-3 caps without any star-rating cap', () => {
   const teams = createInitialTeams(12000);
   teams[0].ownerType = 'human';
-  const twoStarPlayer = SAMPLE_PLAYERS.find((p) => p.starRating === 2)!;
-  const fiveStarPlayer = SAMPLE_PLAYERS.find((p) => p.starRating === 5)!;
+  const depthPlayer = SAMPLE_PLAYERS.find((p) => p.basePriceLakhs <= 50) ?? SAMPLE_PLAYERS[200];
+  const marqueePlayer = SAMPLE_PLAYERS.find((p) => p.basePriceLakhs >= 200) ?? SAMPLE_PLAYERS[0];
 
   const purchases: PurchaseRecord[] = [
     {
       id: 'pur1',
       roomId: 'r1',
       playerId: 'x1',
-      player: fiveStarPlayer,
+      player: marqueePlayer,
       teamId: teams[0].id,
       teamCode: teams[0].code,
       teamName: teams[0].name,
@@ -142,7 +142,7 @@ test('validateBid enforces ₹25Cr+ max-1, ₹15Cr+ max-3, and 2-star max-2 rest
       id: 'pur2',
       roomId: 'r1',
       playerId: 'x2',
-      player: fiveStarPlayer,
+      player: marqueePlayer,
       teamId: teams[0].id,
       teamCode: teams[0].code,
       teamName: teams[0].name,
@@ -154,7 +154,7 @@ test('validateBid enforces ₹25Cr+ max-1, ₹15Cr+ max-3, and 2-star max-2 rest
       id: 'pur3',
       roomId: 'r1',
       playerId: 'x3',
-      player: fiveStarPlayer,
+      player: marqueePlayer,
       teamId: teams[0].id,
       teamCode: teams[0].code,
       teamName: teams[0].name,
@@ -166,7 +166,7 @@ test('validateBid enforces ₹25Cr+ max-1, ₹15Cr+ max-3, and 2-star max-2 rest
       id: 'pur4',
       roomId: 'r1',
       playerId: 'x4',
-      player: twoStarPlayer,
+      player: depthPlayer,
       teamId: teams[0].id,
       teamCode: teams[0].code,
       teamName: teams[0].name,
@@ -178,7 +178,7 @@ test('validateBid enforces ₹25Cr+ max-1, ₹15Cr+ max-3, and 2-star max-2 rest
       id: 'pur5',
       roomId: 'r1',
       playerId: 'x5',
-      player: twoStarPlayer,
+      player: depthPlayer,
       teamId: teams[0].id,
       teamCode: teams[0].code,
       teamName: teams[0].name,
@@ -188,14 +188,14 @@ test('validateBid enforces ₹25Cr+ max-1, ₹15Cr+ max-3, and 2-star max-2 rest
     },
   ];
 
-  const state = createLiveState(fiveStarPlayer);
+  const state = createLiveState(marqueePlayer);
   state.currentBidLakhs = 2450;
   state.highestBidderTeamId = teams[1].id;
 
-  // Reject 2nd ₹25 Cr+ player
+  // Reject 2nd ₹25 Cr+ player when cap enabled
   const r25 = validateBid({
     team: teams[0],
-    player: fiveStarPlayer,
+    player: marqueePlayer,
     bidAmountLakhs: 2500,
     auctionState: state,
     settings: DEFAULT_AUCTION_SETTINGS,
@@ -204,11 +204,11 @@ test('validateBid enforces ₹25Cr+ max-1, ₹15Cr+ max-3, and 2-star max-2 rest
   assert.equal(r25.valid, false);
   assert.match(r25.reason ?? '', /25 Cr/i);
 
-  // Reject 4th ₹15 Cr+ player
-  state.currentBidLakhs = 1480;
+  // Reject 4th ₹15 Cr+ player when cap enabled
+  state.currentBidLakhs = 1450;
   const r15 = validateBid({
     team: teams[0],
-    player: fiveStarPlayer,
+    player: marqueePlayer,
     bidAmountLakhs: 1500,
     auctionState: state,
     settings: DEFAULT_AUCTION_SETTINGS,
@@ -217,31 +217,29 @@ test('validateBid enforces ₹25Cr+ max-1, ₹15Cr+ max-3, and 2-star max-2 rest
   assert.equal(r15.valid, false);
   assert.match(r15.reason ?? '', /15 Cr/i);
 
-  // Reject 3rd 2-star player
-  const state2 = createLiveState(twoStarPlayer);
-  const r2Star = validateBid({
+  // Star-rating cap removed completely: any depth player under budget can be bid freely
+  const state2 = createLiveState(depthPlayer);
+  const rDepth = validateBid({
     team: teams[0],
-    player: twoStarPlayer,
-    bidAmountLakhs: twoStarPlayer.basePriceLakhs,
+    player: depthPlayer,
+    bidAmountLakhs: depthPlayer.basePriceLakhs,
     auctionState: state2,
     settings: DEFAULT_AUCTION_SETTINGS,
     purchases,
   });
-  assert.equal(r2Star.valid, false);
-  assert.match(r2Star.reason ?? '', /two-star/i);
+  assert.equal(rDepth.valid, true);
 
-  // Turning rules OFF lets all 3 pass
+  // Turning purse-tier caps OFF lets ₹25Cr+ / ₹15Cr+ pass
   const unrestricted = {
     ...DEFAULT_AUCTION_SETTINGS,
     enable25CrCap: false,
     enable15CrCap: false,
-    enableTwoStarCap: false,
   };
   state.currentBidLakhs = 2450;
   assert.equal(
     validateBid({
       team: teams[0],
-      player: fiveStarPlayer,
+      player: marqueePlayer,
       bidAmountLakhs: 2500,
       auctionState: state,
       settings: unrestricted,
@@ -249,11 +247,11 @@ test('validateBid enforces ₹25Cr+ max-1, ₹15Cr+ max-3, and 2-star max-2 rest
     }).valid,
     true,
   );
-  state.currentBidLakhs = 1480;
+  state.currentBidLakhs = 1450;
   assert.equal(
     validateBid({
       team: teams[0],
-      player: fiveStarPlayer,
+      player: marqueePlayer,
       bidAmountLakhs: 1500,
       auctionState: state,
       settings: unrestricted,
@@ -261,20 +259,9 @@ test('validateBid enforces ₹25Cr+ max-1, ₹15Cr+ max-3, and 2-star max-2 rest
     }).valid,
     true,
   );
-  assert.equal(
-    validateBid({
-      team: teams[0],
-      player: twoStarPlayer,
-      bidAmountLakhs: twoStarPlayer.basePriceLakhs,
-      auctionState: state2,
-      settings: unrestricted,
-      purchases,
-    }).valid,
-    true,
-  );
 });
 
-test('Bot engine respects personalities: Budget Miser rejects ₹10 Cr war while Panic Buyer waits until final 2s', () => {
+test('AI valuation engine respects tactical styles: value desk rejects ₹10 Cr war while tactical late-counter waits until final 2s', () => {
   const teams = createInitialTeams(12000);
   teams[0].ownerType = 'bot';
   teams[0].botProfile = {
@@ -304,7 +291,7 @@ test('Bot engine respects personalities: Budget Miser rejects ₹10 Cr war while
   });
   assert.equal(miserDecision.shouldBid, false);
 
-  // Panic Buyer early in timer should hold back when rng < 0.88
+  // Tactical late-clock table holds back early in timer when rng < 0.88
   const panicEarly = decideBotBid({
     team: teams[1],
     auctionState: state,
@@ -315,7 +302,7 @@ test('Bot engine respects personalities: Budget Miser rejects ₹10 Cr war while
   });
   assert.equal(panicEarly.shouldBid, false);
 
-  // Panic Buyer inside final 2s fires bid
+  // Tactical late-clock table fires stepped +₹50L counter inside final 2s
   const panicLate = decideBotBid({
     team: teams[1],
     auctionState: state,
@@ -325,7 +312,7 @@ test('Bot engine respects personalities: Budget Miser rejects ₹10 Cr war while
     rng: () => 0.2,
   });
   assert.equal(panicLate.shouldBid, true);
-  assert.equal(panicLate.amountLakhs, 1100);
+  assert.equal(panicLate.amountLakhs, 1050);
 });
 
 test('Commentary engine enforces automatic language-mode booths, English Censored-only, Teluglish, and 17 scenarios', () => {
@@ -469,7 +456,7 @@ test('CSV import/export roundtrip and Final Awards report accuracy', () => {
   teams[0].ownerName = 'Human1';
   teams[0].purseLakhs = 9500;
   teams[1].ownerType = 'bot';
-  teams[1].ownerName = 'MI Bot';
+  teams[1].ownerName = getFranchiseOwnerName('MI');
   teams[1].botProfile = { personality: 'taklu_uncle', difficulty: 'medium', thinkingDelayMs: 1000 };
   teams[1].purseLakhs = 11500;
 
@@ -619,7 +606,7 @@ test('Final auction analysis builds 10-team 14-match IPL Points Table, Best Over
   const teams = createInitialTeams(12000).map((t, i) => ({
     ...t,
     ownerType: i === 0 ? ('human' as const) : ('bot' as const),
-    ownerName: i === 0 ? 'Tester' : `${t.code} Bot`,
+    ownerName: i === 0 ? 'Tester' : getFranchiseOwnerName(t.code),
     purseLakhs: 9500,
   }));
 
@@ -674,7 +661,7 @@ test('Final auction analysis builds 10-team 14-match IPL Points Table, Best Over
   assert.equal(totalWins, 70);
 });
 
-test('Stepped bid increment helper follows ₹5L / ₹10L / ₹20L rules and validates correctly', () => {
+test('Stepped bid increment helper follows ₹5L / ₹10L / ₹20L / ₹25L / ₹50L slabs', () => {
   assert.equal(getMinBidIncrementLakhs(30, 30), 5);
   assert.equal(getNextSteppedBidLakhs(30, 30, true), 35);
   assert.equal(getNextSteppedBidLakhs(30, 30, false), 30);
@@ -683,7 +670,13 @@ test('Stepped bid increment helper follows ₹5L / ₹10L / ₹20L rules and val
   assert.equal(getNextSteppedBidLakhs(120, 100, true), 130);
 
   assert.equal(getMinBidIncrementLakhs(200, 200), 20);
-  assert.equal(getNextSteppedBidLakhs(1280, 125, true), 1300);
+  assert.equal(getNextSteppedBidLakhs(200, 200, true), 220);
+
+  assert.equal(getMinBidIncrementLakhs(500, 200), 25);
+  assert.equal(getNextSteppedBidLakhs(500, 200, true), 525);
+
+  assert.equal(getMinBidIncrementLakhs(1280, 200), 50);
+  assert.equal(getNextSteppedBidLakhs(1280, 200, true), 1330);
 });
 
 test('computeTeamWeakness tracks all 7 tactical squad buckets and remaining needs', () => {
@@ -724,28 +717,77 @@ test('computeTeamWeakness tracks all 7 tactical squad buckets and remaining need
   assert.ok(report.needs.includes('openers'));
 });
 
-test('Target bookmarking, auto-bid cap, and fast-forward resolve cleanly in auctionManager', () => {
+test('Target bookmarking, hidden owner names, stepped bids, disabled skip/fast-forward, and live lineup ordering in auctionManager', () => {
   const host = { id: 'test_ff_host', username: 'FFHost', isGuest: true };
   const room = auctionManager.createRoom({
     user: host,
-    name: 'Fast Forward Test Room',
+    name: 'Stepped & Lineup Test Room',
     mode: 'solo',
     privacy: 'private',
     botCount: 9,
   });
 
   try {
+    // No team should expose "Bot" in ownerName
+    for (const team of room.teams) {
+      assert.equal(/\bbot\b/i.test(team.ownerName), false, `Exposed bot label on ${team.code}: ${team.ownerName}`);
+    }
+
     auctionManager.startAuction(room.code, host.id);
-    const activeId = room.auctionState.currentPlayer!.id;
+    const activePlayer = room.auctionState.currentPlayer!;
     const updated = auctionManager.updateUserTargets(room.code, host.id, {
-      togglePlayerId: activeId,
+      togglePlayerId: activePlayer.id,
       autoBidCapLakhs: 400,
     });
-    assert.ok(updated.targetPlayerIdsByUser?.[host.id]?.includes(activeId));
+    assert.ok(updated.targetPlayerIdsByUser?.[host.id]?.includes(activePlayer.id));
     assert.equal(updated.autoBidCapLakhsByUser?.[host.id], 400);
 
-    const ff = auctionManager.fastForwardCurrent(room.code, host.id);
-    assert.ok(ff.auctionState.phase === 'sold' || ff.auctionState.phase === 'unsold');
+    const hostTeam = room.teams.find((t) => t.ownerUserId === host.id)!;
+
+    // Custom off-step human bids are rejected
+    assert.throws(
+      () =>
+        auctionManager.placeBid({
+          roomCode: room.code,
+          teamId: hostTeam.id,
+          amountLakhs: activePlayer.basePriceLakhs + 123,
+          actorUserId: host.id,
+        }),
+      /Custom bids are disabled/i,
+    );
+
+    // Valid stepped opening bid succeeds
+    const afterBid = auctionManager.placeBid({
+      roomCode: room.code,
+      teamId: hostTeam.id,
+      amountLakhs: activePlayer.basePriceLakhs,
+      actorUserId: host.id,
+    });
+    assert.equal(afterBid.auctionState.currentBidLakhs, activePlayer.basePriceLakhs);
+
+    // Host skip & fast-forward are strictly disabled
+    assert.throws(() => auctionManager.skipOrUnsoldCurrent(room.code, host.id, true), /cannot skip/i);
+    assert.throws(() => auctionManager.fastForwardCurrent(room.code, host.id), /disabled/i);
+
+    // Live Playing XI & Impact Subs lineup updates persist per team
+    const samplePurchase: PurchaseRecord = {
+      id: 'lineup_pur_1',
+      roomId: room.id,
+      playerId: activePlayer.id,
+      player: activePlayer,
+      teamId: hostTeam.id,
+      teamCode: hostTeam.code,
+      teamName: hostTeam.name,
+      priceLakhs: activePlayer.basePriceLakhs,
+      isBot: false,
+      purchasedAt: Date.now(),
+    };
+    room.purchases.push(samplePurchase);
+    const afterLineup = auctionManager.updateTeamLineup(room.code, host.id, {
+      playingXi: [activePlayer.id],
+      impactSubs: [],
+    });
+    assert.equal(afterLineup.lineupsByTeamId?.[hostTeam.id]?.playingXi[0], activePlayer.id);
   } finally {
     const rooms = store.getRooms();
     const idx = rooms.findIndex((r) => r.id === room.id);

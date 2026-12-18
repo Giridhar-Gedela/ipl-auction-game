@@ -31,6 +31,13 @@ export type RoomMode = 'solo' | 'multiplayer';
 
 export type RoomPrivacy = 'private' | 'public';
 
+export type AuctionFormat = 'mega' | 'playing_xi' | 'impact_squad' | 'quick';
+
+export interface TeamLineup {
+  playingXi: (string | null)[];
+  impactSubs: (string | null)[];
+}
+
 export type AuctionStatus = 'lobby' | 'live' | 'paused' | 'finished';
 
 export type AuctionCallPhase = 'bidding' | 'going_once' | 'going_twice' | 'sold' | 'unsold';
@@ -60,7 +67,7 @@ export interface Player {
   bowlingDiscipline?: 'Pace' | 'Spin' | 'None';
   position?: string;
   category: PlayerCategory;
-  starRating: 1 | 2 | 3 | 4 | 5;
+  starRating?: 1 | 2 | 3 | 4 | 5;
   basePriceLakhs: number;
   battingRating: number;
   bowlingRating: number;
@@ -199,6 +206,7 @@ export interface AuctionSettings {
   soundEffectsEnabled: boolean;
   hostCommentaryVolume: number;
   showPlayerStatsDuringBidding?: boolean;
+  auctionFormat?: AuctionFormat;
 }
 
 export interface LocalAudioPreferences {
@@ -258,6 +266,7 @@ export interface AuctionRoom {
   commentary: CommentaryLine[];
   targetPlayerIdsByUser?: Record<string, string[]>;
   autoBidCapLakhsByUser?: Record<string, number | null>;
+  lineupsByTeamId?: Record<string, TeamLineup>;
   sequenceHash?: string;
   createdAt: number;
   updatedAt: number;

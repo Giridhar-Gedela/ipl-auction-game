@@ -265,10 +265,10 @@ export function HomeScreen({
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pt-1">
               <div className="space-y-2 max-w-xl">
                 <h2 className="font-display text-xl sm:text-2xl font-bold text-[#FAFAFA] tracking-tight">
-                  Compete against 9 AI franchise tables
+                  Compete across 10 live franchise tables
                 </h2>
                 <p className="text-sm text-[#A1A1AA] leading-relaxed">
-                  Pick your franchise in the lobby, tune squad rules and bid pace, then battle for 300 IPL players on a live clock.
+                  Pick your franchise in the lobby, choose an auction format, and battle for 300 IPL players on a live clock.
                 </p>
                 <div className="flex flex-wrap items-center gap-2 text-xs font-mono-tabular text-[#D4AF37] pt-1">
                   <span>10 Franchises</span>

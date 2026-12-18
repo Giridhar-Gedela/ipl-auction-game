@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   ArrowLeft,
-  Bot,
   Check,
   Copy,
   Database,
@@ -9,18 +8,15 @@ import {
   Settings,
   ShieldCheck,
   ShieldOff,
-  Shuffle,
   Users,
 } from 'lucide-react';
 import type {
+  AuctionFormat,
   AuctionRoom,
   AuctionSettings,
   AuthUser,
-  BotDifficulty,
-  BotPersonality,
 } from '../../shared/types';
-import { BOT_PERSONALITY_META } from '../../shared/teams';
-import { formatLakhs } from '../game/rules';
+import { AUCTION_FORMAT_PRESETS, formatLakhs } from '../game/rules';
 import { api } from '../utils/apiClient';
 import { TeamCrest } from './TeamCrest';
 
@@ -33,7 +29,7 @@ interface RoomLobbyProps {
   onOpenDatabase: () => void;
 }
 
-const PERSONALITIES: BotPersonality[] = ['taklu_uncle', 'panic_buyer', 'budget_miser', 'fanboy'];
+const FORMAT_LIST: AuctionFormat[] = ['mega', 'playing_xi', 'impact_squad', 'quick'];
 
 export function RoomLobby({
   room,
@@ -52,8 +48,8 @@ export function RoomLobby({
 
   const rule25On = room.settings.enable25CrCap !== false;
   const rule15On = room.settings.enable15CrCap !== false;
-  const rule2StarOn = room.settings.enableTwoStarCap !== false;
-  const anyRuleOn = rule25On || rule15On || rule2StarOn;
+  const anyRuleOn = rule25On || rule15On;
+  const activeFormat: AuctionFormat = room.settings.auctionFormat ?? 'mega';
 
   function handleCopyLink() {
     navigator.clipboard?.writeText(shareUrl).catch(() => {});
@@ -68,51 +64,6 @@ export function RoomLobby({
       onRoomUpdate(res.room);
     } catch (err) {
       setError((err as Error).message);
-    }
-  }
-
-  async function handleConfigureBot(
-    teamId: string,
-    ownerType: 'bot' | 'empty',
-    personality?: BotPersonality,
-    difficulty?: BotDifficulty,
-  ) {
-    setError(null);
-    try {
-      const res = await api.configureTeam(room.code, {
-        teamId,
-        ownerType,
-        personality,
-        difficulty,
-      });
-      onRoomUpdate(res.room);
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  }
-
-  async function handleRandomizeBots() {
-    setError(null);
-    setBusy(true);
-    try {
-      let latestRoom = room;
-      for (const team of room.teams) {
-        if (team.ownerType !== 'human') {
-          const randPers = PERSONALITIES[Math.floor(Math.random() * PERSONALITIES.length)];
-          const res = await api.configureTeam(room.code, {
-            teamId: team.id,
-            ownerType: 'bot',
-            personality: randPers,
-            difficulty: team.botProfile?.difficulty ?? 'medium',
-          });
-          latestRoom = res.room;
-        }
-      }
-      onRoomUpdate(latestRoom);
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -140,10 +91,11 @@ export function RoomLobby({
   }
 
   const connectedHumans = room.members.filter((m) => m.connected);
+  const claimedCount = room.teams.filter((t) => t.ownerType === 'human').length;
 
   const ruleRows: {
-    key: 'enable25CrCap' | 'enable15CrCap' | 'enableTwoStarCap';
-    limitKey: 'maxPlayers25CrPlus' | 'maxPlayers15CrPlus' | 'maxTwoStarPlayers';
+    key: 'enable25CrCap' | 'enable15CrCap';
+    limitKey: 'maxPlayers25CrPlus' | 'maxPlayers15CrPlus';
     inputId: string;
     label: string;
     hint: string;
@@ -171,16 +123,6 @@ export function RoomLobby({
       limitValue: room.settings.maxPlayers15CrPlus,
       maxLimit: 15,
     },
-    {
-      key: 'enableTwoStarCap',
-      limitKey: 'maxTwoStarPlayers',
-      inputId: 'cfg-2star',
-      label: '2-Star Player Cap',
-      hint: 'Limit 2★ players per squad',
-      enabled: rule2StarOn,
-      limitValue: room.settings.maxTwoStarPlayers,
-      maxLimit: 15,
-    },
   ];
 
   return (
@@ -201,7 +143,8 @@ export function RoomLobby({
             </h1>
             <p className="text-[11px] sm:text-xs text-[#A1A1AA] mt-0.5 truncate">
               Code: <span className="font-mono-tabular text-[#D4AF37] font-semibold">{room.code}</span> ·{' '}
-              Owner: {user.username} · <span className="font-mono-tabular">{room.players.length}</span> Players
+              Owner: {user.username} · <span className="font-mono-tabular">{room.players.length}</span> Players ·{' '}
+              {AUCTION_FORMAT_PRESETS[activeFormat].label}
             </p>
           </div>
         </div>
@@ -235,7 +178,7 @@ export function RoomLobby({
             }`}
           >
             <Settings className="w-3.5 h-3.5 text-[#A1A1AA]" />
-            Commentary & Audio
+            Commentary &amp; Audio
           </button>
 
           {isHost && (
@@ -266,25 +209,19 @@ export function RoomLobby({
               <h2 className="font-display text-2xl font-semibold text-zinc-100 tracking-tight">
                 10 Franchise Seats
               </h2>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Pick any open franchise below. Unclaimed seats stay active with franchise management at auction start.
+              </p>
             </div>
-            {isHost && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={handleRandomizeBots}
-                className="px-3.5 py-2 rounded-lg bg-[#141418] border border-zinc-800 hover:border-[#D4AF37]/60 text-xs font-medium text-zinc-200 whitespace-nowrap shrink-0 flex items-center gap-2 transition-colors"
-              >
-                <Shuffle className="w-3.5 h-3.5 text-[#D4AF37]" />
-                Fill & Randomize Bots
-              </button>
-            )}
+            <span className="px-3 py-1.5 rounded-lg bg-[#111114] border border-white/[0.08] font-mono-tabular text-xs text-[#D4AF37]">
+              {claimedCount}/10 Claimed
+            </span>
           </div>
 
           <div className="grid sm:grid-cols-2 gap-4">
             {room.teams.map((team) => {
               const isMine = team.ownerType === 'human' && team.ownerUserId === user.id;
               const isTakenHuman = team.ownerType === 'human' && team.ownerUserId !== user.id;
-              const personality = team.botProfile?.personality ?? 'taklu_uncle';
 
               return (
                 <div
@@ -330,15 +267,14 @@ export function RoomLobby({
                       <button
                         type="button"
                         onClick={() => handleSelectTeam(team.id)}
-                        disabled={team.ownerType === 'bot' && !isHost}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#D4AF37]/15 border border-[#D4AF37]/30 hover:bg-[#D4AF37] hover:text-[#09090B] disabled:opacity-35 text-[#E2C15A] text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+                        className="px-2.5 py-1.5 rounded-lg bg-[#D4AF37]/15 border border-[#D4AF37]/30 hover:bg-[#D4AF37] hover:text-[#09090B] text-[#E2C15A] text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
                       >
                         Claim Seat
                       </button>
                     )}
                   </div>
 
-                  {/* Seat Controller Footer */}
+                  {/* Clean Seat Status Footer */}
                   <div className="pt-3 border-t border-zinc-800/75 flex items-center justify-between gap-2 text-xs">
                     {team.ownerType === 'human' ? (
                       <div className="flex items-center justify-between w-full text-zinc-400">
@@ -347,62 +283,11 @@ export function RoomLobby({
                           {team.connected ? 'Connected' : 'Reconnecting'}
                         </span>
                       </div>
-                    ) : isHost ? (
-                      <div className="flex items-center gap-2 w-full min-w-0">
-                        <select
-                          aria-label={`Assign controller for ${team.name}`}
-                          value={team.ownerType === 'bot' ? `bot:${personality}` : 'empty'}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            if (val === 'empty') {
-                              handleConfigureBot(team.id, 'empty');
-                            } else {
-                              const pers = val.replace('bot:', '') as BotPersonality;
-                              handleConfigureBot(
-                                team.id,
-                                'bot',
-                                pers,
-                                team.botProfile?.difficulty ?? 'medium',
-                              );
-                            }
-                          }}
-                          className="flex-1 min-w-0 rounded-lg bg-[#09090B] border border-zinc-800 focus:border-[#D4AF37] focus:outline-none px-2.5 py-1.5 text-xs text-zinc-200"
-                        >
-                          <option value="empty">Open for Human</option>
-                          {PERSONALITIES.map((p) => (
-                            <option key={p} value={`bot:${p}`}>
-                              Bot · {BOT_PERSONALITY_META[p].label}
-                            </option>
-                          ))}
-                        </select>
-
-                        {team.ownerType === 'bot' && (
-                          <select
-                            aria-label={`Difficulty for ${team.name}`}
-                            value={team.botProfile?.difficulty ?? 'medium'}
-                            onChange={(e) =>
-                              handleConfigureBot(
-                                team.id,
-                                'bot',
-                                personality,
-                                e.target.value as BotDifficulty,
-                              )
-                            }
-                            className="shrink-0 rounded-lg bg-[#09090B] border border-zinc-800 focus:border-[#D4AF37] focus:outline-none px-2.5 py-1.5 text-xs text-zinc-300"
-                          >
-                            <option value="easy">Easy</option>
-                            <option value="medium">Medium</option>
-                            <option value="hard">Hard</option>
-                          </select>
-                        )}
-                      </div>
                     ) : (
-                      <span className="text-zinc-400 flex items-center gap-1.5">
-                        <Bot className="w-3.5 h-3.5 text-zinc-500" />
-                        {team.ownerType === 'bot'
-                          ? `${BOT_PERSONALITY_META[personality].label} (AI)`
-                          : 'Open Seat — Click Claim Seat'}
-                      </span>
+                      <div className="flex items-center justify-between w-full text-zinc-400">
+                        <span className="truncate">Open Franchise Seat</span>
+                        <span className="text-[11px] text-zinc-500">Auto-assigned on start</span>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -448,11 +333,11 @@ export function RoomLobby({
             <div className="flex items-start justify-between gap-3 border-b border-white/[0.08] pb-3.5">
               <div>
                 <h2 className="font-display text-lg font-bold text-[#FAFAFA]">
-                  Auction Rules & Timer
+                  Format, Rules &amp; Timer
                 </h2>
                 <p className="text-[11px] text-zinc-400 mt-0.5">
                   {isHost
-                    ? 'Toggle caps ON/OFF or tune limits before starting.'
+                    ? 'Choose format and squad caps before starting.'
                     : 'Synced live from host settings.'}
                 </p>
               </div>
@@ -464,7 +349,7 @@ export function RoomLobby({
                   handleUpdateSettings({
                     enable25CrCap: !anyRuleOn,
                     enable15CrCap: !anyRuleOn,
-                    enableTwoStarCap: !anyRuleOn,
+                    enableTwoStarCap: false,
                   })
                 }
                 aria-label={anyRuleOn ? 'Turn all auction rules off' : 'Turn all auction rules on'}
@@ -483,6 +368,35 @@ export function RoomLobby({
               </button>
             </div>
 
+            {/* Auction Format Presets (cricketauction.org inspired) */}
+            <div className="space-y-2">
+              <span className="block text-xs font-medium text-zinc-300">Auction Format</span>
+              <div className="grid grid-cols-2 gap-2">
+                {FORMAT_LIST.map((fmtId) => {
+                  const preset = AUCTION_FORMAT_PRESETS[fmtId];
+                  const selected = activeFormat === fmtId;
+                  return (
+                    <button
+                      key={fmtId}
+                      type="button"
+                      disabled={!isHost}
+                      onClick={() => handleUpdateSettings({ auctionFormat: fmtId })}
+                      className={`text-left rounded-xl p-2.5 border transition-colors disabled:opacity-65 ${
+                        selected
+                          ? 'bg-[#D4AF37]/15 border-[#D4AF37]/70 text-[#FAFAFA]'
+                          : 'bg-[#09090B] border-zinc-800 hover:border-zinc-700 text-zinc-300'
+                      }`}
+                    >
+                      <div className="text-xs font-semibold truncate">{preset.label}</div>
+                      <div className="text-[10px] text-zinc-400 mt-0.5 leading-snug">
+                        {preset.subtitle}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div>
                 <label htmlFor="cfg-purse" className="block text-zinc-300 font-medium mb-1.5">
@@ -497,6 +411,7 @@ export function RoomLobby({
                   }
                   className="w-full rounded-lg bg-[#09090B] border border-zinc-800 focus:border-[#D4AF37] focus:outline-none px-3 py-2 text-zinc-100 disabled:opacity-60"
                 >
+                  <option value={6000}>₹60 Crore</option>
                   <option value={9000}>₹90 Crore</option>
                   <option value={10000}>₹100 Crore</option>
                   <option value={12000}>₹120 Crore</option>
@@ -530,9 +445,9 @@ export function RoomLobby({
             {/* Individual Host-Toggleable Rules */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-zinc-300">Squad Restrictions</span>
+                <span className="font-medium text-zinc-300">Purse Bracket Caps</span>
                 <span className="text-[11px] font-mono-tabular text-zinc-500">
-                  {[rule25On, rule15On, rule2StarOn].filter(Boolean).length}/3 Active
+                  {[rule25On, rule15On].filter(Boolean).length}/2 Active
                 </span>
               </div>
 
@@ -638,32 +553,9 @@ export function RoomLobby({
               );
             })()}
 
-            <div className="pt-1 border-t border-zinc-800/80 text-xs">
-              <div className="flex items-center justify-between mb-1.5">
-                <label htmlFor="cfg-bot-delay" className="text-zinc-300 font-medium">
-                  Bot Thinking Pace
-                </label>
-                <span className="font-mono-tabular text-[11px] text-[#E2C15A]">
-                  {room.settings.botThinkingDelayMs} ms
-                </span>
-              </div>
-              <input
-                id="cfg-bot-delay"
-                type="range"
-                min={600}
-                max={2800}
-                step={100}
-                disabled={!isHost}
-                value={room.settings.botThinkingDelayMs}
-                onChange={(e) =>
-                  handleUpdateSettings({ botThinkingDelayMs: Number(e.target.value) })
-                }
-                className="w-full accent-[#D4AF37] disabled:opacity-60"
-              />
-              <p className="text-[11px] text-zinc-500 mt-2">
-                Set Order: M1 · BA1 · AL1 · WK1 · FA1 · SP1 · UBA–USP (Fresh non-repeating shuffle)
-              </p>
-            </div>
+            <p className="text-[11px] text-zinc-500 pt-1 border-t border-zinc-800/80">
+              Random draw within Sets (M1 → USP) · Fresh non-repeating shuffle every game
+            </p>
           </div>
         </aside>
       </main>

@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Award, Bot, Crown, Download, Flame, RotateCcw, Trophy, Users } from 'lucide-react';
+import { Award, Crown, Download, Flame, RotateCcw, Trophy } from 'lucide-react';
 import type { AuctionRoom } from '../../shared/types';
-import { BOT_PERSONALITY_META } from '../../shared/teams';
 import {
   computeFinalAwards,
   formatLakhs,
@@ -378,38 +377,17 @@ export function ResultsDashboard({
               </div>
             </div>
 
-            <div className="rounded-xl bg-[#111114] border border-zinc-800/90 p-5 space-y-4">
-              <h2 className="font-display text-lg font-semibold text-zinc-100 flex items-center gap-2">
-                <Users className="w-4 h-4 text-[#D4AF37]" />
-                Human Owners vs AI Bots
-              </h2>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-lg bg-[#09090B] border border-zinc-800 p-3">
-                  <p className="text-xs text-zinc-400">Humans ({report.humanVsBot.humanCount})</p>
-                  <p className="font-mono-tabular text-2xl font-bold text-[#D4AF37] mt-1">
-                    {report.humanVsBot.humanAvgScore}
-                  </p>
-                  <p className="text-[11px] text-zinc-500">Avg Composite</p>
-                </div>
-                <div className="rounded-lg bg-[#09090B] border border-zinc-800 p-3">
-                  <p className="text-xs text-zinc-400">AI Bots ({report.humanVsBot.botCount})</p>
-                  <p className="font-mono-tabular text-2xl font-bold text-zinc-200 mt-1">
-                    {report.humanVsBot.botAvgScore}
-                  </p>
-                  <p className="text-[11px] text-zinc-500">Avg Composite</p>
-                </div>
-              </div>
-
-              {report.botAwards.length > 0 && (
-                <div className="space-y-2 pt-2 border-t border-zinc-800">
-                  <p className="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
-                    <Bot className="w-4 h-4 text-[#D4AF37]" />
-                    Bot Awards
-                  </p>
+            {report.botAwards.length > 0 && (
+              <div className="rounded-xl bg-[#111114] border border-zinc-800/90 p-5 space-y-3">
+                <h2 className="font-display text-lg font-semibold text-zinc-100 flex items-center gap-2">
+                  <Award className="w-4 h-4 text-[#D4AF37]" />
+                  Franchise Strategy Honors
+                </h2>
+                <div className="space-y-2">
                   {report.botAwards.map((a) => (
                     <div
                       key={a.title}
-                      className="text-xs bg-[#09090B] rounded-lg p-2.5 border border-zinc-800"
+                      className="text-xs bg-[#09090B] rounded-lg p-3 border border-zinc-800"
                     >
                       <span className="font-semibold text-[#D4AF37]">{a.title}:</span>{' '}
                       <span className="text-zinc-100 font-semibold">{a.teamName}</span>
@@ -417,8 +395,8 @@ export function ResultsDashboard({
                     </div>
                   ))}
                 </div>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         </section>
 

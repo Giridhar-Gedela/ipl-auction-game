@@ -32,7 +32,6 @@ export function PlayerDatabaseModal({
   const [setFilter, setSetFilter] = useState<string>('ALL');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
   const [countryFilter, setCountryFilter] = useState<string>('ALL');
-  const [starFilter, setStarFilter] = useState<string>('ALL');
   const [showAddForm, setShowAddForm] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -43,7 +42,6 @@ export function PlayerDatabaseModal({
     age: number;
     role: PlayerRole;
     category: PlayerCategory;
-    starRating: 1 | 2 | 3 | 4 | 5;
     basePriceLakhs: number;
     battingRating: number;
     bowlingRating: number;
@@ -53,7 +51,6 @@ export function PlayerDatabaseModal({
     age: 25,
     role: 'Batter',
     category: 'Premium',
-    starRating: 3,
     basePriceLakhs: 100,
     battingRating: 82,
     bowlingRating: 35,
@@ -70,10 +67,9 @@ export function PlayerDatabaseModal({
       if (setFilter !== 'ALL' && p.setCode !== setFilter) return false;
       if (roleFilter !== 'ALL' && p.role !== roleFilter) return false;
       if (countryFilter !== 'ALL' && p.country !== countryFilter) return false;
-      if (starFilter !== 'ALL' && String(p.starRating) !== starFilter) return false;
       return true;
     });
-  }, [players, search, setFilter, roleFilter, countryFilter, starFilter]);
+  }, [players, search, setFilter, roleFilter, countryFilter]);
 
   if (!isOpen) return null;
 
@@ -122,7 +118,6 @@ export function PlayerDatabaseModal({
       battingStyle: 'Right-hand Bat',
       bowlingStyle: newPlayer.role === 'Wicketkeeper' ? 'Wicketkeeper' : 'Right-arm Medium',
       category: newPlayer.category,
-      starRating: newPlayer.starRating,
       basePriceLakhs: newPlayer.basePriceLakhs,
       battingRating: newPlayer.battingRating,
       bowlingRating: newPlayer.bowlingRating,
@@ -214,20 +209,6 @@ export function PlayerDatabaseModal({
               {countries.map((c) => (
                 <option key={c} value={c}>
                   {c}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Filter by star rating"
-              value={starFilter}
-              onChange={(e) => setStarFilter(e.target.value)}
-              className="rounded-lg bg-[#111114] border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-200"
-            >
-              <option value="ALL">All Stars</option>
-              {[5, 4, 3, 2, 1].map((s) => (
-                <option key={s} value={String(s)}>
-                  {s} Star
                 </option>
               ))}
             </select>
@@ -327,20 +308,18 @@ export function PlayerDatabaseModal({
               <option value="Wicketkeeper">Wicketkeeper</option>
             </select>
             <select
-              value={newPlayer.starRating}
+              value={newPlayer.category}
               onChange={(e) =>
                 setNewPlayer({
                   ...newPlayer,
-                  starRating: Number(e.target.value) as 1 | 2 | 3 | 4 | 5,
+                  category: e.target.value as PlayerCategory,
                 })
               }
               className="rounded-md bg-[#09090B] border border-zinc-800 px-2.5 py-1.5 text-zinc-100"
             >
-              {[5, 4, 3, 2, 1].map((s) => (
-                <option key={s} value={s}>
-                  {s} Star
-                </option>
-              ))}
+              <option value="Elite">Marquee / Elite</option>
+              <option value="Premium">Capped Core</option>
+              <option value="Base">Uncapped / Base</option>
             </select>
             <div className="flex gap-2">
               <input

@@ -5,7 +5,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import multer from 'multer';
 import { createServer as createViteServer } from 'vite';
 import { WebSocketServer } from 'ws';
-import type { AuthUser, BotDifficulty, BotPersonality, Player, RoomMode, RoomPrivacy } from './shared/types';
+import type { AuthUser, BotDifficulty, BotPersonality, Player, RoomMode, RoomPrivacy, TeamLineup } from './shared/types';
 import { auctionManager } from './server/auctionManager';
 import { store } from './server/store';
 import { supabaseServerStatus, verifySupabaseAccessToken } from './server/supabaseServer';
@@ -456,6 +456,16 @@ async function startServer() {
               ? autoBidCapLakhs
               : undefined,
       });
+      return res.json({ room, serverNow: Date.now() });
+    } catch (err) {
+      return res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post('/api/rooms/:code/lineup', requireAuth, (req, res) => {
+    try {
+      const lineup = (req.body?.lineup ?? req.body ?? {}) as Partial<TeamLineup>;
+      const room = auctionManager.updateTeamLineup(String(req.params.code), req.user!.id, lineup);
       return res.json({ room, serverNow: Date.now() });
     } catch (err) {
       return res.status(400).json({ error: (err as Error).message });

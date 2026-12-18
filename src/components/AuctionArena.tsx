@@ -5,7 +5,6 @@ import {
   Check,
   Copy,
   Database,
-  FastForward,
   Flag,
   Maximize2,
   Minimize2,
@@ -13,7 +12,6 @@ import {
   Play,
   RotateCcw,
   Settings,
-  SkipForward,
   Trophy,
   Volume2,
   VolumeX,
@@ -25,14 +23,16 @@ import type {
   CommentarySpeakerId,
   LocalAudioPreferences,
   RoomTeam,
+  TeamLineup,
 } from '../../shared/types';
 import {
+  AUCTION_FORMAT_PRESETS,
   computeTeamStrength,
   formatLakhs,
+  getMinBidIncrementLakhs,
   getNextSteppedBidLakhs,
   getPlayerFanPulse,
   getPlayerFantasyPoints,
-  getPlayerPhaseSummary,
   getTeamRestrictionCounts,
   isPlayerOverseas,
 } from '../game/rules';
@@ -80,7 +80,6 @@ export function AuctionArena({
 }: AuctionArenaProps) {
   const [bidError, setBidError] = useState<string | null>(null);
   const [busyBid, setBusyBid] = useState(false);
-  const [busyFastForward, setBusyFastForward] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [inspectedTeamId, setInspectedTeamId] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<'stage' | 'workbench'>('stage');
@@ -92,12 +91,12 @@ export function AuctionArena({
   const showCommentary = audioPrefs.showCommentary !== false;
 
   const isHost = room.hostUserId === user.id;
-  const canFastForward = isHost || room.mode === 'solo';
   const myTeam = room.teams.find((t) => t.ownerType === 'human' && t.ownerUserId === user.id);
   const state = room.auctionState;
   const player = state.currentPlayer;
-  const nextPlayer = room.players[state.currentPlayerIndex + 1] ?? null;
   const showPlayerStats = room.settings.showPlayerStatsDuringBidding !== false;
+  const formatLabel =
+    AUCTION_FORMAT_PRESETS[room.settings.auctionFormat ?? 'mega']?.label ?? 'Mega Auction';
 
   useEffect(() => {
     if (room.players.length > 0) {
@@ -184,6 +183,12 @@ export function AuctionArena({
   const nextSteppedBid = player
     ? getNextSteppedBidLakhs(state.currentBidLakhs, player.basePriceLakhs, hasCurrentBid)
     : 0;
+  const activeStepIncrement = player
+    ? getMinBidIncrementLakhs(
+        hasCurrentBid ? state.currentBidLakhs : player.basePriceLakhs,
+        player.basePriceLakhs,
+      )
+    : 5;
 
   async function submitBid(amountLakhs: number) {
     if (!myTeam || !player || busyBid) return;
@@ -211,20 +216,6 @@ export function AuctionArena({
     }
   }
 
-  async function handleFastForward() {
-    if (!canFastForward || busyFastForward) return;
-    setBidError(null);
-    setBusyFastForward(true);
-    try {
-      const res = await api.fastForward(room.code);
-      onRoomUpdate(res.room);
-    } catch (err) {
-      setBidError((err as Error).message);
-    } finally {
-      setBusyFastForward(false);
-    }
-  }
-
   async function handleToggleTarget(playerId: string) {
     try {
       const res = await api.updateTargets(room.code, { togglePlayerId: playerId });
@@ -237,6 +228,15 @@ export function AuctionArena({
   async function handleSaveAutoBidCap(capLakhs: number | null) {
     try {
       const res = await api.updateTargets(room.code, { autoBidCapLakhs: capLakhs });
+      onRoomUpdate(res.room);
+    } catch (err) {
+      setBidError((err as Error).message);
+    }
+  }
+
+  async function handleUpdateLineup(lineup: Partial<TeamLineup>) {
+    try {
+      const res = await api.updateLineup(room.code, lineup);
       onRoomUpdate(res.room);
     } catch (err) {
       setBidError((err as Error).message);
@@ -371,7 +371,7 @@ export function AuctionArena({
               {state.status === 'paused' ? 'Paused' : 'Live'}
             </span>
             <span className="text-[#A1A1AA]">
-              Lot {Math.min(state.currentPlayerIndex + 1, room.players.length)} of{' '}
+              {formatLabel} · Lot {Math.min(state.currentPlayerIndex + 1, room.players.length)} of{' '}
               {room.players.length} · {room.purchases.length} sold
             </span>
           </div>
@@ -534,44 +534,25 @@ export function AuctionArena({
             onToggleStar={handleToggleTarget}
           />
 
-          {/* NEXT UP STRIP */}
-          {nextPlayer && (
-            <div className="rounded-xl bg-[#111114] border border-white/[0.08] px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="font-mono-tabular text-[11px] font-bold tracking-wider uppercase text-[#A1A1AA] shrink-0">
-                  NEXT
-                </span>
-                <span className="font-bold text-[#FAFAFA] truncate">{nextPlayer.name}</span>
-                <span className="hidden sm:inline text-[#A1A1AA] truncate">
-                  {getPlayerPhaseSummary(nextPlayer)} · {nextPlayer.role}
-                </span>
-              </div>
-              <span className="font-mono-tabular font-bold text-[#FAFAFA] shrink-0">
-                {nextPlayer.overallRating}
-              </span>
-            </div>
-          )}
-
-          {/* BID ERROR BANNER */}
-          {bidError && (
-            <div
-              role="alert"
-              className="rounded-xl bg-rose-950/75 border border-rose-500/40 px-4 py-2.5 text-xs text-rose-200 flex items-center justify-between gap-2"
-            >
-              <span>{bidError}</span>
-              <button type="button" onClick={() => setBidError(null)} aria-label="Dismiss error">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-
           {/* BIDDING CONSOLE */}
-          <div className="rounded-2xl bg-[#111114] border border-white/[0.08] p-4 space-y-3.5">
+          <div className="rounded-2xl bg-[#111114] border border-white/[0.08] p-4 sm:p-5 space-y-3.5">
+            {bidError && (
+              <div
+                role="alert"
+                className="rounded-xl bg-rose-950/75 border border-rose-500/40 px-3.5 py-2 text-xs text-rose-200 flex items-center justify-between gap-2"
+              >
+                <span>{bidError}</span>
+                <button type="button" onClick={() => setBidError(null)} aria-label="Dismiss error">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
             {myTeam ? (
               <div className="grid sm:grid-cols-12 gap-4 items-center">
-                {/* Left Franchise Telemetry + Secondary Controls */}
+                {/* Left Franchise Telemetry + Step Rule + Pass */}
                 <div className="sm:col-span-6 space-y-3 min-w-0">
-                  <div className="rounded-xl bg-[#09090B] border border-[#D4AF37]/40 px-3.5 py-2.5 flex items-center gap-3">
+                  <div className="rounded-xl bg-[#09090B] border border-[#D4AF37]/35 px-3.5 py-2.5 flex items-center gap-3">
                     <TeamCrest code={myTeam.code} color={myTeam.primaryColor} size={36} />
                     <div className="grid grid-cols-3 gap-3 flex-1 min-w-0 text-xs">
                       <div>
@@ -595,7 +576,7 @@ export function AuctionArena({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center justify-between gap-2">
                     <button
                       type="button"
                       disabled={
@@ -610,33 +591,12 @@ export function AuctionArena({
                       {myTeam.passedCurrentPlayer ? 'Passed' : 'Pass'}
                     </button>
 
-                    {canFastForward && (
-                      <button
-                        type="button"
-                        disabled={
-                          busyFastForward ||
-                          state.status !== 'live' ||
-                          state.phase === 'sold' ||
-                          state.phase === 'unsold'
-                        }
-                        onClick={handleFastForward}
-                        className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#09090B] hover:bg-[#1B1B20] border border-white/[0.1] disabled:opacity-40 text-xs font-semibold text-[#FAFAFA] flex items-center gap-1.5 whitespace-nowrap transition-colors"
-                      >
-                        <FastForward className="w-3.5 h-3.5 text-[#D4AF37]" />
-                        {busyFastForward ? 'Settling...' : 'Fast Forward'}
-                      </button>
-                    )}
-
-                    {isHost && (
-                      <button
-                        type="button"
-                        onClick={() => api.skipPlayer(room.code, false).then((r) => onRoomUpdate(r.room))}
-                        className="min-h-[40px] px-3 py-2 rounded-xl bg-[#09090B] hover:bg-[#1B1B20] border border-white/[0.08] text-xs font-medium text-[#A1A1AA] hover:text-[#FAFAFA] flex items-center gap-1.5 whitespace-nowrap transition-colors"
-                      >
-                        <SkipForward className="w-3.5 h-3.5" />
-                        Skip
-                      </button>
-                    )}
+                    <div className="rounded-lg bg-[#09090B] border border-white/[0.08] px-3 py-2 text-[11px] font-mono-tabular text-[#A1A1AA] whitespace-nowrap">
+                      Step{' '}
+                      <span className="font-bold text-[#E2C15A]">
+                        +{formatLakhs(activeStepIncrement)}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -646,13 +606,13 @@ export function AuctionArena({
                     type="button"
                     disabled={bidButtonDisabled}
                     onClick={() => submitBid(nextSteppedBid)}
-                    className="w-full min-h-[76px] px-6 py-3.5 rounded-xl bg-[#F5F2EB] hover:bg-white disabled:opacity-40 text-[#09090B] flex flex-col items-center justify-center transition-colors"
+                    className="w-full min-h-[78px] px-6 py-3.5 rounded-xl bg-[#F5F2EB] hover:bg-white disabled:opacity-40 text-[#09090B] flex flex-col items-center justify-center transition-colors"
                   >
                     <span className="text-[11px] font-bold tracking-[0.14em] uppercase">
                       {state.highestBidderTeamId === myTeam.id
                         ? 'HOLDING HIGHEST BID'
                         : hasCurrentBid
-                          ? 'RAISE PADDLE'
+                          ? `RAISE PADDLE (+${formatLakhs(activeStepIncrement)})`
                           : 'OPEN BID'}
                     </span>
                     <span className="font-mono-tabular text-2xl sm:text-[1.7rem] font-extrabold leading-tight mt-0.5">
@@ -692,6 +652,7 @@ export function AuctionArena({
             onInspectTeam={(tid) => setInspectedTeamId(tid)}
             onToggleTarget={handleToggleTarget}
             onSaveAutoBidCap={handleSaveAutoBidCap}
+            onUpdateLineup={handleUpdateLineup}
           />
         </div>
       </main>

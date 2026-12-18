@@ -230,12 +230,12 @@ const TELUGU_CENSORED_POOLS: Record<CommentaryEventType, { kaushik: string[]; vi
   },
   BOT_SURPRISE_BID: {
     kaushik: [
-      'Chukkalu choopinchaav AI Bot! Silent ga kurchoni {teamCode} sudden ga {bidAmountCr} bid vesindhi!',
-      'Bot alert! {teamName} silent sniper laaga {playerName} meeda attack chesindhi!',
+      'Chukkalu choopinchaav {bidderName}! Silent ga kurchoni {teamCode} sudden ga {bidAmountCr} bid vesindhi!',
+      'Surprise strike! {teamName} silent sniper laaga {playerName} meeda attack chesindhi!',
     ],
     vihari: [
-      'Disciplined bot model value gap chusindhi — sudden move from {teamCode}!',
-      'Human owners relax avvagane bots trigger ayyayi.',
+      'Disciplined franchise table value gap chusindhi — sudden move from {teamCode}!',
+      'Rival owners relax avvagane {teamName} sharp ga trigger ayyindhi.',
     ],
   },
   ABOVE_5CR: {
@@ -370,12 +370,12 @@ const TELUGU_CENSORED_POOLS: Record<CommentaryEventType, { kaushik: string[]; vi
   },
   BOT_WIN: {
     kaushik: [
-      'Chukkalu choopinchaav AI Bot! {teamCode} smart ga {playerName} ni {bidAmountCr} ki kottesindhi!',
-      'Bot strategy ki salute! Human owners chusthundagane {teamCode} deal close chesindhi!',
+      'Chukkalu choopinchaav {teamCode}! Smart ga {playerName} ni {bidAmountCr} ki kottesindhi!',
+      'Solid table strategy! Andharu chusthundagane {teamName} deal close chesindhi!',
     ],
     vihari: [
       'Calculated bidding by {teamCode}. Overpay cheyyakunda value pick teesukunnaru.',
-      'Disciplined bot algorithm — purse manage chesthu quality add chesindhi.',
+      'Disciplined table strategy — purse manage chesthu quality add chesindhi.',
     ],
   },
   BANKRUPTCY: {
@@ -540,12 +540,12 @@ const TELUGU_UNCENSORED_MAIN: Record<
   },
   BOT_SURPRISE_BID: {
     munna: [
-      'Arey ee bot gaadu silent ga kurchoni sudden ga {bidAmountCr} vesadu entra?!',
-      'Human owners chusthundagane {teamCode} AI gaadu table meeda bomb pelchadu!',
+      'Arey {teamCode} table silent ga kurchoni sudden ga {bidAmountCr} vesadu entra?!',
+      'Andharu chusthundagane {teamName} okkasariga table meeda bomb pelchindhi!',
     ],
     punju: [
-      'Bot camp chesi sudden ga third-party chesindhi mama! {teamCode} aim-bot on ayindhi!',
-      'Bro, {teamName} bot play chusthunte pro streamer laaga undhi!',
+      'Silent camp chesi sudden ga third-party chesindhi mama! {teamCode} sniper mode on ayindhi!',
+      'Bro, {teamName} clutch play chusthunte pro streamer laaga undhi!',
     ],
   },
   ABOVE_5CR: {
@@ -680,12 +680,12 @@ const TELUGU_UNCENSORED_MAIN: Record<
   },
   BOT_WIN: {
     munna: [
-      'Erripukalam ayyam ra! AI bot {teamCode} vachhi {playerName} ni {bidAmountCr} ki lepukellindhi!',
-      'Human owners siggu padandi! Server bot chethilo clean bold ayyaru!',
+      'Erripukalam ayyam ra! {teamCode} silent ga vachhi {playerName} ni {bidAmountCr} ki lepukellindhi!',
+      'Rival owners siggu padandi! {teamName} chethilo clean bold ayyaru!',
     ],
     punju: [
-      'NPCs are winning the lobby bro!! {teamCode} bot just 1v9 clutched {playerName}!',
-      'Humans got outplayed by a while-loop at {bidAmountCr}!!',
+      'Silent clutch in the lobby bro!! {teamCode} just 1v9 stole {playerName}!',
+      'Entire hall got outplayed by a silent sniper bid at {bidAmountCr}!!',
     ],
   },
   BANKRUPTCY: {
@@ -761,7 +761,7 @@ const TELUGU_UNCENSORED_MAIN: Record<
   IDLE_BANTER: {
     munna: [
       'Punju mama, ee owners anni chai taagadaniki vellara enti? Silent ayyaru!',
-      'Taklu bot pakkana kurchoni smile isthunnadu, edo pedda sketch vesadu!',
+      'Rival tables pakkana kurchoni smile isthunnayi, edo pedda sketch vesaru!',
     ],
     punju: [
       'Server AFK check pettali anukunta Munna bhaiyya! Next marquee star ki waiting everyone!',
@@ -833,12 +833,12 @@ const TELUGU_GUEST_LINES: Record<
   },
   punch_pullaiah: {
     BOT_SURPRISE_BID: [
-      'Arey comedy peak ayindhi! Manushulu chai taaguthunte {teamCode} bot vachhi cup esukellindhi!',
-      'Bot kuda {bidAmountCr} bid vesindhi ante human owners ki shock treatment guaranteed!',
+      'Arey comedy peak ayindhi! Andharu chai taaguthunte {teamCode} vachhi cup esukellindhi!',
+      'Silent table kuda {bidAmountCr} bid vesindhi ante rival owners ki shock treatment guaranteed!',
     ],
     BOT_WIN: [
-      'TV comedy show kante ekkuva entertainment ikkada undhi! Bot {teamCode} manchi punch ichhindhi!',
-      'Owners meeda super satire ra idhi — AI vachhi {playerName} ni pattukellindhi!',
+      'TV comedy show kante ekkuva entertainment ikkada undhi! {teamCode} manchi punch ichhindhi!',
+      'Owners meeda super satire ra idhi — {teamName} silent ga {playerName} ni pattukellindhi!',
     ],
     OUTBID: [
       '{previousBidderName} face chudandi camera lo! {teamCode} counter punch tho expression change ayindhi!',
@@ -967,12 +967,12 @@ const HINDI_POOLS: Record<
     },
     BOT_SURPRISE_BID: {
       raina: [
-        'AI Bot {teamCode} ne chaukanna kar diya! Chupchaap baith ke {bidAmountCr} ki bid daag di!',
-        'Smart automated move {teamName} ki taraf se!',
+        '{teamCode} table ne chaukanna kar diya! Chupchaap baith ke {bidAmountCr} ki bid daag di!',
+        'Smart tactical move {teamName} ki taraf se!',
       ],
       harbhajan: [
-        'Oye hoye! Computer bhi cricket samajh ke attack kar raha hai — {teamCode} bot full sharp!',
-        'Human owners dekhte reh gaye aur bot ne chaunka maara!',
+        'Oye hoye! Silent table bhi cricket samajh ke attack kar rahi hai — {teamCode} full sharp!',
+        'Rival owners dekhte reh gaye aur {teamName} ne chaunka maara!',
       ],
     },
     ABOVE_5CR: {
@@ -1107,12 +1107,12 @@ const HINDI_POOLS: Record<
     },
     BOT_WIN: {
       raina: [
-        'AI Bot {teamCode} ne smartly {playerName} ko {bidAmountCr} mein pick kar liya!',
-        'Cool aur calm bidding se {teamCode} bot sab par bhaari pada!',
+        '{teamCode} ne smartly {playerName} ko {bidAmountCr} mein pick kar liya!',
+        'Cool aur calm bidding se {teamCode} table sab par bhaari pada!',
       ],
       harbhajan: [
-        'Bina emotion ke sahi math khela bot ne — badhiya deal {teamCode}!',
-        'Humans dekhte rahe aur bot game le gaya!',
+        'Bina emotion ke sahi math khela {teamCode} ne — badhiya deal!',
+        'Baaki tables dekhte rahe aur {teamName} game le gayi!',
       ],
     },
     BANKRUPTCY: {
@@ -1269,12 +1269,12 @@ const HINDI_POOLS: Record<
     },
     BOT_SURPRISE_BID: {
       raina: [
-        'Arre yeh bot saala kahan se tapka?! {teamCode} AI ne aake {bidAmountCr} thok diya!',
-        'Insaan sochte reh gaye aur server ke bot ne chaukka maar diya!',
+        'Arre yeh {teamCode} kahan se tapka?! Chupke se aake {bidAmountCr} thok diya!',
+        'Baaki owners sochte reh gaye aur {teamName} ne chaukka maar diya!',
       ],
       harbhajan: [
-        'Oye bot bhi gangsta ban gaya aaj!! {teamCode} ne seedha attack kar diya!',
-        'Computers inki naak ke neeche se deal uda rahe hain!',
+        'Oye silent table bhi gangsta ban gayi aaj!! {teamCode} ne seedha attack kar diya!',
+        'Rivals ki naak ke neeche se deal uda rahe hain!',
       ],
     },
     ABOVE_5CR: {
@@ -1409,12 +1409,12 @@ const HINDI_POOLS: Record<
     },
     BOT_WIN: {
       raina: [
-        'Bewakoof ban gaye sab! Bot {teamCode} aake {playerName} ko {bidAmountCr} mein le gaya!',
-        'Insaanon ki naak katwa di server ke AI ne!',
+        'Bewakoof ban gaye sab! {teamCode} aake {playerName} ko {bidAmountCr} mein le gaya!',
+        'Poore hall ki naak katwa di {teamName} ke silent sniper ne!',
       ],
       harbhajan: [
-        'Oye computer ne sabko ullu bana diya! {teamCode} bot ne cleanly loot maari!',
-        'Sharam karo human owners!',
+        'Oye {teamCode} ne sabko ullu bana diya! Cleanly loot maari!',
+        'Jaago re franchise owners!',
       ],
     },
     BANKRUPTCY: {
@@ -1490,7 +1490,7 @@ const HINDI_POOLS: Record<
     IDLE_BANTER: {
       raina: [
         'Arre owners so gaye kya sab?! Boli lagao re warna hum bore ho jayenge!',
-        'Bot konay mein baith ke has raha hai!',
+        'Silent franchise konay mein baith ke has rahi hai!',
       ],
       harbhajan: [
         'Sannata dekh ke lagta hai agle player pe bada blast hone wala hai Raina!',
@@ -1576,12 +1576,12 @@ const ENGLISH_CENSORED_POOLS: Record<CommentaryEventType, { ravi: string[]; hars
   },
   BOT_SURPRISE_BID: {
     ravi: [
-      'Out of nowhere comes the AI desk! {teamCode} strikes suddenly at {bidAmountCr}!',
-      'Cold-blooded precision from {teamName} bot — caught the whole room napping!',
+      'Out of nowhere comes {teamCode}! Silent all round and suddenly firing at {bidAmountCr}!',
+      'Cold-blooded precision from {teamName} — caught the whole room napping!',
     ],
     harsha: [
-      'An intriguing intervention by the {teamCode} AI desk at {bidAmountCr} — pure algorithmic valuation at work.',
-      'Just when human owners relaxed, {teamName} fired cleanly.',
+      'An intriguing intervention by the {teamCode} table at {bidAmountCr} — pure disciplined valuation at work.',
+      'Just when rival owners relaxed, {teamName} fired cleanly.',
     ],
   },
   ABOVE_5CR: {
@@ -1716,12 +1716,12 @@ const ENGLISH_CENSORED_POOLS: Record<CommentaryEventType, { ravi: string[]; hars
   },
   BOT_WIN: {
     ravi: [
-      'Cold-blooded precision! {teamCode} AI desk snaps up {playerName} for {bidAmountCr}!',
-      'Humans hesitated, and the {teamName} algorithm closed the deal!',
+      'Cold-blooded precision! {teamCode} snaps up {playerName} for {bidAmountCr}!',
+      'Rivals hesitated, and {teamName} closed the deal cleanly!',
     ],
     harsha: [
-      'Disciplined algorithmic bidding by {teamCode} — zero ego, pure efficiency.',
-      'The AI desks are proving formidable opponents tonight.',
+      'Disciplined bidding by {teamCode} — zero ego, pure efficiency.',
+      'Silent value-hunting tables are proving formidable opponents tonight.',
     ],
   },
   BANKRUPTCY: {

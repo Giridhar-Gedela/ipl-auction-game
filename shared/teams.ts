@@ -92,29 +92,46 @@ export const FRANCHISE_TEMPLATES: FranchiseTemplate[] = [
   },
 ];
 
+export const FRANCHISE_OWNER_NAMES: Record<string, string> = {
+  CSK: 'Kasi Viswanathan',
+  MI: 'Akash Ambani',
+  RCB: 'Prathmesh Mishra',
+  KKR: 'Shah Rukh Khan',
+  SRH: 'Kavya Maran',
+  RR: 'Manoj Badale',
+  DC: 'Parth Jindal',
+  PBKS: 'Preity Zinta',
+  GT: 'Vikram Solanki',
+  LSG: 'Sanjiv Goenka',
+};
+
+export function getFranchiseOwnerName(code: string): string {
+  return FRANCHISE_OWNER_NAMES[code.toUpperCase()] ?? `${code} Desk`;
+}
+
 export const BOT_PERSONALITY_META: Record<
   BotPersonality,
   { label: string; tag: string; description: string }
 > = {
   taklu_uncle: {
-    label: 'Taklu Uncle',
-    tag: 'Aggressive Spoiler',
-    description: 'Inflates prices, sparks bidding wars on stars, and pulls out suddenly.',
+    label: 'Aggressive',
+    tag: 'Active Bidder',
+    description: 'Backs key marquee targets decisively.',
   },
   panic_buyer: {
-    label: 'Panic Buyer',
-    tag: 'Last-Second Sniper',
-    description: 'Waits for the final 2 seconds before firing risky late-clock bids.',
+    label: 'Tactical',
+    tag: 'Late Counter',
+    description: 'Evaluates clock timing before countering.',
   },
   budget_miser: {
-    label: 'Budget Miser',
-    tag: 'Bargain Hunter',
-    description: 'Hunts ₹20L–₹50L value picks and refuses to overpay for hype.',
+    label: 'Value',
+    tag: 'Disciplined',
+    description: 'Targets value depth across later sets.',
   },
   fanboy: {
-    label: 'Fanboy',
-    tag: 'Obsessed Supporter',
-    description: 'Chases favourite stars & nationalities up to ₹25 Cr when eligible.',
+    label: 'Balanced',
+    tag: 'Core Builder',
+    description: 'Builds balanced core around role needs.',
   },
 };
 

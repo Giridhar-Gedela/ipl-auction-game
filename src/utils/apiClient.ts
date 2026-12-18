@@ -8,6 +8,7 @@ import type {
   Player,
   RoomMode,
   RoomPrivacy,
+  TeamLineup,
 } from '../../shared/types';
 
 // Keep auth token strictly in JS memory (never localStorage) for session hygiene
@@ -223,6 +224,11 @@ export const api = {
     apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/targets`, {
       method: 'POST',
       body: JSON.stringify(payload),
+    }),
+  updateLineup: (code: string, lineup: Partial<TeamLineup>) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/lineup`, {
+      method: 'POST',
+      body: JSON.stringify({ lineup }),
     }),
   placeBid: (code: string, teamId: string, amountLakhs: number) =>
     apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/bid`, {
