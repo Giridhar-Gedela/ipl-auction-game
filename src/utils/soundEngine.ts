@@ -4,6 +4,7 @@ import type {
   CommentarySpeakerId,
   LocalAudioPreferences,
 } from '../../shared/types';
+import { CHARACTER_VOICES } from '../config/characterVoices';
 
 export type SoundCueType =
   | 'bid'
@@ -83,6 +84,10 @@ class AuctionSoundEngine {
   private speechQueue: SpeechQueueItem[] = [];
   private isSpeaking = false;
   private queuedIds = new Set<string>();
+  private audioCache = new Map<string, string>();
+  private currentAudio: HTMLAudioElement | null = null;
+  private speechGeneration = 0;
+  private activeCloneAbort: AbortController | null = null;
 
   private getContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -220,9 +225,25 @@ class AuctionSoundEngine {
     }
   }
 
+  private clearCurrentAudio() {
+    if (this.activeCloneAbort) {
+      this.activeCloneAbort.abort();
+      this.activeCloneAbort = null;
+    }
+    if (this.currentAudio) {
+      this.currentAudio.onended = null;
+      this.currentAudio.onerror = null;
+      this.currentAudio.pause();
+      this.currentAudio.src = '';
+      this.currentAudio = null;
+    }
+  }
+
   public stopCommentarySpeech() {
+    this.speechGeneration += 1;
     this.speechQueue = [];
     this.isSpeaking = false;
+    this.clearCurrentAudio();
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
@@ -242,7 +263,7 @@ class AuctionSoundEngine {
       language === 'hindi'
         ? ['hi-IN', 'en-IN', 'en-GB']
         : language === 'telugu'
-          ? ['en-IN', 'te-IN', 'en-GB']
+          ? ['te-IN', 'en-IN', 'en-GB']
           : ['en-IN', 'en-GB', 'en-AU', 'en-US'];
 
     const pool: SpeechSynthesisVoice[] = [];
@@ -261,29 +282,35 @@ class AuctionSoundEngine {
     return candidates[hash % candidates.length] ?? null;
   }
 
-  private flushSpeechQueue() {
-    if (this.isSpeaking || this.speechQueue.length === 0) return;
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-
-    const next = this.speechQueue.shift();
-    if (!next) return;
+  private speakWithBrowserFallback(item: SpeechQueueItem) {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      this.isSpeaking = false;
+      void this.flushSpeechQueue();
+      return;
+    }
 
     try {
-      this.isSpeaking = true;
-      const utter = new SpeechSynthesisUtterance(next.text);
+      const utter = new SpeechSynthesisUtterance(item.text);
       const voices = window.speechSynthesis.getVoices();
-      const picked = this.pickVoice(voices, next.language, next.speaker);
+      const picked = this.pickVoice(voices, item.language, item.speaker);
       if (picked) utter.voice = picked;
-      utter.lang = picked?.lang || (next.language === 'hindi' ? 'hi-IN' : 'en-IN');
-      utter.volume = Math.min(1, Math.max(0, next.volume));
 
-      const cfg = getVoiceConfig(next.speaker);
+      const fallbackLang =
+        item.language === 'telugu'
+          ? 'te-IN'
+          : item.language === 'hindi'
+            ? 'hi-IN'
+            : 'en-IN';
+      utter.lang = fallbackLang;
+      utter.volume = Math.min(1, Math.max(0, item.volume));
+
+      const cfg = getVoiceConfig(item.speaker);
       utter.pitch = cfg.pitch;
       utter.rate = cfg.rate;
 
       const done = () => {
         this.isSpeaking = false;
-        this.flushSpeechQueue();
+        void this.flushSpeechQueue();
       };
       utter.onend = done;
       utter.onerror = done;
@@ -291,6 +318,119 @@ class AuctionSoundEngine {
       window.speechSynthesis.speak(utter);
     } catch {
       this.isSpeaking = false;
+      void this.flushSpeechQueue();
+    }
+  }
+
+  private async playClonedAudioUrl(url: string, volume: number, gen: number): Promise<void> {
+    if (gen !== this.speechGeneration) return;
+    if (this.currentAudio) {
+      this.currentAudio.onended = null;
+      this.currentAudio.onerror = null;
+      this.currentAudio.pause();
+      this.currentAudio.src = '';
+      this.currentAudio = null;
+    }
+    const audio = new Audio(url);
+    audio.volume = Math.min(1, Math.max(0, volume));
+    this.currentAudio = audio;
+
+    const finish = () => {
+      if (this.currentAudio === audio) {
+        this.currentAudio = null;
+      }
+      if (gen === this.speechGeneration) {
+        this.isSpeaking = false;
+        void this.flushSpeechQueue();
+      }
+    };
+
+    audio.onended = finish;
+    audio.onerror = finish;
+
+    await audio.play();
+  }
+
+  private cacheClonedAudio(key: string, objectUrl: string) {
+    if (this.audioCache.size >= 150) {
+      const oldestKey = this.audioCache.keys().next().value;
+      if (oldestKey) {
+        const oldUrl = this.audioCache.get(oldestKey);
+        this.audioCache.delete(oldestKey);
+        if (oldUrl) URL.revokeObjectURL(oldUrl);
+      }
+    }
+    this.audioCache.set(key, objectUrl);
+  }
+
+  private async flushSpeechQueue(): Promise<void> {
+    if (this.isSpeaking || this.speechQueue.length === 0) return;
+
+    const next = this.speechQueue.shift();
+    if (!next) return;
+
+    this.isSpeaking = true;
+    const gen = this.speechGeneration;
+
+    const profile = CHARACTER_VOICES[next.speaker];
+    if (!profile?.refAudioPath) {
+      this.speakWithBrowserFallback(next);
+      return;
+    }
+
+    const cacheKey = `${next.speaker}:${next.text}`;
+
+    try {
+      let audioUrl = this.audioCache.get(cacheKey);
+      if (!audioUrl) {
+        const controller = new AbortController();
+        this.activeCloneAbort = controller;
+
+        const refRes = await fetch(profile.refAudioPath, { signal: controller.signal });
+        const refContentType = refRes.headers.get('content-type') || '';
+        if (!refRes.ok || refContentType.includes('text/html')) {
+          throw new Error(`Reference audio unavailable at ${profile.refAudioPath}`);
+        }
+        const refBlob = await refRes.blob();
+        if (gen !== this.speechGeneration) return;
+
+        const formData = new FormData();
+        formData.append('text', next.text);
+        formData.append('ref_text', profile.refText);
+        formData.append('ref_audio', refBlob, `${next.speaker}.wav`);
+
+        const cloneRes = await fetch('/api/clone', {
+          method: 'POST',
+          body: formData,
+          signal: controller.signal,
+        });
+        if (this.activeCloneAbort === controller) {
+          this.activeCloneAbort = null;
+        }
+        if (gen !== this.speechGeneration) return;
+        if (!cloneRes.ok) {
+          throw new Error(`Voice clone proxy returned HTTP ${cloneRes.status}`);
+        }
+
+        const clonedBlob = await cloneRes.blob();
+        if (gen !== this.speechGeneration) return;
+        if (clonedBlob.size === 0) {
+          throw new Error('Voice clone proxy returned empty audio');
+        }
+        audioUrl = URL.createObjectURL(clonedBlob);
+        this.cacheClonedAudio(cacheKey, audioUrl);
+      }
+
+      if (gen !== this.speechGeneration) return;
+      await this.playClonedAudioUrl(audioUrl, next.volume, gen);
+    } catch (err) {
+      if (gen !== this.speechGeneration) return;
+      console.warn(
+        `[VoiceClone] Falling back to browser SpeechSynthesis for "${next.speaker}":`,
+        err instanceof Error ? err.message : err,
+      );
+      this.clearCurrentAudio();
+      this.speakWithBrowserFallback(next);
     }
   }
 
@@ -310,7 +450,7 @@ class AuctionSoundEngine {
     ) {
       return;
     }
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (typeof window === 'undefined') return;
     if (this.queuedIds.has(lineId)) return;
 
     this.queuedIds.add(lineId);
@@ -322,8 +462,18 @@ class AuctionSoundEngine {
     const priority: 'high' | 'normal' = HIGH_PRIORITY_EVENTS.has(eventType) ? 'high' : 'normal';
 
     if (priority === 'high') {
-      // Drop stale normal banter so urgent auction calls play immediately without overlapping
+      // Drop stale normal banter and interrupt active playback/fetch so urgent auction calls play immediately
+      this.speechGeneration += 1;
       this.speechQueue = this.speechQueue.filter((item) => item.priority === 'high');
+      this.clearCurrentAudio();
+      this.isSpeaking = false;
+      if ('speechSynthesis' in window && window.speechSynthesis.speaking) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {
+          // Ignore browser cancel failure
+        }
+      }
     } else if (this.speechQueue.length >= 2) {
       // Avoid stale queue backlog during rapid bidding wars
       this.speechQueue.shift();
@@ -338,7 +488,7 @@ class AuctionSoundEngine {
       volume: prefs.commentaryVolume,
     });
 
-    this.flushSpeechQueue();
+    void this.flushSpeechQueue();
   }
 }
 

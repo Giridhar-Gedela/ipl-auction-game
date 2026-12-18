@@ -2,6 +2,7 @@ import 'dotenv/config';
 import http from 'node:http';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import multer from 'multer';
 import { createServer as createViteServer } from 'vite';
 import { WebSocketServer } from 'ws';
 import type { AuthUser, BotDifficulty, BotPersonality, Player, RoomMode, RoomPrivacy } from './shared/types';
@@ -63,9 +64,98 @@ async function startServer() {
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '2mb' }));
 
+  const uploadCloneAudio = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 15 * 1024 * 1024 },
+  });
+
   // Health check
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, serverNow: Date.now(), supabase: supabaseServerStatus });
+  });
+
+  // IndicF5 Voice Cloning Proxy -> Google Colab + ngrok FastAPI server
+  app.post(
+    '/api/clone',
+    rateLimit(120),
+    (req, res, next) => {
+      uploadCloneAudio.single('ref_audio')(req, res, (err: unknown) => {
+        if (err) {
+          const msg = err instanceof Error ? err.message : 'Invalid multipart audio upload.';
+          return res.status(400).json({ error: msg });
+        }
+        return next();
+      });
+    },
+    async (req, res) => {
+    const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    const rawRefText = typeof req.body?.ref_text === 'string' ? req.body.ref_text.trim() : '';
+    const refAudioFile = req.file;
+
+    if (!rawText || !rawRefText || !refAudioFile || !refAudioFile.buffer?.length) {
+      return res.status(400).json({
+        error: 'Missing required fields: text, ref_text, and ref_audio (.wav file) are all required.',
+      });
+    }
+
+    if (rawText.length > 1000 || rawRefText.length > 1000) {
+      return res.status(400).json({ error: 'text and ref_text must not exceed 1000 characters.' });
+    }
+
+    const upstreamRawUrl = process.env.INDICF5_API_URL?.trim();
+    if (!upstreamRawUrl) {
+      return res.status(500).json({
+        error: 'INDICF5_API_URL is not configured on the server.',
+      });
+    }
+
+    let upstreamUrl: URL;
+    try {
+      upstreamUrl = new URL(upstreamRawUrl);
+      if (upstreamUrl.protocol !== 'http:' && upstreamUrl.protocol !== 'https:') {
+        return res.status(500).json({ error: 'INDICF5_API_URL must use http or https.' });
+      }
+    } catch {
+      return res.status(500).json({ error: 'INDICF5_API_URL is not a valid URL.' });
+    }
+
+    try {
+      const upstreamForm = new FormData();
+      upstreamForm.append('text', rawText);
+      upstreamForm.append('ref_text', rawRefText);
+      const audioBlob = new Blob([new Uint8Array(refAudioFile.buffer)], {
+        type: refAudioFile.mimetype || 'audio/wav',
+      });
+      upstreamForm.append('ref_audio', audioBlob, refAudioFile.originalname || 'ref_audio.wav');
+
+      const upstreamRes = await fetch(upstreamUrl.toString(), {
+        method: 'POST',
+        headers: {
+          'ngrok-skip-browser-warning': 'true',
+        },
+        body: upstreamForm,
+        signal: AbortSignal.timeout(30_000),
+      });
+
+      if (!upstreamRes.ok) {
+        const detail = await upstreamRes.text().catch(() => '');
+        return res.status(502).json({
+          error: `Upstream voice cloning server returned HTTP ${upstreamRes.status}.`,
+          detail: detail.slice(0, 300) || undefined,
+        });
+      }
+
+      const audioBuffer = Buffer.from(await upstreamRes.arrayBuffer());
+      res.setHeader('Content-Type', 'audio/wav');
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).send(audioBuffer);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Upstream connection failed';
+      return res.status(502).json({
+        error: 'Voice cloning server unreachable or timed out.',
+        detail: message,
+      });
+    }
   });
 
   // Auth routes
