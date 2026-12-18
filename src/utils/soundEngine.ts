@@ -4,7 +4,7 @@ import type {
   CommentarySpeakerId,
   LocalAudioPreferences,
 } from '../../shared/types';
-import { CHARACTER_VOICES } from '../config/characterVoices';
+import { CHARACTER_VOICES, VOICE_CLONE_BOTS } from '../config/characterVoices';
 
 export type SoundCueType =
   | 'bid'
@@ -79,15 +79,45 @@ function getVoiceConfig(speaker: CommentarySpeakerId): { pitch: number; rate: nu
 }
 
 class AuctionSoundEngine {
+  private static readonly CLONE_TIMEOUT_MS = 90_000;
+  private static readonly AUTO_CLONE_COOLDOWN_MS = 10_000;
+
   private ctx: AudioContext | null = null;
   private lastCueAt: Record<string, number> = {};
   private speechQueue: SpeechQueueItem[] = [];
   private isSpeaking = false;
+  private isCloneRequestInFlight = false;
+  private cloneRequestToken = 0;
+  private lastAutoCloneAt = 0;
+  private cooldownTimer: ReturnType<typeof setTimeout> | null = null;
   private queuedIds = new Set<string>();
   private audioCache = new Map<string, string>();
   private currentAudio: HTMLAudioElement | null = null;
   private speechGeneration = 0;
   private activeCloneAbort: AbortController | null = null;
+  private activeTestAbort: AbortController | null = null;
+  private isTestingVoice = false;
+  private lastVoiceError: string | null = null;
+  private errorListeners = new Set<(err: string | null) => void>();
+
+  public subscribeVoiceError(listener: (err: string | null) => void): () => void {
+    this.errorListeners.add(listener);
+    listener(this.lastVoiceError);
+    return () => {
+      this.errorListeners.delete(listener);
+    };
+  }
+
+  public clearVoiceError() {
+    this.setVoiceError(null);
+  }
+
+  private setVoiceError(err: string | null) {
+    this.lastVoiceError = err;
+    for (const listener of this.errorListeners) {
+      listener(err);
+    }
+  }
 
   private getContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -225,11 +255,14 @@ class AuctionSoundEngine {
     }
   }
 
-  private clearCurrentAudio() {
-    if (this.activeCloneAbort) {
-      this.activeCloneAbort.abort();
-      this.activeCloneAbort = null;
+  private clearCooldownTimer() {
+    if (this.cooldownTimer !== null) {
+      clearTimeout(this.cooldownTimer);
+      this.cooldownTimer = null;
     }
+  }
+
+  private stopAudioElementOnly() {
     if (this.currentAudio) {
       this.currentAudio.onended = null;
       this.currentAudio.onerror = null;
@@ -239,11 +272,31 @@ class AuctionSoundEngine {
     }
   }
 
+  private clearCurrentAudio() {
+    if (this.activeCloneAbort) {
+      this.activeCloneAbort.abort(new DOMException('Superseded by newer commentary audio', 'AbortError'));
+      this.activeCloneAbort = null;
+    }
+    this.stopAudioElementOnly();
+  }
+
+  private clearTestVoice() {
+    this.isTestingVoice = false;
+    if (this.activeTestAbort) {
+      this.activeTestAbort.abort(new DOMException('Voice test cancelled', 'AbortError'));
+      this.activeTestAbort = null;
+    }
+  }
+
   public stopCommentarySpeech() {
     this.speechGeneration += 1;
+    this.cloneRequestToken += 1;
     this.speechQueue = [];
+    this.clearCooldownTimer();
     this.isSpeaking = false;
+    this.isCloneRequestInFlight = false;
     this.clearCurrentAudio();
+    this.clearTestVoice();
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
@@ -346,9 +399,23 @@ class AuctionSoundEngine {
     };
 
     audio.onended = finish;
-    audio.onerror = finish;
+    audio.onerror = () => {
+      console.error('[VoiceClone] Audio element decode/playback error for object URL');
+      this.setVoiceError('Audio element failed to decode or play the returned .wav file.');
+      finish();
+    };
 
-    await audio.play();
+    try {
+      await audio.play();
+    } catch (playErr) {
+      console.error('[VoiceClone] audio.play() rejected:', playErr);
+      const msg =
+        playErr instanceof Error
+          ? playErr.message
+          : 'Browser blocked audio playback (click anywhere or press Test Voice).';
+      this.setVoiceError(`Audio playback failed: ${msg}`);
+      throw playErr;
+    }
   }
 
   private cacheClonedAudio(key: string, objectUrl: string) {
@@ -363,8 +430,222 @@ class AuctionSoundEngine {
     this.audioCache.set(key, objectUrl);
   }
 
+  private async requestClonedAudioUrl(
+    speaker: CommentarySpeakerId,
+    text: string,
+    signal?: AbortSignal,
+  ): Promise<{ audioUrl: string; status: number }> {
+    const profile = CHARACTER_VOICES[speaker];
+    if (!profile?.refAudioPath) {
+      throw new Error(`No reference audio configured for commentator "${speaker}".`);
+    }
+
+    console.log('[VoiceClone] Fetching reference clip:', {
+      url: profile.refAudioPath,
+      speaker,
+    });
+    const refRes = await fetch(profile.refAudioPath, { signal, cache: 'no-cache' });
+    const refContentType = refRes.headers.get('content-type') || '';
+    if (!refRes.ok || refContentType.includes('text/html')) {
+      throw new Error(
+        `Reference clip missing at ${profile.refAudioPath} (HTTP ${refRes.status}).`,
+      );
+    }
+    const refBlob = await refRes.blob();
+
+    const formData = new FormData();
+    formData.append('text', text);
+    formData.append('ref_text', profile.refText);
+    formData.append('ref_audio', refBlob, `${speaker}.wav`);
+
+    const cloneEndpoint = '/api/clone';
+    console.log('[VoiceClone] Sending POST request:', {
+      url: cloneEndpoint,
+      speaker,
+      refAudioPath: profile.refAudioPath,
+      refAudioBytes: refBlob.size,
+      text,
+    });
+
+    const requestController = new AbortController();
+    const timeoutId = setTimeout(() => {
+      requestController.abort(new Error('Voice cloning request timed out after 90s.'));
+    }, AuctionSoundEngine.CLONE_TIMEOUT_MS);
+    const onParentAbort = () => {
+      requestController.abort(signal?.reason);
+    };
+    if (signal) {
+      if (signal.aborted) {
+        onParentAbort();
+      } else {
+        signal.addEventListener('abort', onParentAbort, { once: true });
+      }
+    }
+
+    let cloneRes: Response;
+    try {
+      cloneRes = await fetch(cloneEndpoint, {
+        method: 'POST',
+        headers: {
+          'ngrok-skip-browser-warning': 'true',
+          'User-Agent': 'IndicF5-Client',
+        },
+        body: formData,
+        signal: requestController.signal,
+      });
+    } finally {
+      clearTimeout(timeoutId);
+      signal?.removeEventListener('abort', onParentAbort);
+    }
+
+    const cloneContentType = cloneRes.headers.get('content-type') || '';
+    console.log('[VoiceClone] Response received:', {
+      url: cloneEndpoint,
+      status: cloneRes.status,
+      ok: cloneRes.ok,
+      contentType: cloneContentType,
+    });
+
+    if (!cloneRes.ok) {
+      let detailMsg = `HTTP ${cloneRes.status}`;
+      try {
+        const errJson = (await cloneRes.json()) as { error?: string; detail?: string };
+        detailMsg = [errJson.error, errJson.detail].filter(Boolean).join(' — ') || detailMsg;
+      } catch {
+        const rawErr = await cloneRes.text().catch(() => '');
+        if (rawErr) detailMsg = `${detailMsg}: ${rawErr.slice(0, 180)}`;
+      }
+      throw new Error(`POST /api/clone failed (${cloneRes.status}): ${detailMsg}`);
+    }
+
+    if (cloneContentType.includes('text/html')) {
+      const htmlText = await cloneRes.text().catch(() => '');
+      const titleMatch = htmlText.match(/<title[^>]*>([^<]+)<\/title>/i);
+      const htmlHint = titleMatch?.[1]?.trim() || htmlText.replace(/<[^>]+>/g, ' ').trim().slice(0, 140);
+      console.error('[VoiceClone] Unexpected HTML response from /api/clone:', {
+        status: cloneRes.status,
+        url: cloneRes.url,
+        redirected: cloneRes.redirected,
+        htmlHint,
+      });
+      throw new Error(
+        `POST /api/clone returned HTML (HTTP ${cloneRes.status}) instead of audio/wav${htmlHint ? `: ${htmlHint}` : '.'}`,
+      );
+    }
+
+    const clonedBlob = await cloneRes.blob();
+    if (clonedBlob.size === 0) {
+      throw new Error('POST /api/clone returned an empty audio buffer.');
+    }
+
+    return { audioUrl: URL.createObjectURL(clonedBlob), status: cloneRes.status };
+  }
+
+  public async testVoice(
+    speaker: CommentarySpeakerId,
+    volume = 0.85,
+  ): Promise<{ ok: boolean; status?: number; error?: string }> {
+    if (typeof window === 'undefined') {
+      return { ok: false, error: 'Audio test must run in the browser.' };
+    }
+
+    // Cancel any pending queue/cooldown and run manual Test Voice immediately
+    this.speechGeneration += 1;
+    const gen = this.speechGeneration;
+    const reqToken = ++this.cloneRequestToken;
+    this.speechQueue = [];
+    this.clearCooldownTimer();
+    this.clearCurrentAudio();
+    this.clearTestVoice();
+    this.isTestingVoice = true;
+    this.isCloneRequestInFlight = true;
+    this.isSpeaking = true;
+    this.setVoiceError(null);
+
+    if ('speechSynthesis' in window && window.speechSynthesis.speaking) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // Ignore browser cancel failure
+      }
+    }
+
+    const botMeta = VOICE_CLONE_BOTS.find((b) => b.id === speaker);
+    const sampleText =
+      botMeta?.sampleLine ||
+      'What a massive bid on the IPL auction table! The paddle goes up!';
+
+    const controller = new AbortController();
+    this.activeTestAbort = controller;
+
+    try {
+      const { audioUrl, status } = await this.requestClonedAudioUrl(
+        speaker,
+        sampleText,
+        controller.signal,
+      );
+      if (this.activeTestAbort === controller) {
+        this.activeTestAbort = null;
+      }
+      if (this.cloneRequestToken === reqToken) {
+        this.isCloneRequestInFlight = false;
+      }
+      this.cacheClonedAudio(`${speaker}:${sampleText}`, audioUrl);
+      await this.playClonedAudioUrl(audioUrl, Math.max(0.2, volume), gen);
+      this.isTestingVoice = false;
+      return { ok: true, status };
+    } catch (err) {
+      if (this.activeTestAbort === controller) {
+        this.activeTestAbort = null;
+      }
+      if (this.cloneRequestToken === reqToken) {
+        this.isCloneRequestInFlight = false;
+        this.isTestingVoice = false;
+        this.isSpeaking = false;
+      }
+      const isAbort =
+        controller.signal.aborted ||
+        (err instanceof DOMException && err.name === 'AbortError');
+      if (isAbort) {
+        return { ok: false };
+      }
+      const message = err instanceof Error ? err.message : String(err);
+      console.error('[VoiceClone] Test Voice failed:', err);
+      this.setVoiceError(message);
+      return { ok: false, error: message };
+    }
+  }
+
   private async flushSpeechQueue(): Promise<void> {
-    if (this.isSpeaking || this.speechQueue.length === 0) return;
+    if (
+      this.isCloneRequestInFlight ||
+      this.isTestingVoice ||
+      this.isSpeaking ||
+      this.speechQueue.length === 0
+    ) {
+      return;
+    }
+
+    const peek = this.speechQueue[0];
+    if (!peek) return;
+
+    const profile = CHARACTER_VOICES[peek.speaker];
+    const cacheKey = `${peek.speaker}:${peek.text}`;
+    const cachedUrl = this.audioCache.get(cacheKey);
+
+    // Enforce 10-second cooldown between automatic POST /api/clone requests
+    if (!cachedUrl && profile?.refAudioPath && this.lastAutoCloneAt > 0) {
+      const elapsed = Date.now() - this.lastAutoCloneAt;
+      if (elapsed < AuctionSoundEngine.AUTO_CLONE_COOLDOWN_MS) {
+        const remainingMs = AuctionSoundEngine.AUTO_CLONE_COOLDOWN_MS - elapsed;
+        this.clearCooldownTimer();
+        this.cooldownTimer = setTimeout(() => {
+          this.cooldownTimer = null;
+          void this.flushSpeechQueue();
+        }, remainingMs);
+        return;
+      }
+    }
 
     const next = this.speechQueue.shift();
     if (!next) return;
@@ -372,64 +653,69 @@ class AuctionSoundEngine {
     this.isSpeaking = true;
     const gen = this.speechGeneration;
 
-    const profile = CHARACTER_VOICES[next.speaker];
     if (!profile?.refAudioPath) {
       this.speakWithBrowserFallback(next);
       return;
     }
 
-    const cacheKey = `${next.speaker}:${next.text}`;
+    if (cachedUrl) {
+      try {
+        this.setVoiceError(null);
+        await this.playClonedAudioUrl(cachedUrl, next.volume, gen);
+      } catch (err) {
+        if (gen !== this.speechGeneration) return;
+        const message = err instanceof Error ? err.message : String(err);
+        this.setVoiceError(message);
+        this.stopAudioElementOnly();
+        this.speakWithBrowserFallback(next);
+      }
+      return;
+    }
+
+    // Strict single in-flight request lock
+    const reqToken = ++this.cloneRequestToken;
+    this.isCloneRequestInFlight = true;
+    this.lastAutoCloneAt = Date.now();
+    const controller = new AbortController();
+    this.activeCloneAbort = controller;
 
     try {
-      let audioUrl = this.audioCache.get(cacheKey);
-      if (!audioUrl) {
-        const controller = new AbortController();
-        this.activeCloneAbort = controller;
-
-        const refRes = await fetch(profile.refAudioPath, { signal: controller.signal });
-        const refContentType = refRes.headers.get('content-type') || '';
-        if (!refRes.ok || refContentType.includes('text/html')) {
-          throw new Error(`Reference audio unavailable at ${profile.refAudioPath}`);
-        }
-        const refBlob = await refRes.blob();
-        if (gen !== this.speechGeneration) return;
-
-        const formData = new FormData();
-        formData.append('text', next.text);
-        formData.append('ref_text', profile.refText);
-        formData.append('ref_audio', refBlob, `${next.speaker}.wav`);
-
-        const cloneRes = await fetch('/api/clone', {
-          method: 'POST',
-          body: formData,
-          signal: controller.signal,
-        });
-        if (this.activeCloneAbort === controller) {
-          this.activeCloneAbort = null;
-        }
-        if (gen !== this.speechGeneration) return;
-        if (!cloneRes.ok) {
-          throw new Error(`Voice clone proxy returned HTTP ${cloneRes.status}`);
-        }
-
-        const clonedBlob = await cloneRes.blob();
-        if (gen !== this.speechGeneration) return;
-        if (clonedBlob.size === 0) {
-          throw new Error('Voice clone proxy returned empty audio');
-        }
-        audioUrl = URL.createObjectURL(clonedBlob);
-        this.cacheClonedAudio(cacheKey, audioUrl);
-      }
-
-      if (gen !== this.speechGeneration) return;
-      await this.playClonedAudioUrl(audioUrl, next.volume, gen);
-    } catch (err) {
-      if (gen !== this.speechGeneration) return;
-      console.warn(
-        `[VoiceClone] Falling back to browser SpeechSynthesis for "${next.speaker}":`,
-        err instanceof Error ? err.message : err,
+      const result = await this.requestClonedAudioUrl(
+        next.speaker,
+        next.text,
+        controller.signal,
       );
-      this.clearCurrentAudio();
+      if (this.activeCloneAbort === controller) {
+        this.activeCloneAbort = null;
+      }
+      if (this.cloneRequestToken === reqToken) {
+        this.isCloneRequestInFlight = false;
+        this.lastAutoCloneAt = Date.now();
+      }
+      if (gen !== this.speechGeneration) return;
+
+      this.cacheClonedAudio(cacheKey, result.audioUrl);
+      this.setVoiceError(null);
+      await this.playClonedAudioUrl(result.audioUrl, next.volume, gen);
+    } catch (err) {
+      if (this.activeCloneAbort === controller) {
+        this.activeCloneAbort = null;
+      }
+      if (this.cloneRequestToken === reqToken) {
+        this.isCloneRequestInFlight = false;
+        this.lastAutoCloneAt = Date.now();
+      }
+      const isAbort =
+        controller.signal.aborted ||
+        (err instanceof DOMException && err.name === 'AbortError');
+      if (isAbort || gen !== this.speechGeneration) return;
+      const message = err instanceof Error ? err.message : String(err);
+      console.error(
+        `[VoiceClone] Failed for "${next.speaker}", falling back to browser SpeechSynthesis:`,
+        err,
+      );
+      this.setVoiceError(message);
+      this.stopAudioElementOnly();
       this.speakWithBrowserFallback(next);
     }
   }
@@ -461,11 +747,26 @@ class AuctionSoundEngine {
 
     const priority: 'high' | 'normal' = HIGH_PRIORITY_EVENTS.has(eventType) ? 'high' : 'normal';
 
-    if (priority === 'high') {
-      // Drop stale normal banter and interrupt active playback/fetch so urgent auction calls play immediately
+    // Always drop older queued lines so only the single most recent commentary line plays next
+    this.speechQueue = [
+      {
+        id: lineId,
+        text,
+        speaker,
+        language,
+        priority,
+        volume: prefs.commentaryVolume,
+      },
+    ];
+
+    // Never abort or stack parallel POST /api/clone requests while one is in flight or testing
+    if (this.isCloneRequestInFlight || this.isTestingVoice) {
+      return;
+    }
+
+    if (priority === 'high' && this.isSpeaking) {
       this.speechGeneration += 1;
-      this.speechQueue = this.speechQueue.filter((item) => item.priority === 'high');
-      this.clearCurrentAudio();
+      this.stopAudioElementOnly();
       this.isSpeaking = false;
       if ('speechSynthesis' in window && window.speechSynthesis.speaking) {
         try {
@@ -474,19 +775,7 @@ class AuctionSoundEngine {
           // Ignore browser cancel failure
         }
       }
-    } else if (this.speechQueue.length >= 2) {
-      // Avoid stale queue backlog during rapid bidding wars
-      this.speechQueue.shift();
     }
-
-    this.speechQueue.push({
-      id: lineId,
-      text,
-      speaker,
-      language,
-      priority,
-      volume: prefs.commentaryVolume,
-    });
 
     void this.flushSpeechQueue();
   }

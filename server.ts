@@ -88,6 +88,8 @@ async function startServer() {
       });
     },
     async (req, res) => {
+    console.log('[POST /api/clone] INDICF5_API_URL configured:', Boolean(process.env.INDICF5_API_URL));
+
     const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
     const rawRefText = typeof req.body?.ref_text === 'string' ? req.body.ref_text.trim() : '';
     const refAudioFile = req.file;
@@ -102,7 +104,7 @@ async function startServer() {
       return res.status(400).json({ error: 'text and ref_text must not exceed 1000 characters.' });
     }
 
-    const upstreamRawUrl = process.env.INDICF5_API_URL?.trim();
+    const upstreamRawUrl = (process.env.INDICF5_API_URL ?? '').trim().replace(/\/+$/, '');
     if (!upstreamRawUrl) {
       return res.status(500).json({
         error: 'INDICF5_API_URL is not configured on the server.',
@@ -114,6 +116,9 @@ async function startServer() {
       upstreamUrl = new URL(upstreamRawUrl);
       if (upstreamUrl.protocol !== 'http:' && upstreamUrl.protocol !== 'https:') {
         return res.status(500).json({ error: 'INDICF5_API_URL must use http or https.' });
+      }
+      if (upstreamUrl.pathname === '' || upstreamUrl.pathname === '/') {
+        upstreamUrl.pathname = '/clone';
       }
     } catch {
       return res.status(500).json({ error: 'INDICF5_API_URL is not a valid URL.' });
@@ -128,14 +133,30 @@ async function startServer() {
       });
       upstreamForm.append('ref_audio', audioBlob, refAudioFile.originalname || 'ref_audio.wav');
 
+      console.log(
+        '[POST /api/clone] Forwarding POST FormData to host:',
+        upstreamUrl.host,
+        'path:',
+        upstreamUrl.pathname,
+      );
+
       const upstreamRes = await fetch(upstreamUrl.toString(), {
         method: 'POST',
         headers: {
           'ngrok-skip-browser-warning': 'true',
+          'User-Agent': 'IndicF5-Client',
         },
         body: upstreamForm,
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(90_000),
       });
+
+      const upstreamContentType = upstreamRes.headers.get('content-type') || '';
+      console.log(
+        '[POST /api/clone] Upstream response status:',
+        upstreamRes.status,
+        'content-type:',
+        upstreamContentType,
+      );
 
       if (!upstreamRes.ok) {
         const detail = await upstreamRes.text().catch(() => '');
@@ -145,14 +166,28 @@ async function startServer() {
         });
       }
 
+      if (upstreamContentType.includes('text/html')) {
+        const detail = await upstreamRes.text().catch(() => '');
+        return res.status(502).json({
+          error: 'Upstream voice cloning server returned HTML instead of audio/wav.',
+          detail: detail.slice(0, 200) || undefined,
+        });
+      }
+
       const audioBuffer = Buffer.from(await upstreamRes.arrayBuffer());
+      if (audioBuffer.length === 0) {
+        return res.status(502).json({
+          error: 'Upstream voice cloning server returned an empty audio file.',
+        });
+      }
       res.setHeader('Content-Type', 'audio/wav');
       res.setHeader('Cache-Control', 'no-store');
       return res.status(200).send(audioBuffer);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Upstream connection failed';
+      console.error('[POST /api/clone] Upstream request failed:', message);
       return res.status(502).json({
-        error: 'Voice cloning server unreachable or timed out.',
+        error: 'Voice cloning server unreachable or timed out (90s). Verify your Colab FastAPI tunnel is active.',
         detail: message,
       });
     }
@@ -477,6 +512,31 @@ async function startServer() {
       },
     }),
   );
+
+  const voicesDir = isProd
+    ? path.join(distDir, 'voices')
+    : path.resolve(process.cwd(), 'public/voices');
+
+  app.use(
+    '/voices',
+    express.static(voicesDir, {
+      etag: true,
+      lastModified: true,
+      maxAge: 0,
+      fallthrough: false,
+      setHeaders: (res) => {
+        res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+      },
+    }),
+    (_err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+      res.status(404).end();
+    },
+  );
+
+  // Prevent unknown /api/* requests from falling through to Vite SPA HTML
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API route not found.' });
+  });
 
   // Vite or Static Frontend
   if (!isProd) {

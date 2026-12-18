@@ -3,12 +3,15 @@ import type {
   AuctionSettings,
   CommentaryIntensity,
   CommentaryLanguage,
+  CommentarySpeakerId,
   LocalAudioPreferences,
 } from '../../shared/types';
+import { VOICE_CLONE_BOTS } from '../config/characterVoices';
 import {
   getCommentaryBoothConfig,
   normalizeIntensity,
   normalizeLanguage,
+  SPEAKER_META,
 } from '../game/commentaryEngine';
 
 interface SettingsModalProps {
@@ -35,6 +38,7 @@ export function SettingsModal({
   const activeLanguage = normalizeLanguage(roomSettings.commentaryLanguage);
   const activeIntensity = normalizeIntensity(roomSettings.commentaryIntensity, activeLanguage);
   const booth = getCommentaryBoothConfig(activeLanguage, activeIntensity);
+  const activeVoiceBot = audioPrefs.selectedVoiceBot ?? 'kaushik';
 
   function handleLanguageChange(nextLang: CommentaryLanguage) {
     const forcedIntensity = normalizeIntensity(activeIntensity, nextLang);
@@ -102,7 +106,9 @@ export function SettingsModal({
               <option value="indian_english">English</option>
             </select>
             <p className="text-[11px] text-zinc-400 mt-1.5">
-              {booth.shortNames}
+              {activeVoiceBot === 'auto' || activeVoiceBot === 'kaushik'
+                ? booth.shortNames
+                : SPEAKER_META[activeVoiceBot]?.name ?? booth.shortNames}
             </p>
           </div>
 
@@ -219,6 +225,49 @@ export function SettingsModal({
             </div>
           </div>
 
+          <div>
+            <span className="block text-xs font-medium text-zinc-300 mb-2">
+              Commentator Voice Bot
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {VOICE_CLONE_BOTS.map((bot) => {
+                const activeBot = (audioPrefs.selectedVoiceBot ?? 'kaushik') === bot.id;
+                return (
+                  <button
+                    key={bot.id}
+                    type="button"
+                    onClick={() =>
+                      onUpdateAudioPrefs({
+                        ...audioPrefs,
+                        selectedVoiceBot: bot.id as CommentarySpeakerId,
+                      })
+                    }
+                    className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
+                      activeBot
+                        ? 'bg-[#D4AF37]/20 border-[#D4AF37] text-[#F5E199]'
+                        : 'bg-[#09090B] border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    {bot.label}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateAudioPrefs({ ...audioPrefs, selectedVoiceBot: 'auto' })
+                }
+                className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
+                  audioPrefs.selectedVoiceBot === 'auto'
+                    ? 'bg-[#D4AF37]/20 border-[#D4AF37] text-[#F5E199]'
+                    : 'bg-[#09090B] border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                Auto Booth
+              </button>
+            </div>
+          </div>
+
           <div className="flex flex-wrap gap-6 text-xs text-zinc-300">
             <label className="flex items-center gap-2 cursor-pointer">
               <input
@@ -229,7 +278,7 @@ export function SettingsModal({
                 }
                 className="accent-[#D4AF37]"
               />
-              Enable Browser Voice Readout (Free Web Speech API)
+              Enable Commentary Voice Audio (Cloned Voices + Browser Fallback)
             </label>
 
             <label className="flex items-center gap-2 cursor-pointer">

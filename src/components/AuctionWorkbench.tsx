@@ -1,5 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  AlertCircle,
+  Loader2,
   MessageSquare,
   MessageSquareOff,
   Minus,
@@ -7,8 +9,10 @@ import {
   Search,
   Settings,
   Star,
+  Volume2,
+  X,
 } from 'lucide-react';
-import type { AuctionRoom, Player, RoomTeam } from '../../shared/types';
+import type { AuctionRoom, CommentarySpeakerId, Player, RoomTeam } from '../../shared/types';
 import {
   computeTeamWeakness,
   formatLakhs,
@@ -22,6 +26,8 @@ import {
   normalizeLanguage,
   SPEAKER_META,
 } from '../game/commentaryEngine';
+import { VOICE_CLONE_BOTS } from '../config/characterVoices';
+import { soundEngine } from '../utils/soundEngine';
 import { TeamCrest } from './TeamCrest';
 
 export type WorkbenchTab = 'feed' | 'teams' | 'weakness' | 'up_next' | 'my_squad';
@@ -32,6 +38,9 @@ interface AuctionWorkbenchProps {
   userId: string;
   isHost: boolean;
   showCommentary: boolean;
+  selectedVoiceBot: CommentarySpeakerId | 'auto';
+  commentaryVolume: number;
+  onSelectVoiceBot: (bot: CommentarySpeakerId | 'auto') => void;
   onToggleCommentary: () => void;
   onOpenSettings: () => void;
   onInspectTeam: (teamId: string) => void;
@@ -71,6 +80,9 @@ export function AuctionWorkbench({
   userId,
   isHost,
   showCommentary,
+  selectedVoiceBot,
+  commentaryVolume,
+  onSelectVoiceBot,
   onToggleCommentary,
   onOpenSettings,
   onInspectTeam,
@@ -79,6 +91,34 @@ export function AuctionWorkbench({
 }: AuctionWorkbenchProps) {
   const [tab, setTab] = useState<WorkbenchTab>('feed');
   const [upNextQuery, setUpNextQuery] = useState('');
+  const [testingVoice, setTestingVoice] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+
+  useEffect(() => {
+    return soundEngine.subscribeVoiceError((err) => {
+      setVoiceError(err);
+    });
+  }, []);
+
+  const activeTestBot: CommentarySpeakerId =
+    selectedVoiceBot === 'auto' ? 'kaushik' : selectedVoiceBot;
+
+  async function handleTestVoice() {
+    if (testingVoice) return;
+    setTestingVoice(true);
+    setVoiceNotice(null);
+    soundEngine.clearVoiceError();
+    const botLabel =
+      VOICE_CLONE_BOTS.find((b) => b.id === activeTestBot)?.label ?? activeTestBot;
+    const result = await soundEngine.testVoice(activeTestBot, commentaryVolume);
+    setTestingVoice(false);
+    if (result.ok) {
+      setVoiceNotice(`Played ${botLabel} cloned voice (HTTP ${result.status ?? 200})`);
+    } else if (result.error) {
+      setVoiceError(result.error);
+    }
+  }
 
   const serverCapLakhs = room.autoBidCapLakhsByUser?.[userId] ?? null;
   const [draftCapLakhs, setDraftCapLakhs] = useState<number>(serverCapLakhs ?? 250);
@@ -178,7 +218,11 @@ export function AuctionWorkbench({
           <div className="px-4 py-2.5 border-b border-white/[0.06] flex items-center justify-between gap-2 shrink-0">
             <div className="min-w-0">
               <span className="text-xs font-semibold text-[#FAFAFA] truncate block">
-                {booth.title}
+                {selectedVoiceBot === 'auto'
+                  ? booth.title
+                  : selectedVoiceBot === 'kaushik'
+                    ? 'Kaushik & Hanuma Vihari'
+                    : SPEAKER_META[selectedVoiceBot]?.name ?? booth.title}
               </span>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -209,6 +253,95 @@ export function AuctionWorkbench({
                 </button>
               )}
             </div>
+          </div>
+
+          {/* Commentator Voice Bot Selector + Test Voice Control */}
+          <div className="px-4 py-2.5 border-b border-white/[0.06] bg-[#0B0B0E] space-y-2 shrink-0">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-[#A1A1AA]">
+                Commentator Voice Bot
+              </span>
+              <button
+                type="button"
+                disabled={testingVoice}
+                onClick={handleTestVoice}
+                className="px-2.5 py-1 rounded-lg bg-[#D4AF37] hover:bg-[#E2C15A] disabled:opacity-60 text-[#09090B] text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              >
+                {testingVoice ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <Volume2 className="w-3 h-3" />
+                )}
+                {testingVoice ? 'Testing...' : 'Test Voice'}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Select commentator voice bot">
+              {VOICE_CLONE_BOTS.map((bot) => {
+                const isSelected = selectedVoiceBot === bot.id;
+                return (
+                  <button
+                    key={bot.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    onClick={() => {
+                      setVoiceNotice(null);
+                      onSelectVoiceBot(bot.id);
+                    }}
+                    title={`Select ${bot.label} (${bot.shortTag})`}
+                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                      isSelected
+                        ? 'bg-[#D4AF37]/20 border-[#D4AF37] text-[#F5E199]'
+                        : 'bg-[#09090B] border-white/[0.08] text-[#A1A1AA] hover:text-[#FAFAFA] hover:border-white/20'
+                    }`}
+                  >
+                    {bot.label}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                role="radio"
+                aria-checked={selectedVoiceBot === 'auto'}
+                onClick={() => {
+                  setVoiceNotice(null);
+                  onSelectVoiceBot('auto');
+                }}
+                title="Match booth speaker automatically"
+                className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                  selectedVoiceBot === 'auto'
+                    ? 'bg-[#D4AF37]/20 border-[#D4AF37] text-[#F5E199]'
+                    : 'bg-[#09090B] border-white/[0.08] text-[#A1A1AA] hover:text-[#FAFAFA] hover:border-white/20'
+                }`}
+              >
+                Auto
+              </button>
+            </div>
+
+            {voiceNotice && !voiceError && (
+              <p className="text-[11px] text-emerald-400">{voiceNotice}</p>
+            )}
+
+            {voiceError && (
+              <div
+                role="alert"
+                className="rounded-lg bg-rose-950/75 border border-rose-500/40 px-2.5 py-1.5 text-[11px] text-rose-200 flex items-start justify-between gap-2"
+              >
+                <span className="flex items-start gap-1.5 min-w-0 break-words">
+                  <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />
+                  <span>{voiceError}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => soundEngine.clearVoiceError()}
+                  aria-label="Dismiss voice error"
+                  className="text-rose-300 hover:text-white shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Latest Bids Ribbon */}
@@ -251,8 +384,13 @@ export function AuctionWorkbench({
               </p>
             ) : (
               room.commentary.map((line) => {
-                const meta = SPEAKER_META[line.speaker];
-                const displayName = line.speakerName || meta?.name || 'Booth';
+                const effectiveSpeaker =
+                  selectedVoiceBot !== 'auto' ? selectedVoiceBot : line.speaker;
+                const meta = SPEAKER_META[effectiveSpeaker];
+                const displayName =
+                  selectedVoiceBot !== 'auto'
+                    ? meta?.name || line.speakerName || 'Booth'
+                    : line.speakerName || meta?.name || 'Booth';
                 const initials = meta?.initials || displayName.slice(0, 2).toUpperCase();
                 return (
                   <div

@@ -22,6 +22,7 @@ import {
 import type {
   AuctionRoom,
   AuthUser,
+  CommentarySpeakerId,
   LocalAudioPreferences,
   RoomTeam,
 } from '../../shared/types';
@@ -55,6 +56,7 @@ interface AuctionArenaProps {
   latestFxTier: { tier: '15cr' | '20cr' | '25cr'; seq: number } | null;
   onToggleMute: () => void;
   onToggleCommentary: () => void;
+  onSelectVoiceBot: (bot: CommentarySpeakerId | 'auto') => void;
   onOpenSettings: () => void;
   onOpenDatabase: () => void;
   onRoomUpdate: (room: AuctionRoom) => void;
@@ -70,6 +72,7 @@ export function AuctionArena({
   latestFxTier,
   onToggleMute,
   onToggleCommentary,
+  onSelectVoiceBot,
   onOpenSettings,
   onOpenDatabase,
   onRoomUpdate,
@@ -150,10 +153,15 @@ export function AuctionArena({
     lastSpokenCommentId.current = topLine.id;
 
     const lang = normalizeLanguage(room.settings.commentaryLanguage);
+    const activeSpeaker: CommentarySpeakerId =
+      audioPrefs.selectedVoiceBot && audioPrefs.selectedVoiceBot !== 'auto'
+        ? audioPrefs.selectedVoiceBot
+        : topLine.speaker;
+
     soundEngine.speakCommentary(
       topLine.id,
       topLine.text,
-      topLine.speaker,
+      activeSpeaker,
       topLine.eventType,
       lang,
       audioPrefs,
@@ -676,6 +684,9 @@ export function AuctionArena({
             userId={user.id}
             isHost={isHost}
             showCommentary={showCommentary}
+            selectedVoiceBot={audioPrefs.selectedVoiceBot ?? 'kaushik'}
+            commentaryVolume={audioPrefs.commentaryVolume}
+            onSelectVoiceBot={onSelectVoiceBot}
             onToggleCommentary={onToggleCommentary}
             onOpenSettings={onOpenSettings}
             onInspectTeam={(tid) => setInspectedTeamId(tid)}

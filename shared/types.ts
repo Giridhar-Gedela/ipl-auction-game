@@ -209,6 +209,7 @@ export interface LocalAudioPreferences {
   auctionVolume: number;
   speechSynthesisEnabled: boolean;
   reducedMotion: boolean;
+  selectedVoiceBot?: CommentarySpeakerId | 'auto';
 }
 
 export interface AuctionState {

@@ -21,7 +21,8 @@ export function getAuthToken(): string | null {
   return memoryToken;
 }
 
-const AUDIO_PREFS_KEY = 'ipl_auction_audio_prefs_v1';
+const AUDIO_PREFS_KEY = 'ipl_auction_audio_prefs_v2';
+const LEGACY_AUDIO_PREFS_KEY = 'ipl_auction_audio_prefs_v1';
 
 export const DEFAULT_AUDIO_PREFS: LocalAudioPreferences = {
   muteAll: false,
@@ -29,15 +30,29 @@ export const DEFAULT_AUDIO_PREFS: LocalAudioPreferences = {
   commentaryVolume: 0.85,
   sfxVolume: 0.8,
   auctionVolume: 0.85,
-  speechSynthesisEnabled: false,
+  speechSynthesisEnabled: true,
   reducedMotion: false,
+  selectedVoiceBot: 'kaushik',
 };
 
 export function loadAudioPrefs(): LocalAudioPreferences {
   try {
     const raw = localStorage.getItem(AUDIO_PREFS_KEY);
-    if (!raw) return { ...DEFAULT_AUDIO_PREFS };
-    return { ...DEFAULT_AUDIO_PREFS, ...JSON.parse(raw) };
+    if (raw) {
+      return { ...DEFAULT_AUDIO_PREFS, ...JSON.parse(raw) };
+    }
+    const legacy = localStorage.getItem(LEGACY_AUDIO_PREFS_KEY);
+    if (legacy) {
+      const parsed = JSON.parse(legacy) as Partial<LocalAudioPreferences>;
+      return {
+        ...DEFAULT_AUDIO_PREFS,
+        ...parsed,
+        // Upgrade users who had the previous default false so commentary voice works immediately
+        speechSynthesisEnabled: true,
+        selectedVoiceBot: parsed.selectedVoiceBot ?? DEFAULT_AUDIO_PREFS.selectedVoiceBot,
+      };
+    }
+    return { ...DEFAULT_AUDIO_PREFS };
   } catch {
     return { ...DEFAULT_AUDIO_PREFS };
   }

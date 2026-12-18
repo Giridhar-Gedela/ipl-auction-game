@@ -3,6 +3,7 @@ import type {
   AuctionRoom,
   AuctionSettings,
   AuthUser,
+  CommentarySpeakerId,
   LocalAudioPreferences,
   Player,
 } from '../shared/types';
@@ -287,6 +288,10 @@ export default function App() {
     handleUpdateAudioPrefs({ ...audioPrefs, showCommentary: nextShow });
   }
 
+  function handleSelectVoiceBot(bot: CommentarySpeakerId | 'auto') {
+    handleUpdateAudioPrefs({ ...audioPrefs, selectedVoiceBot: bot });
+  }
+
   async function handleQuickSoloStart(ownerName: string) {
     setErrorMsg(null);
     setBusy(true);
@@ -427,6 +432,7 @@ export default function App() {
           latestFxTier={latestFxTier}
           onToggleMute={handleToggleMute}
           onToggleCommentary={handleToggleCommentary}
+          onSelectVoiceBot={handleSelectVoiceBot}
           onOpenSettings={() => setShowSettings(true)}
           onOpenDatabase={() => setShowDatabase(true)}
           onRoomUpdate={setRoom}
