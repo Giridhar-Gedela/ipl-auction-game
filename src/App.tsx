@@ -3,7 +3,6 @@ import type {
   AuctionRoom,
   AuctionSettings,
   AuthUser,
-  BotDifficulty,
   LocalAudioPreferences,
   Player,
 } from '../shared/types';
@@ -288,23 +287,18 @@ export default function App() {
     handleUpdateAudioPrefs({ ...audioPrefs, showCommentary: nextShow });
   }
 
-  async function handleQuickSoloStart(opts: {
-    ownerName: string;
-    botCount: number;
-    botDifficulty: BotDifficulty;
-    randomPersonalities: boolean;
-  }) {
+  async function handleQuickSoloStart(ownerName: string) {
     setErrorMsg(null);
     setBusy(true);
     try {
-      await ensureAuthenticated(opts.ownerName);
+      await ensureAuthenticated(ownerName);
       const res = await api.createRoom({
         name: 'Solo Mega Auction',
         mode: 'solo',
         privacy: 'private',
-        botCount: opts.botCount,
-        botDifficulty: opts.botDifficulty,
-        randomBotPersonalities: opts.randomPersonalities,
+        botCount: 9,
+        botDifficulty: 'medium',
+        randomBotPersonalities: true,
         settings: draftSettings,
         players: globalPlayers,
         previousSequenceHash: loadLastSequenceHash(),
@@ -395,14 +389,8 @@ export default function App() {
         <HomeScreen
           user={user}
           muted={audioPrefs.muteAll}
-          draftSettings={draftSettings}
-          onUpdateDraftSettings={(partial) =>
-            setDraftSettings((prev) => ({ ...prev, ...partial }))
-          }
           onToggleMute={handleToggleMute}
           onOpenAuth={() => setShowAuth(true)}
-          onOpenDatabase={() => setShowDatabase(true)}
-          onOpenSettings={() => setShowSettings(true)}
           onQuickSoloStart={handleQuickSoloStart}
           onCreateMultiplayer={handleCreateMultiplayer}
           onJoinByCode={handleJoinByCode}
