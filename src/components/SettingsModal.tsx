@@ -1,7 +1,6 @@
 import { Volume2, VolumeX, X } from 'lucide-react';
 import type {
   AuctionSettings,
-  AuctionStatus,
   CommentaryIntensity,
   CommentaryLanguage,
   LocalAudioPreferences,
@@ -16,7 +15,6 @@ interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   isHost: boolean;
-  auctionStatus?: AuctionStatus;
   roomSettings: AuctionSettings;
   onUpdateRoomSettings: (partial: Partial<AuctionSettings>) => void;
   audioPrefs: LocalAudioPreferences;
@@ -27,14 +25,12 @@ export function SettingsModal({
   isOpen,
   onClose,
   isHost,
-  auctionStatus,
   roomSettings,
   onUpdateRoomSettings,
   audioPrefs,
   onUpdateAudioPrefs,
 }: SettingsModalProps) {
   if (!isOpen) return null;
-  const lobbyLocked = Boolean(auctionStatus && auctionStatus !== 'lobby');
 
   const activeLanguage = normalizeLanguage(roomSettings.commentaryLanguage);
   const activeIntensity = normalizeIntensity(roomSettings.commentaryIntensity, activeLanguage);
@@ -68,168 +64,83 @@ export function SettingsModal({
         <div className="flex items-center justify-between border-b border-zinc-800 pb-4">
           <div>
             <h2 id="settings-modal-title" className="font-display text-2xl font-semibold text-zinc-100">
-              Room &amp; Sound Settings
+              Commentary & Sound Settings
             </h2>
             <p className="text-xs text-zinc-400">
-              Host controls room language, assist tools, and toughness. Device audio stays personal.
+              Host controls room language and mode. Device audio stays personal.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close settings"
+            aria-label="Close commentary and sound settings"
             className="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Host-Synchronized Room & Commentary Settings */}
+        {/* Host-Synchronized Commentary Settings */}
         <section className="space-y-4">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-[#D4AF37]">
-            Room Controls {isHost ? '· Synced' : '· Host Controlled'}
+            Room Commentary {isHost ? '· Synced' : '· Host Controlled'}
           </h3>
 
-          <div className="grid sm:grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="set-lang" className="block text-xs font-medium text-zinc-300 mb-1.5">
-                Language
-              </label>
-              <select
-                id="set-lang"
-                disabled={!isHost}
-                value={activeLanguage}
-                onChange={(e) => handleLanguageChange(e.target.value as CommentaryLanguage)}
-                className="w-full rounded-lg bg-[#09090B] border border-zinc-800 focus:border-[#D4AF37] focus:outline-none px-3 py-2 text-sm text-zinc-100 disabled:opacity-60"
-              >
-                <option value="telugu">Telugu</option>
-                <option value="hindi">Hindi</option>
-                <option value="indian_english">English</option>
-              </select>
-              <p className="text-[11px] text-zinc-400 mt-1.5">
-                {booth.shortNames}
-              </p>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label htmlFor="set-mode" className="block text-xs font-medium text-zinc-300">
-                  Commentary Mode
-                </label>
-                {!booth.supportsUncensored && (
-                  <span className="text-[11px] text-zinc-400">
-                    Censored only
-                  </span>
-                )}
-              </div>
-              <select
-                id="set-mode"
-                disabled={!isHost}
-                value={activeIntensity}
-                onChange={(e) => handleIntensityChange(e.target.value as CommentaryIntensity)}
-                className="w-full rounded-lg bg-[#09090B] border border-zinc-800 focus:border-[#D4AF37] focus:outline-none px-3 py-2 text-sm text-zinc-100 disabled:opacity-60"
-              >
-                <option value="censored">Censored</option>
-                <option value="uncensored" disabled={!booth.supportsUncensored}>
-                  Uncensored
-                </option>
-              </select>
-            </div>
+          <div>
+            <label htmlFor="set-lang" className="block text-xs font-medium text-zinc-300 mb-1.5">
+              Language
+            </label>
+            <select
+              id="set-lang"
+              disabled={!isHost}
+              value={activeLanguage}
+              onChange={(e) => handleLanguageChange(e.target.value as CommentaryLanguage)}
+              className="w-full rounded-lg bg-[#09090B] border border-zinc-800 focus:border-[#D4AF37] focus:outline-none px-3 py-2 text-sm text-zinc-100 disabled:opacity-60"
+            >
+              <option value="telugu">Telugu</option>
+              <option value="hindi">Hindi</option>
+              <option value="indian_english">English</option>
+            </select>
+            <p className="text-[11px] text-zinc-400 mt-1.5">
+              {booth.shortNames}
+            </p>
           </div>
 
-          <div className="grid sm:grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="set-toughness" className="block text-xs font-medium text-zinc-300 mb-1.5">
-                Rival Franchise Toughness
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label htmlFor="set-mode" className="block text-xs font-medium text-zinc-300">
+                Commentary Mode
               </label>
-              <select
-                id="set-toughness"
-                disabled={!isHost}
-                value={roomSettings.aiDifficulty ?? 'medium'}
-                onChange={(e) =>
-                  onUpdateRoomSettings({
-                    aiDifficulty: e.target.value as 'easy' | 'medium' | 'hard' | 'master',
-                  })
-                }
-                className="w-full rounded-lg bg-[#09090B] border border-zinc-800 focus:border-[#D4AF37] focus:outline-none px-3 py-2 text-sm text-zinc-100 capitalize disabled:opacity-60"
-              >
-                <option value="easy">Easy</option>
-                <option value="medium">Medium</option>
-                <option value="hard">Hard</option>
-                <option value="master">Master</option>
-              </select>
+              {!booth.supportsUncensored && (
+                <span className="text-[11px] text-zinc-400">
+                  Censored only for English
+                </span>
+              )}
             </div>
-
-            <div>
-              <label htmlFor="set-timer" className="block text-xs font-medium text-zinc-300 mb-1.5">
-                Bid Timer {lobbyLocked ? '(Locked)' : ''}
-              </label>
-              <select
-                id="set-timer"
-                disabled={!isHost || lobbyLocked}
-                value={roomSettings.timerSeconds}
-                onChange={(e) =>
-                  onUpdateRoomSettings({
-                    timerSeconds: Number(e.target.value) as 5 | 10 | 15 | 30,
-                  })
-                }
-                className="w-full rounded-lg bg-[#09090B] border border-zinc-800 focus:border-[#D4AF37] focus:outline-none px-3 py-2 text-sm text-zinc-100 disabled:opacity-60"
-              >
-                <option value={5}>5 Seconds</option>
-                <option value={10}>10 Seconds</option>
-                <option value={15}>15 Seconds</option>
-                <option value={30}>30 Seconds</option>
-              </select>
-            </div>
+            <select
+              id="set-mode"
+              disabled={!isHost}
+              value={activeIntensity}
+              onChange={(e) => handleIntensityChange(e.target.value as CommentaryIntensity)}
+              className="w-full rounded-lg bg-[#09090B] border border-zinc-800 focus:border-[#D4AF37] focus:outline-none px-3 py-2 text-sm text-zinc-100 disabled:opacity-60"
+            >
+              <option value="censored">Censored</option>
+              <option value="uncensored" disabled={!booth.supportsUncensored}>
+                Uncensored
+              </option>
+            </select>
           </div>
 
-          <div className="space-y-2.5 pt-1">
-            <label className="flex items-center gap-2.5 text-xs text-zinc-300 cursor-pointer">
-              <input
-                type="checkbox"
-                disabled={!isHost || lobbyLocked}
-                checked={roomSettings.showPlayerStatsDuringBidding !== false}
-                onChange={(e) =>
-                  onUpdateRoomSettings({ showPlayerStatsDuringBidding: e.target.checked })
-                }
-                className="accent-[#D4AF37]"
-              />
-              Show Player Stats During Bidding {lobbyLocked ? '(Locked after start)' : ''}
-            </label>
-
-            <label className="flex items-center gap-2.5 text-xs text-zinc-300 cursor-pointer">
-              <input
-                type="checkbox"
-                disabled={!isHost}
-                checked={roomSettings.enableAutoBid !== false}
-                onChange={(e) => onUpdateRoomSettings({ enableAutoBid: e.target.checked })}
-                className="accent-[#D4AF37]"
-              />
-              Allow Auto-Bid Ceiling (Players can set max auto-bid on target lots)
-            </label>
-
-            <label className="flex items-center gap-2.5 text-xs text-zinc-300 cursor-pointer">
-              <input
-                type="checkbox"
-                disabled={!isHost}
-                checked={roomSettings.enableWeaknessAssist !== false}
-                onChange={(e) => onUpdateRoomSettings({ enableWeaknessAssist: e.target.checked })}
-                className="accent-[#D4AF37]"
-              />
-              Enable Squad Weakness Assist Tab
-            </label>
-
-            <label className="flex items-center gap-2.5 text-xs text-zinc-300 cursor-pointer">
-              <input
-                type="checkbox"
-                disabled={!isHost}
-                checked={roomSettings.soundEffectsEnabled}
-                onChange={(e) => onUpdateRoomSettings({ soundEffectsEnabled: e.target.checked })}
-                className="accent-[#D4AF37]"
-              />
-              Room Sound &amp; Visual High-Bid Effects Enabled
-            </label>
-          </div>
+          <label className="flex items-center gap-2.5 text-xs text-zinc-300 cursor-pointer pt-1">
+            <input
+              type="checkbox"
+              disabled={!isHost}
+              checked={roomSettings.soundEffectsEnabled}
+              onChange={(e) => onUpdateRoomSettings({ soundEffectsEnabled: e.target.checked })}
+              className="accent-[#D4AF37]"
+            />
+            Room Sound & Visual High-Bid Effects Enabled
+          </label>
         </section>
 
         {/* Personal Audio & Accessibility */}

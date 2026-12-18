@@ -4,16 +4,7 @@ import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { createServer as createViteServer } from 'vite';
 import { WebSocketServer } from 'ws';
-import type {
-  AuctionRoom,
-  AuthUser,
-  BotDifficulty,
-  BotPersonality,
-  Player,
-  RoomMode,
-  RoomPrivacy,
-  TeamMatchPlan,
-} from './shared/types';
+import type { AuthUser, BotDifficulty, BotPersonality, Player, RoomMode, RoomPrivacy } from './shared/types';
 import { auctionManager } from './server/auctionManager';
 import { store } from './server/store';
 import { supabaseServerStatus, verifySupabaseAccessToken } from './server/supabaseServer';
@@ -28,6 +19,7 @@ declare global {
 
 const PORT = Number(process.env.PORT || 3000);
 
+// Lightweight in-memory rate limiter for API routes
 const rateBucket = new Map<string, { count: number; resetAt: number }>();
 function rateLimit(maxPerMin: number) {
   return (req: Request, res: Response, next: NextFunction) => {
@@ -69,12 +61,14 @@ async function startServer() {
 
   const app = express();
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '4mb' }));
+  app.use(express.json({ limit: '2mb' }));
 
+  // Health check
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, serverNow: Date.now(), supabase: supabaseServerStatus });
   });
 
+  // Auth routes
   app.post('/api/auth/register', rateLimit(30), (req, res) => {
     try {
       const { username, password, email } = req.body ?? {};
@@ -117,6 +111,7 @@ async function startServer() {
     res.json({ user: req.user });
   });
 
+  // Player Database routes
   app.get('/api/players', (_req, res) => {
     res.json({ players: store.getCustomPlayerPool() });
   });
@@ -130,6 +125,7 @@ async function startServer() {
     return res.json({ players });
   });
 
+  // Rooms routes
   app.get('/api/rooms/public', (_req, res) => {
     const rooms = store
       .getRooms()
@@ -153,7 +149,6 @@ async function startServer() {
         name,
         mode,
         privacy,
-        selectedTeamId,
         botCount,
         botDifficulty,
         randomBotPersonalities,
@@ -169,7 +164,6 @@ async function startServer() {
         name: typeof name === 'string' ? name : '',
         mode: roomMode,
         privacy: roomPrivacy,
-        selectedTeamId: typeof selectedTeamId === 'string' ? selectedTeamId : undefined,
         botCount: typeof botCount === 'number' ? botCount : undefined,
         botDifficulty: botDifficulty as BotDifficulty | undefined,
         randomBotPersonalities: Boolean(randomBotPersonalities),
@@ -178,16 +172,6 @@ async function startServer() {
         previousSequenceHash: typeof previousSequenceHash === 'string' ? previousSequenceHash : undefined,
       });
 
-      return res.status(201).json({ room, serverNow: Date.now() });
-    } catch (err) {
-      return res.status(400).json({ error: (err as Error).message });
-    }
-  });
-
-  app.post('/api/rooms/import', requireAuth, rateLimit(20), (req, res) => {
-    try {
-      const snapshot = req.body?.room as AuctionRoom;
-      const room = auctionManager.importSavedRoom(req.user!, snapshot);
       return res.status(201).json({ room, serverNow: Date.now() });
     } catch (err) {
       return res.status(400).json({ error: (err as Error).message });
@@ -206,19 +190,6 @@ async function startServer() {
       return res.json({ room, serverNow: Date.now() });
     } catch (err) {
       return res.status(404).json({ error: (err as Error).message });
-    }
-  });
-
-  app.post('/api/rooms/:code/chat', requireAuth, rateLimit(60), (req, res) => {
-    try {
-      const room = auctionManager.sendChatMessage(
-        String(req.params.code),
-        req.user!,
-        String(req.body?.text ?? ''),
-      );
-      return res.json({ room, serverNow: Date.now() });
-    } catch (err) {
-      return res.status(400).json({ error: (err as Error).message });
     }
   });
 
@@ -252,19 +223,6 @@ async function startServer() {
     }
   });
 
-  app.post('/api/rooms/:code/bot-difficulty', requireAuth, (req, res) => {
-    try {
-      const room = auctionManager.setRoomBotDifficulty(
-        String(req.params.code),
-        req.user!.id,
-        req.body?.difficulty as BotDifficulty,
-      );
-      return res.json({ room, serverNow: Date.now() });
-    } catch (err) {
-      return res.status(403).json({ error: (err as Error).message });
-    }
-  });
-
   app.patch('/api/rooms/:code/settings', requireAuth, (req, res) => {
     try {
       const room = auctionManager.updateSettings(String(req.params.code), req.user!.id, req.body ?? {});
@@ -290,19 +248,6 @@ async function startServer() {
       return res.json({ room, serverNow: Date.now() });
     } catch (err) {
       return res.status(403).json({ error: (err as Error).message });
-    }
-  });
-
-  app.post('/api/rooms/:code/draft-pick', requireAuth, (req, res) => {
-    try {
-      const room = auctionManager.makeDraftPick(
-        String(req.params.code),
-        req.user!.id,
-        String(req.body?.playerId),
-      );
-      return res.json({ room, serverNow: Date.now() });
-    } catch (err) {
-      return res.status(400).json({ error: (err as Error).message });
     }
   });
 
@@ -347,15 +292,6 @@ async function startServer() {
     }
   });
 
-  app.post('/api/rooms/:code/fast-forward', requireAuth, (req, res) => {
-    try {
-      const room = auctionManager.fastForwardCurrent(String(req.params.code), req.user!.id);
-      return res.json({ room, serverNow: Date.now() });
-    } catch (err) {
-      return res.status(403).json({ error: (err as Error).message });
-    }
-  });
-
   app.post('/api/rooms/:code/finish', requireAuth, (req, res) => {
     try {
       const room = auctionManager.endAuctionEarly(String(req.params.code), req.user!.id);
@@ -369,36 +305,6 @@ async function startServer() {
     try {
       const room = auctionManager.passCurrentPlayer(String(req.params.code), req.user!.id);
       return res.json({ room, serverNow: Date.now() });
-    } catch (err) {
-      return res.status(400).json({ error: (err as Error).message });
-    }
-  });
-
-  app.post('/api/rooms/:code/auto-bid', requireAuth, (req, res) => {
-    try {
-      const { teamId, playerId, maxLakhs } = req.body ?? {};
-      const room = auctionManager.setAutoBidTarget(
-        String(req.params.code),
-        req.user!.id,
-        String(teamId),
-        String(playerId),
-        Number(maxLakhs ?? 0),
-      );
-      return res.json({ room, serverNow: Date.now() });
-    } catch (err) {
-      return res.status(400).json({ error: (err as Error).message });
-    }
-  });
-
-  app.post('/api/rooms/:code/targets', requireAuth, (req, res) => {
-    try {
-      const { playerId } = req.body ?? {};
-      const result = auctionManager.toggleTargetPlayer(
-        String(req.params.code),
-        req.user!.id,
-        String(playerId ?? ''),
-      );
-      return res.json({ room: result.room, targets: result.targets, serverNow: Date.now() });
     } catch (err) {
       return res.status(400).json({ error: (err as Error).message });
     }
@@ -420,135 +326,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/rooms/:code/rtm', requireAuth, rateLimit(120), (req, res) => {
-    try {
-      const { action, counterBidLakhs } = req.body ?? {};
-      const parsedAction =
-        action === 'match' || action === 'counter' || action === 'decline' ? action : 'decline';
-      const room = auctionManager.respondRtm(
-        String(req.params.code),
-        req.user!.id,
-        {
-          action: parsedAction,
-          counterBidLakhs:
-            counterBidLakhs !== undefined ? Math.round(Number(counterBidLakhs)) : undefined,
-        },
-        false,
-      );
-      return res.json({ room, serverNow: Date.now() });
-    } catch (err) {
-      return res.status(400).json({ error: (err as Error).message });
-    }
-  });
-
-  // Unsold Recall
-  app.post('/api/rooms/:code/recall/start', requireAuth, (req, res) => {
-    try {
-      const room = auctionManager.startUnsoldRecall(String(req.params.code), req.user!.id);
-      return res.json({ room, serverNow: Date.now() });
-    } catch (err) {
-      return res.status(403).json({ error: (err as Error).message });
-    }
-  });
-
-  app.post('/api/rooms/:code/recall/nominate', requireAuth, (req, res) => {
-    try {
-      const room = auctionManager.nominateRecallPlayer(
-        String(req.params.code),
-        req.user!.id,
-        String(req.body?.playerId),
-      );
-      return res.json({ room, serverNow: Date.now() });
-    } catch (err) {
-      return res.status(400).json({ error: (err as Error).message });
-    }
-  });
-
-  // Trade Window
-  app.post('/api/rooms/:code/trade/start', requireAuth, (req, res) => {
-    try {
-      const room = auctionManager.enterTradeWindow(String(req.params.code), req.user!.id);
-      return res.json({ room, serverNow: Date.now() });
-    } catch (err) {
-      return res.status(403).json({ error: (err as Error).message });
-    }
-  });
-
-  app.post('/api/rooms/:code/trade/propose', requireAuth, (req, res) => {
-    try {
-      const room = auctionManager.proposeTrade(String(req.params.code), req.user!.id, req.body ?? {});
-      return res.json({ room, serverNow: Date.now() });
-    } catch (err) {
-      return res.status(400).json({ error: (err as Error).message });
-    }
-  });
-
-  app.post('/api/rooms/:code/trade/respond', requireAuth, (req, res) => {
-    try {
-      const room = auctionManager.respondTrade(
-        String(req.params.code),
-        req.user!.id,
-        String(req.body?.tradeId),
-        Boolean(req.body?.accept),
-      );
-      return res.json({ room, serverNow: Date.now() });
-    } catch (err) {
-      return res.status(400).json({ error: (err as Error).message });
-    }
-  });
-
-  // IPL Season & Match Planner
-  app.post('/api/rooms/:code/season/start', requireAuth, (req, res) => {
-    try {
-      const room = auctionManager.startSeason(String(req.params.code), req.user!.id);
-      return res.json({ room, serverNow: Date.now() });
-    } catch (err) {
-      return res.status(403).json({ error: (err as Error).message });
-    }
-  });
-
-  app.post('/api/rooms/:code/season/plan', requireAuth, (req, res) => {
-    try {
-      const { teamId, plan } = req.body ?? {};
-      const room = auctionManager.updateMatchPlan(
-        String(req.params.code),
-        req.user!.id,
-        String(teamId),
-        plan as TeamMatchPlan,
-      );
-      return res.json({ room, serverNow: Date.now() });
-    } catch (err) {
-      return res.status(400).json({ error: (err as Error).message });
-    }
-  });
-
-  app.post('/api/rooms/:code/season/simulate', requireAuth, (req, res) => {
-    try {
-      const room = auctionManager.simulateSeasonStep(String(req.params.code), req.user!.id, {
-        autoRest: Boolean(req.body?.autoRest),
-      });
-      return res.json({ room, serverNow: Date.now() });
-    } catch (err) {
-      return res.status(400).json({ error: (err as Error).message });
-    }
-  });
-
-  app.post('/api/rooms/:code/season/next', requireAuth, (req, res) => {
-    try {
-      const retainedPlayerIds = Array.isArray(req.body?.retainedPlayerIds)
-        ? (req.body.retainedPlayerIds as string[])
-        : [];
-      const room = auctionManager.startNextSeason(
-        String(req.params.code),
-        req.user!.id,
-        retainedPlayerIds,
-      );
-      return res.json({ room, serverNow: Date.now() });
-    } catch (err) {
-      return res.status(400).json({ error: (err as Error).message });
-    }
-  });
-
+  // Serve local static IPL team logos with long-lived browser caching
   const isProd = process.env.NODE_ENV === 'production';
   const distDir = path.resolve(process.cwd(), 'dist');
   const teamLogosDir = isProd
@@ -576,13 +354,14 @@ async function startServer() {
     express.static(playersDir, {
       etag: true,
       lastModified: true,
-      maxAge: '30d',
+      maxAge: '365d',
       setHeaders: (res) => {
-        res.setHeader('Cache-Control', 'public, max-age=2592000, stale-while-revalidate=86400');
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       },
     }),
   );
 
+  // Vite or Static Frontend
   if (!isProd) {
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -598,6 +377,7 @@ async function startServer() {
 
   const server = http.createServer(app);
 
+  // Real-time WebSocket server attached on port 3000 (/ws)
   const wss = new WebSocketServer({ server, path: '/ws' });
   wss.on('connection', async (ws, req) => {
     const url = new URL(req.url ?? '/ws', `http://${req.headers.host || 'localhost:3000'}`);
@@ -632,7 +412,7 @@ async function startServer() {
   });
 
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`THE BIDDING ROOM server listening on http://0.0.0.0:${PORT}`);
+    console.log(`IPL Auction Madness server listening on http://0.0.0.0:${PORT}`);
   });
 }
 

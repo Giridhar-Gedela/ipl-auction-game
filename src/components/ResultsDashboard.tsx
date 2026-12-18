@@ -1,22 +1,12 @@
 import { useMemo, useState } from 'react';
-import {
-  ArrowLeftRight,
-  Award,
-  Crown,
-  Download,
-  Flame,
-  Play,
-  RotateCcw,
-  Trophy,
-  Users,
-} from 'lucide-react';
+import { Award, Bot, Crown, Download, Flame, RotateCcw, Trophy, Users } from 'lucide-react';
 import type { AuctionRoom } from '../../shared/types';
+import { BOT_PERSONALITY_META } from '../../shared/teams';
 import {
   computeFinalAwards,
   formatLakhs,
   getPlayerFanPulse,
   getPlayerFantasyPoints,
-  getTradeReadiness,
 } from '../game/rules';
 import { TeamCrest } from './TeamCrest';
 
@@ -24,8 +14,6 @@ interface ResultsDashboardProps {
   room: AuctionRoom;
   isHost: boolean;
   onPlayAgain: () => void;
-  onStartTrade: () => Promise<void>;
-  onStartSeason: () => Promise<void>;
   onBackHome: () => void;
 }
 
@@ -33,8 +21,6 @@ export function ResultsDashboard({
   room,
   isHost,
   onPlayAgain,
-  onStartTrade,
-  onStartSeason,
   onBackHome,
 }: ResultsDashboardProps) {
   const report = useMemo(() => {
@@ -46,19 +32,9 @@ export function ResultsDashboard({
   const [selectedTeamId, setSelectedTeamId] = useState<string>(
     report.bestOverallWinner?.teamId ?? room.teams[0]?.id ?? '',
   );
-  const [busyAction, setBusyAction] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
-
-  const tradeReadiness = useMemo(() => getTradeReadiness(room), [room]);
 
   const activeSquadReport =
     report.leaderboard.find((r) => r.teamId === selectedTeamId) ?? report.leaderboard[0];
-
-  const seasonChampion = useMemo(() => {
-    const champId = room.seasonState?.championTeamId;
-    if (!champId) return null;
-    return room.teams.find((t) => t.id === champId) ?? null;
-  }, [room.seasonState?.championTeamId, room.teams]);
 
   function handleExportJson() {
     const blob = new Blob([JSON.stringify({ roomCode: room.code, report }, null, 2)], {
@@ -68,18 +44,6 @@ export function ResultsDashboard({
     const a = document.createElement('a');
     a.href = url;
     a.download = `ipl_auction_${room.code}_results.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  function handleSaveRoomSnapshot() {
-    const blob = new Blob([JSON.stringify(room, null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `the_bidding_room_${room.code}_save.json`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -99,83 +63,29 @@ export function ResultsDashboard({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {isHost && (
-            <>
-              <button
-                type="button"
-                disabled={busyAction || !tradeReadiness.ready}
-                title={
-                  tradeReadiness.ready
-                    ? 'Open Trade Window'
-                    : `All active teams need ${tradeReadiness.required}+ players before trading (${tradeReadiness.incompleteTeams.length} short)`
-                }
-                onClick={async () => {
-                  setActionError(null);
-                  setBusyAction(true);
-                  try {
-                    await onStartTrade();
-                  } catch (err) {
-                    setActionError((err as Error).message);
-                  } finally {
-                    setBusyAction(false);
-                  }
-                }}
-                className="px-3.5 py-2 rounded-lg bg-[#111114] border border-zinc-700 hover:border-[#D4AF37] text-xs font-semibold text-zinc-100 flex items-center gap-1.5 whitespace-nowrap disabled:opacity-45"
-              >
-                <ArrowLeftRight className="w-3.5 h-3.5 text-[#D4AF37]" />
-                {tradeReadiness.ready
-                  ? 'Enter Trade Window'
-                  : `Trade Locked (${tradeReadiness.incompleteTeams.length} Short)`}
-              </button>
-              <button
-                type="button"
-                disabled={busyAction}
-                onClick={async () => {
-                  setBusyAction(true);
-                  try {
-                    await onStartSeason();
-                  } finally {
-                    setBusyAction(false);
-                  }
-                }}
-                className="px-3.5 py-2 rounded-lg bg-[#D4AF37] hover:bg-[#E2C15A] text-[#09090B] font-semibold text-xs flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
-              >
-                <Play className="w-3.5 h-3.5 fill-current" />
-                Start Match Planner / IPL Season
-              </button>
-            </>
-          )}
-          <button
-            type="button"
-            onClick={handleSaveRoomSnapshot}
-            className="px-3.5 py-2 rounded-lg bg-[#111114] border border-zinc-800 hover:border-zinc-700 text-xs font-medium text-zinc-200 flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <Download className="w-3.5 h-3.5 text-[#D4AF37]" />
-            Save Room (.json)
-          </button>
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={handleExportJson}
-            className="px-3.5 py-2 rounded-lg bg-[#111114] border border-zinc-800 hover:border-zinc-700 text-xs font-medium text-zinc-200 flex items-center gap-1.5 whitespace-nowrap"
+            className="px-4 py-2 rounded-lg bg-[#111114] border border-zinc-800 hover:border-zinc-700 text-xs font-medium text-zinc-200 flex items-center gap-1.5"
           >
-            <Download className="w-3.5 h-3.5 text-zinc-400" />
+            <Download className="w-4 h-4 text-[#D4AF37]" />
             Export Results
           </button>
           {isHost && (
             <button
               type="button"
               onClick={onPlayAgain}
-              className="px-3.5 py-2 rounded-lg bg-[#18181D] hover:bg-zinc-800 border border-zinc-700 text-zinc-100 font-semibold text-xs flex items-center gap-1.5 whitespace-nowrap"
+              className="px-4 py-2 rounded-lg bg-[#D4AF37] hover:bg-[#E2C15A] text-[#09090B] font-semibold text-xs flex items-center gap-1.5"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="w-4 h-4" />
               Play Again
             </button>
           )}
           <button
             type="button"
             onClick={onBackHome}
-            className="px-3.5 py-2 rounded-lg bg-[#18181D] hover:bg-zinc-800 border border-zinc-800 text-zinc-200 font-medium text-xs whitespace-nowrap"
+            className="px-4 py-2 rounded-lg bg-[#18181D] hover:bg-zinc-800 border border-zinc-800 text-zinc-200 font-medium text-xs"
           >
             Home
           </button>
@@ -183,39 +93,6 @@ export function ResultsDashboard({
       </header>
 
       <main className="max-w-7xl w-full mx-auto px-4 sm:px-8 py-6 space-y-6">
-        {actionError && (
-          <div className="rounded-xl bg-rose-950/60 border border-rose-700/70 px-4 py-3 text-xs text-rose-200">
-            {actionError}
-          </div>
-        )}
-        {!tradeReadiness.ready && (
-          <div className="rounded-xl bg-[#111114] border border-zinc-800 px-4 py-2.5 text-xs text-zinc-400">
-            Trade Window unlocks once every active team buys at least{' '}
-            <span className="text-[#D4AF37] font-semibold font-mono-tabular">
-              {tradeReadiness.required}
-            </span>{' '}
-            players ({tradeReadiness.incompleteTeams.map((t) => `${t.teamCode} ${t.have}/${t.required}`).join(' · ')}).
-          </div>
-        )}
-        {seasonChampion && (
-          <section className="rounded-xl bg-[#111114] border border-[#D4AF37]/70 p-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <TeamCrest code={seasonChampion.code} color={seasonChampion.primaryColor} size={42} />
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#D4AF37]">
-                  Season {room.seasonState?.seasonNumber ?? 1} Champion
-                </p>
-                <p className="font-display text-xl font-bold text-zinc-50">
-                  {seasonChampion.name}
-                </p>
-              </div>
-            </div>
-            <span className="text-xs text-zinc-400">
-              Full Season Played · Ready for Trade Window or Next Season
-            </span>
-          </section>
-        )}
-
         {/* Top Hero Crowns: Best Overall Winner & Hottest Franchise */}
         {!report.bestOverallWinner && !report.hottestFranchise ? (
           <section className="rounded-xl bg-[#111114] border border-zinc-800 p-6 text-center space-y-2">
@@ -317,7 +194,7 @@ export function ResultsDashboard({
                 <div className="rounded-lg bg-[#09090B] border border-zinc-800/80 p-2.5">
                   <span className="text-[11px] text-zinc-500">Avg Fan Pulse</span>
                   <div className="font-mono-tabular text-sm font-bold text-zinc-100 mt-0.5">
-                    {report.hottestFranchise.avgFanPulse.toFixed(1)}/10
+                    {report.hottestFranchise.avgFanPulse}/100
                   </div>
                 </div>
                 <div className="rounded-lg bg-[#09090B] border border-zinc-800/80 p-2.5">
@@ -347,7 +224,7 @@ export function ResultsDashboard({
             </p>
             <p className="text-xs text-zinc-400 font-mono-tabular mt-1">
               {report.biggestSteal
-                ? `${formatLakhs(report.biggestSteal.purchase.priceLakhs)} · ${getPlayerFantasyPoints(report.biggestSteal.purchase.player)}/100 FP · ${report.biggestSteal.purchase.teamCode}`
+                ? `${formatLakhs(report.biggestSteal.purchase.priceLakhs)} · ${getPlayerFantasyPoints(report.biggestSteal.purchase.player).toLocaleString()} FP · ${report.biggestSteal.purchase.teamCode}`
                 : 'No purchases'}
             </p>
           </div>
@@ -371,7 +248,7 @@ export function ResultsDashboard({
             </p>
             <p className="text-xs text-zinc-400 font-mono-tabular mt-1">
               {report.highestFantasySquad
-                ? `${report.highestFantasySquad.totalFantasyPoints.toLocaleString()} FP · Avg ${report.highestFantasySquad.avgFantasyPoints}/100`
+                ? `${report.highestFantasySquad.totalFantasyPoints.toLocaleString()} FP · Avg ${report.highestFantasySquad.avgFantasyPoints}`
                 : 'No squads yet'}
             </p>
           </div>
@@ -383,7 +260,7 @@ export function ResultsDashboard({
             </p>
             <p className="text-xs text-zinc-400 font-mono-tabular mt-1">
               {report.hottestFanPulseSquad
-                ? `${report.hottestFanPulseSquad.totalFanPulse.toLocaleString()} Pulse · Avg ${report.hottestFanPulseSquad.avgFanPulse.toFixed(1)}/10`
+                ? `${report.hottestFanPulseSquad.totalFanPulse.toLocaleString()} Pulse · Avg ${report.hottestFanPulseSquad.avgFanPulse}/100`
                 : 'No squads yet'}
             </p>
           </div>
@@ -468,7 +345,7 @@ export function ResultsDashboard({
             </div>
           </div>
 
-          {/* Right Col: Team Fan Pulse Leaderboard + Franchise Strategy Honors */}
+          {/* Right Col: Team Fan Pulse Leaderboard + Human vs Bot */}
           <div className="lg:col-span-4 space-y-5">
             <div className="rounded-xl bg-[#111114] border border-zinc-800/90 p-5 space-y-3">
               <h2 className="font-display text-lg font-semibold text-zinc-100 flex items-center gap-2">
@@ -494,55 +371,53 @@ export function ResultsDashboard({
                       </span>
                     </div>
                     <span className="font-mono-tabular font-semibold text-rose-300 shrink-0">
-                      {team.totalFanPulse.toLocaleString()} ({team.avgFanPulse.toFixed(1)}/10)
+                      {team.totalFanPulse.toLocaleString()} ({team.avgFanPulse}/100)
                     </span>
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="rounded-xl bg-[#111114] border border-zinc-800/90 p-5 space-y-3">
+            <div className="rounded-xl bg-[#111114] border border-zinc-800/90 p-5 space-y-4">
               <h2 className="font-display text-lg font-semibold text-zinc-100 flex items-center gap-2">
                 <Users className="w-4 h-4 text-[#D4AF37]" />
-                Franchise Strategy Honors
+                Human Owners vs AI Bots
               </h2>
-              <div className="space-y-2">
-                {report.bestOverallWinner && (
-                  <div className="text-xs bg-[#09090B] rounded-lg p-2.5 border border-zinc-800">
-                    <span className="font-semibold text-[#D4AF37]">Most Balanced Build:</span>{' '}
-                    <span className="text-zinc-100 font-semibold">
-                      {report.bestOverallWinner.teamName}
-                    </span>
-                    <p className="text-zinc-400 mt-0.5">
-                      Balance score {report.bestOverallWinner.squadBalanceScore}/100 across{' '}
-                      {report.bestOverallWinner.squadCount} signings.
-                    </p>
-                  </div>
-                )}
-                {report.mostDisciplinedTeam && (
-                  <div className="text-xs bg-[#09090B] rounded-lg p-2.5 border border-zinc-800">
-                    <span className="font-semibold text-emerald-400">Smartest Purse Control:</span>{' '}
-                    <span className="text-zinc-100 font-semibold">
-                      {report.mostDisciplinedTeam.teamName}
-                    </span>
-                    <p className="text-zinc-400 mt-0.5">
-                      {formatLakhs(report.mostDisciplinedTeam.remainingPurseLakhs)} retained with{' '}
-                      {report.mostDisciplinedTeam.totalFantasyPoints.toLocaleString()} FP.
-                    </p>
-                  </div>
-                )}
-                {report.biggestOverpayer && (
-                  <div className="text-xs bg-[#09090B] rounded-lg p-2.5 border border-zinc-800">
-                    <span className="font-semibold text-rose-400">Aggressive Bidder:</span>{' '}
-                    <span className="text-zinc-100 font-semibold">
-                      {report.biggestOverpayer.teamName}
-                    </span>
-                    <p className="text-zinc-400 mt-0.5">
-                      Bid {formatLakhs(report.biggestOverpayer.overpayLakhs)} above baseline in marquee battles.
-                    </p>
-                  </div>
-                )}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-lg bg-[#09090B] border border-zinc-800 p-3">
+                  <p className="text-xs text-zinc-400">Humans ({report.humanVsBot.humanCount})</p>
+                  <p className="font-mono-tabular text-2xl font-bold text-[#D4AF37] mt-1">
+                    {report.humanVsBot.humanAvgScore}
+                  </p>
+                  <p className="text-[11px] text-zinc-500">Avg Composite</p>
+                </div>
+                <div className="rounded-lg bg-[#09090B] border border-zinc-800 p-3">
+                  <p className="text-xs text-zinc-400">AI Bots ({report.humanVsBot.botCount})</p>
+                  <p className="font-mono-tabular text-2xl font-bold text-zinc-200 mt-1">
+                    {report.humanVsBot.botAvgScore}
+                  </p>
+                  <p className="text-[11px] text-zinc-500">Avg Composite</p>
+                </div>
               </div>
+
+              {report.botAwards.length > 0 && (
+                <div className="space-y-2 pt-2 border-t border-zinc-800">
+                  <p className="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
+                    <Bot className="w-4 h-4 text-[#D4AF37]" />
+                    Bot Awards
+                  </p>
+                  {report.botAwards.map((a) => (
+                    <div
+                      key={a.title}
+                      className="text-xs bg-[#09090B] rounded-lg p-2.5 border border-zinc-800"
+                    >
+                      <span className="font-semibold text-[#D4AF37]">{a.title}:</span>{' '}
+                      <span className="text-zinc-100 font-semibold">{a.teamName}</span>
+                      <p className="text-zinc-400 mt-0.5">{a.reason}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </section>
@@ -564,7 +439,7 @@ export function ResultsDashboard({
                   <p className="text-xs text-zinc-400 font-mono-tabular">
                     Composite {activeSquadReport.compositeScore} · Fantasy{' '}
                     {activeSquadReport.totalFantasyPoints.toLocaleString()} · Fan Pulse{' '}
-                    {activeSquadReport.totalFanPulse.toLocaleString()} ({activeSquadReport.avgFanPulse.toFixed(1)}/10) ·
+                    {activeSquadReport.totalFanPulse.toLocaleString()} ({activeSquadReport.avgFanPulse}/100) ·
                     Balance {activeSquadReport.squadBalanceScore}
                   </p>
                 </div>
@@ -587,18 +462,13 @@ export function ResultsDashboard({
                     className="rounded-lg bg-[#09090B] border border-zinc-800 p-3 flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-zinc-100 truncate flex items-center gap-1.5">
-                        <span className="truncate">{pur.player.name}</span>
-                        {pur.isRtm && (
-                          <span className="px-1.5 py-0.5 rounded bg-[#D4AF37]/15 border border-[#D4AF37]/40 text-[9px] font-bold text-[#E2C15A] shrink-0">
-                            RTM
-                          </span>
-                        )}
+                      <p className="text-xs font-semibold text-zinc-100 truncate">
+                        {pur.player.name}
                       </p>
                       <p className="text-[11px] text-zinc-400 font-mono-tabular">
                         {pur.player.setCode ?? pur.player.category} · {pur.player.role} ·{' '}
-                        {getPlayerFantasyPoints(pur.player)}/100 FP · Pulse{' '}
-                        {getPlayerFanPulse(pur.player).toFixed(1)}/10
+                        {getPlayerFantasyPoints(pur.player).toLocaleString()} FP · Pulse{' '}
+                        {getPlayerFanPulse(pur.player)}
                       </p>
                     </div>
                     <span className="font-mono-tabular text-xs font-bold text-[#D4AF37] shrink-0">

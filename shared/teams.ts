@@ -118,24 +118,6 @@ export const BOT_PERSONALITY_META: Record<
   },
 };
 
-export const FRANCHISE_OWNER_NAMES: Record<string, string> = {
-  MI: 'Mukesh Ambani',
-  CSK: 'N. Srinivasan',
-  RCB: 'Aryaman Birla',
-  KKR: 'Shah Rukh Khan',
-  SRH: 'Kavya Maran',
-  DC: 'Parth Jindal',
-  PBKS: 'Preity Zinta',
-  RR: 'Kal Somani',
-  GT: 'Torrent Group',
-  LSG: 'Sanjiv Goenka',
-};
-
-export function getFranchiseOwnerName(teamCode: string): string {
-  const code = String(teamCode || '').toUpperCase();
-  return FRANCHISE_OWNER_NAMES[code] || `${code || 'Franchise'} Desk`;
-}
-
 export function createInitialTeams(startingPurseLakhs: number): RoomTeam[] {
   return FRANCHISE_TEMPLATES.map((tpl) => ({
     id: tpl.id,
@@ -148,10 +130,9 @@ export function createInitialTeams(startingPurseLakhs: number): RoomTeam[] {
     startingPurseLakhs,
     ownerType: 'empty',
     ownerUserId: null,
-    ownerName: 'Available Franchise',
+    ownerName: 'Open Franchise',
     botProfile: null,
     passedCurrentPlayer: false,
     connected: false,
-    rtmCardsLeft: 2,
   }));
 }

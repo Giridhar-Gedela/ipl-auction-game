@@ -30,7 +30,7 @@
     "economy": 6.52,
     "rating": 97,
     "isSample": false,
-    "imageUrl": "/players/rashid_khan.png"
+    "imageUrl": "/players/rashid_khan/avatar.webp"
   },
   {
     "id": "ipl_190_ab_de_villiers",
@@ -63,7 +63,7 @@
     "economy": 0,
     "rating": 97,
     "isSample": false,
-    "imageUrl": "/players/ab_de_villiers.png"
+    "imageUrl": "/players/ab_de_villiers/avatar.webp"
   },
   {
     "id": "ipl_196_chris_gayle",
@@ -162,7 +162,7 @@
     "economy": 8.75,
     "rating": 97,
     "isSample": false,
-    "imageUrl": "/players/andre_russell.png"
+    "imageUrl": "/players/andre_russell/avatar.webp"
   },
   {
     "id": "ipl_197_kieron_pollard",
@@ -261,7 +261,7 @@
     "economy": 0,
     "rating": 97,
     "isSample": false,
-    "imageUrl": "/players/quinton_de_kock.png"
+    "imageUrl": "/players/quinton_de_kock/avatar.webp"
   },
   {
     "id": "ipl_119_sunil_narine",
@@ -294,7 +294,7 @@
     "economy": 6.12,
     "rating": 97,
     "isSample": false,
-    "imageUrl": "/players/sunil_narine.png"
+    "imageUrl": "/players/sunil_narine/avatar.webp"
   },
   {
     "id": "ipl_001_virat_kohli",
@@ -327,7 +327,7 @@
     "economy": 8.2,
     "rating": 97,
     "isSample": false,
-    "imageUrl": "/players/virat_kohli.png"
+    "imageUrl": "/players/virat_kohli/avatar.webp"
   },
   {
     "id": "ipl_002_rohit_sharma",
@@ -360,7 +360,7 @@
     "economy": 7.8,
     "rating": 97,
     "isSample": false,
-    "imageUrl": "/players/rohit_sharma.png"
+    "imageUrl": "/players/rohit_sharma/avatar.webp"
   },
   {
     "id": "ipl_078_david_warner",
@@ -393,7 +393,7 @@
     "economy": 9,
     "rating": 97,
     "isSample": false,
-    "imageUrl": "/players/david_warner.png"
+    "imageUrl": "/players/david_warner/avatar.webp"
   },
   {
     "id": "ipl_149_shakib_al_hasa",
@@ -459,7 +459,7 @@
     "economy": 7.07,
     "rating": 96,
     "isSample": false,
-    "imageUrl": "/players/lasith_malinga.png"
+    "imageUrl": "/players/lasith_malinga/avatar.webp"
   },
   {
     "id": "ipl_191_imran_tahir",
@@ -624,7 +624,7 @@
     "economy": 8.5,
     "rating": 97,
     "isSample": false,
-    "imageUrl": "/players/faf_du_plessis.png"
+    "imageUrl": "/players/faf_du_plessis/avatar.webp"
   },
   {
     "id": "ipl_007_suryakumar_yad",
@@ -657,7 +657,7 @@
     "economy": 8.5,
     "rating": 97,
     "isSample": false,
-    "imageUrl": "/players/suryakumar_yadav.png"
+    "imageUrl": "/players/suryakumar_yadav/avatar.webp"
   },
   {
     "id": "ipl_065_shikhar_dhawan",
@@ -690,7 +690,7 @@
     "economy": 8.5,
     "rating": 97,
     "isSample": false,
-    "imageUrl": "/players/shikhar_dhawan.png"
+    "imageUrl": "/players/shikhar_dhawan/avatar.webp"
   },
   {
     "id": "ipl_082_tim_david",
@@ -723,7 +723,7 @@
     "economy": 8.9,
     "rating": 93,
     "isSample": false,
-    "imageUrl": "/players/tim_david.png"
+    "imageUrl": "/players/tim_david/avatar.webp"
   },
   {
     "id": "ipl_130_kane_williamso",
@@ -789,7 +789,7 @@
     "economy": 8.8,
     "rating": 92,
     "isSample": false,
-    "imageUrl": "/players/shreyas_iyer.png"
+    "imageUrl": "/players/shreyas_iyer/avatar.webp"
   },
   {
     "id": "ipl_155_ambati_rayudu",
@@ -855,7 +855,7 @@
     "economy": 7.65,
     "rating": 88,
     "isSample": false,
-    "imageUrl": "/players/aiden_markram.png"
+    "imageUrl": "/players/aiden_markram/avatar.webp"
   },
   {
     "id": "ipl_014_ruturaj_gaikwa",
@@ -888,7 +888,7 @@
     "economy": 0,
     "rating": 92,
     "isSample": false,
-    "imageUrl": "/players/ruturaj_gaikwad.png"
+    "imageUrl": "/players/ruturaj_gaikwad/avatar.webp"
   },
   {
     "id": "ipl_151_gautam_gambhir",
@@ -954,7 +954,7 @@
     "economy": 0,
     "rating": 91,
     "isSample": false,
-    "imageUrl": "/players/shubman_gill.png"
+    "imageUrl": "/players/shubman_gill/avatar.webp"
   },
   {
     "id": "ipl_072_travis_head",
@@ -987,7 +987,7 @@
     "economy": 8.4,
     "rating": 89,
     "isSample": false,
-    "imageUrl": "/players/travis_head.png"
+    "imageUrl": "/players/travis_head/avatar.webp"
   },
   {
     "id": "ipl_156_murali_vijay",
@@ -1119,7 +1119,7 @@
     "economy": 8.4,
     "rating": 89,
     "isSample": false,
-    "imageUrl": "/players/rinku_singh.png"
+    "imageUrl": "/players/rinku_singh/avatar.webp"
   },
   {
     "id": "ipl_095_harry_brook",
@@ -1185,7 +1185,7 @@
     "economy": 7.9,
     "rating": 91,
     "isSample": false,
-    "imageUrl": "/players/tilak_varma.png"
+    "imageUrl": "/players/tilak_varma/avatar.webp"
   },
   {
     "id": "ipl_080_jake_fraser_mc",
@@ -1251,7 +1251,7 @@
     "economy": 8.82,
     "rating": 88,
     "isSample": false,
-    "imageUrl": "/players/rajat_patidar.png"
+    "imageUrl": "/players/rajat_patidar/avatar.webp"
   },
   {
     "id": "ipl_100_ben_duckett",
@@ -1350,7 +1350,7 @@
     "economy": 7.85,
     "rating": 95,
     "isSample": false,
-    "imageUrl": "/players/glenn_maxwell.png"
+    "imageUrl": "/players/glenn_maxwell/avatar.webp"
   },
   {
     "id": "ipl_198_dwayne_bravo",
@@ -1482,7 +1482,7 @@
     "economy": 7.25,
     "rating": 93,
     "isSample": false,
-    "imageUrl": "/players/suresh_raina.png"
+    "imageUrl": "/players/suresh_raina/avatar.webp"
   },
   {
     "id": "ipl_006_ravindra_jadej",
@@ -1548,7 +1548,7 @@
     "economy": 8.25,
     "rating": 90,
     "isSample": false,
-    "imageUrl": "/players/hardik_pandya.png"
+    "imageUrl": "/players/hardik_pandya/avatar.webp"
   },
   {
     "id": "ipl_144_wanindu_hasara",
@@ -1614,7 +1614,7 @@
     "economy": 7.05,
     "rating": 92,
     "isSample": false,
-    "imageUrl": "/players/axar_patel.png"
+    "imageUrl": "/players/axar_patel/avatar.webp"
   },
   {
     "id": "ipl_023_ravichandran_a",
@@ -1746,7 +1746,7 @@
     "economy": 8.45,
     "rating": 87,
     "isSample": false,
-    "imageUrl": "/players/sam_curran.png"
+    "imageUrl": "/players/sam_curran/avatar.webp"
   },
   {
     "id": "ipl_077_marcus_stoinis",
@@ -1845,7 +1845,7 @@
     "economy": 7.31,
     "rating": 89,
     "isSample": false,
-    "imageUrl": "/players/washington_sundar.png"
+    "imageUrl": "/players/washington_sundar/avatar.webp"
   },
   {
     "id": "ipl_132_mitchell_santn",
@@ -1911,7 +1911,7 @@
     "economy": 7.75,
     "rating": 87,
     "isSample": false,
-    "imageUrl": "/players/will_jacks.png"
+    "imageUrl": "/players/will_jacks/avatar.webp"
   },
   {
     "id": "ipl_045_shardul_thakur",
@@ -2043,7 +2043,7 @@
     "economy": 8.27,
     "rating": 84,
     "isSample": false,
-    "imageUrl": "/players/jason_holder.png"
+    "imageUrl": "/players/jason_holder/avatar.webp"
   },
   {
     "id": "ipl_164_kedar_jadhav",
@@ -2208,7 +2208,7 @@
     "economy": 0,
     "rating": 97,
     "isSample": false,
-    "imageUrl": "/players/kl_rahul.png"
+    "imageUrl": "/players/kl_rahul/avatar.webp"
   },
   {
     "id": "ipl_066_dinesh_karthik",
@@ -2340,7 +2340,7 @@
     "economy": 0,
     "rating": 93,
     "isSample": false,
-    "imageUrl": "/players/phil_salt.png"
+    "imageUrl": "/players/phil_salt/avatar.webp"
   },
   {
     "id": "ipl_104_heinrich_klaas",
@@ -2406,7 +2406,7 @@
     "economy": 0,
     "rating": 95,
     "isSample": false,
-    "imageUrl": "/players/devon_conway.png"
+    "imageUrl": "/players/devon_conway/avatar.webp"
   },
   {
     "id": "ipl_037_dhruv_jurel",
@@ -2439,7 +2439,7 @@
     "economy": 0,
     "rating": 92,
     "isSample": false,
-    "imageUrl": "/players/dhruv_jurel.png"
+    "imageUrl": "/players/dhruv_jurel/avatar.webp"
   },
   {
     "id": "ipl_008_rishabh_pant",
@@ -2571,7 +2571,7 @@
     "economy": 0,
     "rating": 89,
     "isSample": false,
-    "imageUrl": "/players/ishan_kishan.png"
+    "imageUrl": "/players/ishan_kishan/avatar.webp"
   },
   {
     "id": "ipl_105_tristan_stubbs",
@@ -2800,7 +2800,8 @@
     "wickets": 263,
     "economy": 6.95,
     "rating": 91,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/dale_steyn/avatar.webp"
   },
   {
     "id": "ipl_127_trent_boult",
@@ -2832,7 +2833,8 @@
     "wickets": 278,
     "economy": 7.85,
     "rating": 85,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/trent_boult/avatar.webp"
   },
   {
     "id": "ipl_101_mark_wood",
@@ -2928,7 +2930,8 @@
     "wickets": 278,
     "economy": 8.05,
     "rating": 83,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/kagiso_rabada/avatar.webp"
   },
   {
     "id": "ipl_289_obed_mccoy",
@@ -3056,7 +3059,8 @@
     "wickets": 191,
     "economy": 7.49,
     "rating": 82,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/avesh_khan/avatar.webp"
   },
   {
     "id": "ipl_281_lungi_ngidi",
@@ -3120,7 +3124,8 @@
     "wickets": 242,
     "economy": 8.38,
     "rating": 78,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/harshal_patel/avatar.webp"
   },
   {
     "id": "ipl_131_lockie_ferguso",
@@ -3248,7 +3253,8 @@
     "wickets": 198,
     "economy": 7.65,
     "rating": 81,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/sandeep_sharma/avatar.webp"
   },
   {
     "id": "ipl_073_mitchell_starc",
@@ -3440,7 +3446,8 @@
     "wickets": 212,
     "economy": 8.2,
     "rating": 77,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/mohammed_shami/avatar.webp"
   },
   {
     "id": "ipl_187_nathan_coulter",
@@ -3632,7 +3639,8 @@
     "wickets": 148,
     "economy": 7.35,
     "rating": 80,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/josh_hazlewood/avatar.webp"
   },
   {
     "id": "ipl_042_deepak_chahar",
@@ -3664,7 +3672,8 @@
     "wickets": 165,
     "economy": 7.78,
     "rating": 78,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/deepak_chahar/avatar.webp"
   },
   {
     "id": "ipl_160_piyush_chawla",
@@ -3728,7 +3737,8 @@
     "wickets": 358,
     "economy": 7.7,
     "rating": 91,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/yuzvendra_chahal/avatar.webp"
   },
   {
     "id": "ipl_083_adam_zampa",
@@ -3792,7 +3802,8 @@
     "wickets": 235,
     "economy": 6.88,
     "rating": 91,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/harbhajan_singh/avatar.webp"
   },
   {
     "id": "ipl_159_amit_mishra",
@@ -3920,7 +3931,8 @@
     "wickets": 198,
     "economy": 7.45,
     "rating": 83,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/kuldeep_yadav/avatar.webp"
   },
   {
     "id": "ipl_201_samuel_badree",
@@ -4080,7 +4092,8 @@
     "wickets": 138,
     "economy": 7.22,
     "rating": 80,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/varun_chakravarthy/avatar.webp"
   },
   {
     "id": "ipl_290_akeal_hosein",
@@ -4240,7 +4253,8 @@
     "wickets": 0,
     "economy": 0,
     "rating": 89,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/sai_sudharsan/avatar.webp"
   },
   {
     "id": "ipl_081_steve_smith",
@@ -4336,7 +4350,8 @@
     "wickets": 9,
     "economy": 7.66,
     "rating": 85,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/devdutt_padikkal/avatar.webp"
   },
   {
     "id": "ipl_287_sherfane_ruthe",
@@ -4432,7 +4447,8 @@
     "wickets": 9,
     "economy": 7.71,
     "rating": 83,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/dewald_brevis/avatar.webp"
   },
   {
     "id": "ipl_068_ajinkya_rahane",
@@ -4464,7 +4480,8 @@
     "wickets": 11,
     "economy": 8.09,
     "rating": 83,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/ajinkya_rahane/avatar.webp"
   },
   {
     "id": "ipl_050_rahul_tripathi",
@@ -5008,7 +5025,8 @@
     "wickets": 1,
     "economy": 8.05,
     "rating": 80,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/shashank_singh/avatar.webp"
   },
   {
     "id": "ipl_063_ayush_badoni",
@@ -5328,7 +5346,8 @@
     "wickets": 5,
     "economy": 8.79,
     "rating": 78,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/vaibhav_sooryavanshi/avatar.webp"
   },
   {
     "id": "ipl_259_anmolpreet_sin",
@@ -5648,7 +5667,8 @@
     "wickets": 162,
     "economy": 8.05,
     "rating": 83,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/riyan_parag/avatar.webp"
   },
   {
     "id": "ipl_125_kyle_mayers",
@@ -5712,7 +5732,8 @@
     "wickets": 88,
     "economy": 8.3,
     "rating": 83,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/mitchell_marsh/avatar.webp"
   },
   {
     "id": "ipl_211_colin_munro",
@@ -5872,7 +5893,8 @@
     "wickets": 34,
     "economy": 8.15,
     "rating": 82,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/nitish_rana/avatar.webp"
   },
   {
     "id": "ipl_090_ben_stokes",
@@ -5904,7 +5926,8 @@
     "wickets": 92,
     "economy": 8.35,
     "rating": 81,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/ben_stokes/avatar.webp"
   },
   {
     "id": "ipl_030_shivam_dube",
@@ -5936,7 +5959,8 @@
     "wickets": 48,
     "economy": 8.7,
     "rating": 80,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/shivam_dube/avatar.webp"
   },
   {
     "id": "ipl_260_rahul_tewatia",
@@ -6192,7 +6216,8 @@
     "wickets": 94,
     "economy": 8.03,
     "rating": 80,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/jacob_bethell/avatar.webp"
   },
   {
     "id": "ipl_086_matthew_short",
@@ -6608,7 +6633,8 @@
     "wickets": 112,
     "economy": 8.25,
     "rating": 77,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/marco_jansen/avatar.webp"
   },
   {
     "id": "ipl_205_tom_curran",
@@ -7120,7 +7146,8 @@
     "wickets": 18,
     "economy": 8.9,
     "rating": 73,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/nitish_kumar_reddy/avatar.webp"
   },
   {
     "id": "ipl_262_sumit_kumar",
@@ -7280,7 +7307,8 @@
     "wickets": 0,
     "economy": 0,
     "rating": 81,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/jitesh_sharma/avatar.webp"
   },
   {
     "id": "ipl_239_mohammed_azhar",
@@ -7344,7 +7372,8 @@
     "wickets": 0,
     "economy": 0,
     "rating": 80,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/ks_bharat/avatar.webp"
   },
   {
     "id": "ipl_067_wriddhiman_sah",
@@ -7856,7 +7885,8 @@
     "wickets": 192,
     "economy": 8.42,
     "rating": 75,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/umesh_yadav/avatar.webp"
   },
   {
     "id": "ipl_055_akash_deep",
@@ -8080,7 +8110,8 @@
     "wickets": 151,
     "economy": 8.17,
     "rating": 74,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/tushar_deshpande/avatar.webp"
   },
   {
     "id": "ipl_108_anrich_nortje",
@@ -8272,7 +8303,8 @@
     "wickets": 168,
     "economy": 8.45,
     "rating": 72,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/mohammed_siraj/avatar.webp"
   },
   {
     "id": "ipl_162_ishant_sharma",
@@ -8432,7 +8464,8 @@
     "wickets": 108,
     "economy": 7.85,
     "rating": 73,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/matheesha_pathirana/avatar.webp"
   },
   {
     "id": "ipl_054_navdeep_saini",
@@ -9136,7 +9169,8 @@
     "wickets": 62,
     "economy": 8.65,
     "rating": 64,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/harshit_rana/avatar.webp"
   },
   {
     "id": "ipl_244_darshan_nalkan",
@@ -9232,7 +9266,8 @@
     "wickets": 62,
     "economy": 8.95,
     "rating": 62,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/yash_dayal/avatar.webp"
   },
   {
     "id": "ipl_286_kwena_maphaka",
@@ -9648,7 +9683,8 @@
     "wickets": 40,
     "economy": 8.81,
     "rating": 62,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/suyash_sharma/avatar.webp"
   },
   {
     "id": "ipl_229_murugan_ashwin",

@@ -1,6 +1,15 @@
 import type { Player } from '../../shared/types';
+import playerImagesManifest from '../data/playerImages.json';
 
-// Local pre-generated stadium portrait assets for Sets 1-4 and marquee stars
+interface PlayerImagesManifest {
+  byPlayerId: Record<string, string>;
+  bySlug: Record<string, string>;
+  byName: Record<string, string>;
+}
+
+const manifest = playerImagesManifest as PlayerImagesManifest;
+
+// Legacy generated stadium portrait fallback assets for Sets 1-4 and marquee stars
 export const PLAYER_IMAGE_MAP: Record<string, string> = {
   "ipl_196_chris_gayle": "/players/chris_gayle.png",
   "ipl_190_ab_de_villiers": "/players/ab_de_villiers.png",
@@ -87,39 +96,98 @@ export const PLAYER_IMAGE_MAP: Record<string, string> = {
   "ipl_207_sam_billings": "/players/sam_billings.png"
 };
 
-const preloadedImages = new Set<string>();
+const preloadedUrls = new Set<string>();
+const preloadLinksInjected = new Set<string>();
+const decodedUrls = new Set<string>();
+const MAX_PRELOAD_LINK_TAGS = 24;
 
-export function getPlayerImageUrl(player: Pick<Player, 'id' | 'slug' | 'imageUrl'>): string | null {
-  if (player.imageUrl && (player.imageUrl.startsWith('/players/') || /^https?:\/\//i.test(player.imageUrl))) {
+export function getPlayerImageUrl(
+  player: Pick<Player, 'id' | 'imageUrl'> & { slug?: string; name?: string },
+): string | null {
+  // 1. Prefer processed 400x400 WebP avatars from generated manifest
+  const manifestUrl =
+    manifest.byPlayerId?.[player.id] ||
+    (player.slug ? manifest.bySlug?.[player.slug] : undefined) ||
+    (player.name ? manifest.byName?.[player.name] : undefined);
+
+  if (manifestUrl) {
+    return manifestUrl;
+  }
+
+  // 2. Fall back to explicit player.imageUrl (local /players/ or https)
+  if (
+    player.imageUrl &&
+    (player.imageUrl.startsWith('/players/') || /^https?:\/\//i.test(player.imageUrl))
+  ) {
     return player.imageUrl;
   }
-  if (PLAYER_IMAGE_MAP[player.id]) return PLAYER_IMAGE_MAP[player.id];
-  if (player.slug) {
-    const matched = Object.values(PLAYER_IMAGE_MAP).find((url) => url === `/players/${player.slug}.png`);
-    if (matched) return matched;
-  }
-  return null;
+
+  // 3. Fall back to legacy static map (or null -> SVG silhouette placeholder)
+  return PLAYER_IMAGE_MAP[player.id] ?? null;
 }
 
-export function preloadPlayerImages(players: Pick<Player, 'id' | 'slug' | 'imageUrl'>[]): void {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+export function isImageDecoded(url: string | null | undefined): boolean {
+  return Boolean(url && decodedUrls.has(url));
+}
 
-  for (const p of players) {
-    const url = getPlayerImageUrl(p);
-    if (!url || preloadedImages.has(url)) continue;
-    preloadedImages.add(url);
+export function markImageDecoded(url: string): void {
+  if (url) decodedUrls.add(url);
+}
 
-    // Inject <link rel="preload" as="image"> for browser priority
+export function preloadImageUrl(url: string, highPriority = false): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined' || !url) return;
+
+  if (
+    highPriority &&
+    !preloadLinksInjected.has(url) &&
+    preloadLinksInjected.size < MAX_PRELOAD_LINK_TAGS
+  ) {
+    preloadLinksInjected.add(url);
     const link = document.createElement('link');
     link.rel = 'preload';
     link.as = 'image';
     link.href = url;
+    link.setAttribute('fetchpriority', 'high');
     document.head.appendChild(link);
-
-    const img = new Image();
-    img.decoding = 'async';
-    img.src = url;
   }
+
+  if (preloadedUrls.has(url)) return;
+  preloadedUrls.add(url);
+
+  const img = new Image();
+  img.decoding = 'async';
+  if ('fetchPriority' in img) {
+    (img as HTMLImageElement & { fetchPriority: string }).fetchPriority = highPriority
+      ? 'high'
+      : 'low';
+  }
+  img.onload = () => {
+    if (typeof img.decode === 'function') {
+      img
+        .decode()
+        .then(() => decodedUrls.add(url))
+        .catch(() => decodedUrls.add(url));
+    } else {
+      decodedUrls.add(url);
+    }
+  };
+  img.src = url;
+  if (img.complete && img.naturalWidth > 0) {
+    decodedUrls.add(url);
+  }
+}
+
+export function preloadPlayerImages(
+  players: Array<Pick<Player, 'id' | 'imageUrl'> & { slug?: string; name?: string }>,
+  highPriorityCount = 6,
+): void {
+  if (typeof window === 'undefined') return;
+  players.forEach((p, idx) => {
+    const url = getPlayerImageUrl(p);
+    if (url) {
+      preloadImageUrl(url, idx < highPriorityCount);
+    }
+  });
 }
 
 export function preloadActiveSetImages(
@@ -130,6 +198,8 @@ export function preloadActiveSetImages(
   if (!allPlayers.length) return;
   const currentSet = allPlayers[currentIndex]?.setCode;
   const slice = allPlayers.slice(Math.max(0, currentIndex), currentIndex + lookahead);
-  const sameSet = currentSet ? allPlayers.filter((p) => p.setCode === currentSet).slice(0, 24) : [];
-  preloadPlayerImages([...slice, ...sameSet]);
+  const sameSet = currentSet
+    ? allPlayers.filter((p) => p.setCode === currentSet).slice(0, 24)
+    : [];
+  preloadPlayerImages([...slice, ...sameSet], 6);
 }

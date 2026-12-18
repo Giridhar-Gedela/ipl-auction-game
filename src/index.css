@@ -48,11 +48,6 @@
   100% { opacity: 1; transform: scale(1) translateY(0); }
 }
 
-@keyframes ring-breathe {
-  0%, 100% { opacity: 0.9; }
-  50% { opacity: 1; }
-}
-
 .animate-shake-mild {
   animation: shake-mild 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
@@ -65,15 +60,10 @@
   animation: slam-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.animate-ring-breathe {
-  animation: ring-breathe 2.4s ease-in-out infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .animate-shake-mild,
   .animate-shake-heavy,
-  .animate-slam-in,
-  .animate-ring-breathe {
+  .animate-slam-in {
     animation: none !important;
   }
 }

@@ -3,6 +3,7 @@ import type {
   AuctionRoom,
   AuctionSettings,
   AuthUser,
+  BotDifficulty,
   LocalAudioPreferences,
   Player,
 } from '../shared/types';
@@ -26,8 +27,6 @@ import { HomeScreen } from './components/HomeScreen';
 import { RoomLobby } from './components/RoomLobby';
 import { AuctionArena } from './components/AuctionArena';
 import { ResultsDashboard } from './components/ResultsDashboard';
-import { TradeWindowView } from './components/TradeWindowView';
-import { MatchPlannerView } from './components/MatchPlannerView';
 import { SettingsModal } from './components/SettingsModal';
 import { PlayerDatabaseModal } from './components/PlayerDatabaseModal';
 
@@ -71,7 +70,7 @@ export default function App() {
   useEffect(() => {
     if (!room) {
       document.body.dataset.state = 'title';
-    } else if (room.auctionState.status === 'finished' || room.seasonState?.championTeamId) {
+    } else if (room.auctionState.status === 'finished') {
       document.body.dataset.state = 'gameover';
     } else if (room.auctionState.status === 'paused') {
       document.body.dataset.state = 'paused';
@@ -289,7 +288,12 @@ export default function App() {
     handleUpdateAudioPrefs({ ...audioPrefs, showCommentary: nextShow });
   }
 
-  async function handleQuickSoloStart(opts: { ownerName: string }) {
+  async function handleQuickSoloStart(opts: {
+    ownerName: string;
+    botCount: number;
+    botDifficulty: BotDifficulty;
+    randomPersonalities: boolean;
+  }) {
     setErrorMsg(null);
     setBusy(true);
     try {
@@ -298,9 +302,9 @@ export default function App() {
         name: 'Solo Mega Auction',
         mode: 'solo',
         privacy: 'private',
-        botCount: 0,
-        botDifficulty: draftSettings.aiDifficulty ?? 'medium',
-        randomBotPersonalities: true,
+        botCount: opts.botCount,
+        botDifficulty: opts.botDifficulty,
+        randomBotPersonalities: opts.randomPersonalities,
         settings: draftSettings,
         players: globalPlayers,
         previousSequenceHash: loadLastSequenceHash(),
@@ -358,22 +362,6 @@ export default function App() {
     }
   }
 
-  async function handleImportSavedGame(ownerName: string, snapshot: AuctionRoom) {
-    setErrorMsg(null);
-    setBusy(true);
-    try {
-      await ensureAuthenticated(ownerName);
-      const res = await api.importRoom(snapshot);
-      saveLastSequenceHash(res.room.sequenceHash);
-      setServerClockOffsetMs(res.serverNow - Date.now());
-      setRoom(res.room);
-    } catch (err) {
-      setErrorMsg((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function handleSavePlayers(nextPlayers: Player[]) {
     setGlobalPlayers(nextPlayers);
     try {
@@ -418,7 +406,6 @@ export default function App() {
           onQuickSoloStart={handleQuickSoloStart}
           onCreateMultiplayer={handleCreateMultiplayer}
           onJoinByCode={handleJoinByCode}
-          onImportSavedGame={handleImportSavedGame}
           busy={busy}
           errorMsg={errorMsg}
         />
@@ -431,20 +418,6 @@ export default function App() {
           onOpenSettings={() => setShowSettings(true)}
           onOpenDatabase={() => setShowDatabase(true)}
         />
-      ) : room.auctionState.status === 'trade' ? (
-        <TradeWindowView
-          room={room}
-          user={user}
-          onRoomUpdate={setRoom}
-          onLeaveRoom={() => setRoom(null)}
-        />
-      ) : room.auctionState.status === 'season' ? (
-        <MatchPlannerView
-          room={room}
-          user={user}
-          onRoomUpdate={setRoom}
-          onLeaveRoom={() => setRoom(null)}
-        />
       ) : room.auctionState.status === 'finished' ? (
         <ResultsDashboard
           room={room}
@@ -452,14 +425,6 @@ export default function App() {
           onPlayAgain={async () => {
             const res = await api.restartAuction(room.code);
             saveLastSequenceHash(res.room.sequenceHash);
-            setRoom(res.room);
-          }}
-          onStartTrade={async () => {
-            const res = await api.startTradeWindow(room.code);
-            setRoom(res.room);
-          }}
-          onStartSeason={async () => {
-            const res = await api.startSeason(room.code);
             setRoom(res.room);
           }}
           onBackHome={() => setRoom(null)}
@@ -502,7 +467,6 @@ export default function App() {
         isOpen={showSettings}
         onClose={() => setShowSettings(false)}
         isHost={!room || isHost}
-        auctionStatus={room?.auctionState.status}
         roomSettings={room?.settings ?? draftSettings}
         onUpdateRoomSettings={handleUpdateRoomSettings}
         audioPrefs={audioPrefs}
