@@ -99,7 +99,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 7.55,
     "rating": 97,
     "isSample": false,
-    "imageUrl": "/players/chris_gayle.png"
+    "imageUrl": "/players/chris_gayle/avatar.webp"
   },
   {
     "id": "ipl_089_jos_buttler",
@@ -132,7 +132,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 0,
     "rating": 97,
     "isSample": false,
-    "imageUrl": "/players/jos_buttler.png"
+    "imageUrl": "/players/jos_buttler/avatar.webp"
   },
   {
     "id": "ipl_118_andre_russell",
@@ -198,7 +198,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 8.2,
     "rating": 97,
     "isSample": false,
-    "imageUrl": "/players/kieron_pollard.png"
+    "imageUrl": "/players/kieron_pollard/avatar.webp"
   },
   {
     "id": "ipl_117_nicholas_poora",
@@ -231,7 +231,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 0,
     "rating": 96,
     "isSample": false,
-    "imageUrl": "/players/nicholas_pooran.png"
+    "imageUrl": "/players/nicholas_pooran/avatar.webp"
   },
   {
     "id": "ipl_110_quinton_de_koc",
@@ -429,7 +429,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 6.82,
     "rating": 97,
     "isSample": false,
-    "imageUrl": "/players/shakib_al_hasan.png"
+    "imageUrl": "/players/shakib_al_hasan/avatar.webp"
   },
   {
     "id": "ipl_215_lasith_malinga",
@@ -495,7 +495,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 6.95,
     "rating": 97,
     "isSample": false,
-    "imageUrl": "/players/imran_tahir.png"
+    "imageUrl": "/players/imran_tahir/avatar.webp"
   },
   {
     "id": "ipl_004_jasprit_bumrah",
@@ -528,7 +528,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 6.95,
     "rating": 93,
     "isSample": false,
-    "imageUrl": "/players/jasprit_bumrah.png"
+    "imageUrl": "/players/jasprit_bumrah/avatar.webp"
   },
   {
     "id": "ipl_181_aaron_finch",
@@ -561,7 +561,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 8.3,
     "rating": 97,
     "isSample": false,
-    "imageUrl": "/players/aaron_finch.png"
+    "imageUrl": "/players/aaron_finch/avatar.webp"
   },
   {
     "id": "ipl_107_david_miller",
@@ -594,7 +594,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 0,
     "rating": 97,
     "isSample": false,
-    "imageUrl": "/players/david_miller.png"
+    "imageUrl": "/players/david_miller/avatar.webp"
   },
   {
     "id": "ipl_109_faf_du_plessis",
@@ -759,7 +759,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 7.9,
     "rating": 93,
     "isSample": false,
-    "imageUrl": "/players/kane_williamson.png"
+    "imageUrl": "/players/kane_williamson/avatar.webp"
   },
   {
     "id": "ipl_010_shreyas_iyer",
@@ -825,7 +825,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 0,
     "rating": 90,
     "isSample": false,
-    "imageUrl": "/players/ambati_rayudu.png"
+    "imageUrl": "/players/ambati_rayudu/avatar.webp"
   },
   {
     "id": "ipl_111_aiden_markram",
@@ -924,7 +924,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 0,
     "rating": 90,
     "isSample": false,
-    "imageUrl": "/players/gautam_gambhir.png"
+    "imageUrl": "/players/gautam_gambhir/avatar.webp"
   },
   {
     "id": "ipl_011_shubman_gill",
@@ -1023,7 +1023,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 8.15,
     "rating": 89,
     "isSample": false,
-    "imageUrl": "/players/murali_vijay.png"
+    "imageUrl": "/players/murali_vijay/avatar.webp"
   },
   {
     "id": "ipl_013_yashasvi_jaisw",
@@ -1056,7 +1056,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 8,
     "rating": 89,
     "isSample": false,
-    "imageUrl": "/players/yashasvi_jaiswal.png"
+    "imageUrl": "/players/yashasvi_jaiswal/avatar.webp"
   },
   {
     "id": "ipl_120_shimron_hetmye",
@@ -1089,7 +1089,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 0,
     "rating": 89,
     "isSample": false,
-    "imageUrl": "/players/shimron_hetmyer.png"
+    "imageUrl": "/players/shimron_hetmyer/avatar.webp"
   },
   {
     "id": "ipl_015_rinku_singh",
@@ -1155,7 +1155,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 8.8,
     "rating": 89,
     "isSample": false,
-    "imageUrl": "/players/harry_brook.png"
+    "imageUrl": "/players/harry_brook/avatar.webp"
   },
   {
     "id": "ipl_016_tilak_varma",
@@ -1221,7 +1221,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 8.25,
     "rating": 88,
     "isSample": false,
-    "imageUrl": "/players/jake_fraser_mcgurk.png"
+    "imageUrl": "/players/jake_fraser_mcgurk/avatar.webp"
   },
   {
     "id": "ipl_039_rajat_patidar",
@@ -1287,7 +1287,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 0,
     "rating": 86,
     "isSample": false,
-    "imageUrl": "/players/ben_duckett.png"
+    "imageUrl": "/players/ben_duckett/avatar.webp"
   },
   {
     "id": "ipl_283_rassie_van_der",
@@ -1320,7 +1320,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 8.37,
     "rating": 87,
     "isSample": false,
-    "imageUrl": "/players/rassie_van_der_dussen.png"
+    "imageUrl": "/players/rassie_van_der_dussen/avatar.webp"
   },
   {
     "id": "ipl_075_glenn_maxwell",
@@ -1386,7 +1386,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 8.26,
     "rating": 93,
     "isSample": false,
-    "imageUrl": "/players/dwayne_bravo.png"
+    "imageUrl": "/players/dwayne_bravo/avatar.webp"
   },
   {
     "id": "ipl_179_shane_watson",
@@ -1419,7 +1419,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 7.92,
     "rating": 95,
     "isSample": false,
-    "imageUrl": "/players/shane_watson.png"
+    "imageUrl": "/players/shane_watson/avatar.webp"
   },
   {
     "id": "ipl_097_moeen_ali",
@@ -1452,7 +1452,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 7.65,
     "rating": 94,
     "isSample": false,
-    "imageUrl": "/players/moeen_ali.png"
+    "imageUrl": "/players/moeen_ali/avatar.webp"
   },
   {
     "id": "ipl_153_suresh_raina",
@@ -1518,7 +1518,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 7.55,
     "rating": 91,
     "isSample": false,
-    "imageUrl": "/players/ravindra_jadeja.png"
+    "imageUrl": "/players/ravindra_jadeja/avatar.webp"
   },
   {
     "id": "ipl_005_hardik_pandya",
@@ -1584,7 +1584,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 6.92,
     "rating": 92,
     "isSample": false,
-    "imageUrl": "/players/wanindu_hasaranga.png"
+    "imageUrl": "/players/wanindu_hasaranga/avatar.webp"
   },
   {
     "id": "ipl_017_axar_patel",
@@ -1650,7 +1650,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 7.08,
     "rating": 90,
     "isSample": false,
-    "imageUrl": "/players/ravichandran_ashwin.png"
+    "imageUrl": "/players/ravichandran_ashwin/avatar.webp"
   },
   {
     "id": "ipl_091_liam_livingsto",
@@ -1683,7 +1683,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 8.1,
     "rating": 89,
     "isSample": false,
-    "imageUrl": "/players/liam_livingstone.png"
+    "imageUrl": "/players/liam_livingstone/avatar.webp"
   },
   {
     "id": "ipl_134_glenn_phillips",
@@ -1716,7 +1716,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 7.45,
     "rating": 90,
     "isSample": false,
-    "imageUrl": "/players/glenn_phillips.png"
+    "imageUrl": "/players/glenn_phillips/avatar.webp"
   },
   {
     "id": "ipl_094_sam_curran",
@@ -1782,7 +1782,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 8.55,
     "rating": 87,
     "isSample": false,
-    "imageUrl": "/players/marcus_stoinis.png"
+    "imageUrl": "/players/marcus_stoinis/avatar.webp"
   },
   {
     "id": "ipl_193_chris_morris",
@@ -1815,7 +1815,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 7.4,
     "rating": 89,
     "isSample": false,
-    "imageUrl": "/players/chris_morris.png"
+    "imageUrl": "/players/chris_morris/avatar.webp"
   },
   {
     "id": "ipl_047_washington_sun",
@@ -1881,7 +1881,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 6.95,
     "rating": 88,
     "isSample": false,
-    "imageUrl": "/players/mitchell_santner.png"
+    "imageUrl": "/players/mitchell_santner/avatar.webp"
   },
   {
     "id": "ipl_098_will_jacks",
@@ -1947,7 +1947,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 7.44,
     "rating": 87,
     "isSample": false,
-    "imageUrl": "/players/shardul_thakur.png"
+    "imageUrl": "/players/shardul_thakur/avatar.webp"
   },
   {
     "id": "ipl_152_yuvraj_singh",
@@ -1980,7 +1980,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 7.38,
     "rating": 87,
     "isSample": false,
-    "imageUrl": "/players/yuvraj_singh.png"
+    "imageUrl": "/players/yuvraj_singh/avatar.webp"
   },
   {
     "id": "ipl_027_krunal_pandya",
@@ -2013,7 +2013,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 7.32,
     "rating": 87,
     "isSample": false,
-    "imageUrl": "/players/krunal_pandya.png"
+    "imageUrl": "/players/krunal_pandya/avatar.webp"
   },
   {
     "id": "ipl_288_jason_holder",
@@ -2079,7 +2079,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 7.82,
     "rating": 85,
     "isSample": false,
-    "imageUrl": "/players/kedar_jadhav.png"
+    "imageUrl": "/players/kedar_jadhav/avatar.webp"
   },
   {
     "id": "ipl_210_corey_anderson",
@@ -2145,7 +2145,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 0,
     "rating": 97,
     "isSample": false,
-    "imageUrl": "/players/brendon_mccullum.png"
+    "imageUrl": "/players/brendon_mccullum/avatar.webp"
   },
   {
     "id": "ipl_003_ms_dhoni",
@@ -2178,7 +2178,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 0,
     "rating": 97,
     "isSample": false,
-    "imageUrl": "/players/ms_dhoni.png"
+    "imageUrl": "/players/ms_dhoni/avatar.webp"
   },
   {
     "id": "ipl_009_kl_rahul",
@@ -2244,7 +2244,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 0,
     "rating": 93,
     "isSample": false,
-    "imageUrl": "/players/dinesh_karthik.png"
+    "imageUrl": "/players/dinesh_karthik/avatar.webp"
   },
   {
     "id": "ipl_012_sanju_samson",
@@ -2277,7 +2277,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 0,
     "rating": 94,
     "isSample": false,
-    "imageUrl": "/players/sanju_samson.png"
+    "imageUrl": "/players/sanju_samson/avatar.webp"
   },
   {
     "id": "ipl_157_robin_uthappa",
@@ -2310,7 +2310,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 0,
     "rating": 93,
     "isSample": false,
-    "imageUrl": "/players/robin_uthappa.png"
+    "imageUrl": "/players/robin_uthappa/avatar.webp"
   },
   {
     "id": "ipl_093_phil_salt",
@@ -2376,7 +2376,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 0,
     "rating": 93,
     "isSample": false,
-    "imageUrl": "/players/heinrich_klaasen.png"
+    "imageUrl": "/players/heinrich_klaasen/avatar.webp"
   },
   {
     "id": "ipl_128_devon_conway",
@@ -2475,7 +2475,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 0,
     "rating": 92,
     "isSample": false,
-    "imageUrl": "/players/rishabh_pant.png"
+    "imageUrl": "/players/rishabh_pant/avatar.webp"
   },
   {
     "id": "ipl_096_jonny_bairstow",
@@ -2508,7 +2508,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 0,
     "rating": 91,
     "isSample": false,
-    "imageUrl": "/players/jonny_bairstow.png"
+    "imageUrl": "/players/jonny_bairstow/avatar.webp"
   },
   {
     "id": "ipl_139_rahmanullah_gu",
@@ -2541,7 +2541,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 0,
     "rating": 89,
     "isSample": false,
-    "imageUrl": "/players/rahmanullah_gurbaz.png"
+    "imageUrl": "/players/rahmanullah_gurbaz/avatar.webp"
   },
   {
     "id": "ipl_025_ishan_kishan",
@@ -2607,7 +2607,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 8.4,
     "rating": 87,
     "isSample": false,
-    "imageUrl": "/players/tristan_stubbs.png"
+    "imageUrl": "/players/tristan_stubbs/avatar.webp"
   },
   {
     "id": "ipl_269_josh_inglis",
@@ -2640,7 +2640,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 0,
     "rating": 84,
     "isSample": false,
-    "imageUrl": "/players/josh_inglis.png"
+    "imageUrl": "/players/josh_inglis/avatar.webp"
   },
   {
     "id": "ipl_284_ryan_rickelton",
@@ -2673,7 +2673,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 0,
     "rating": 86,
     "isSample": false,
-    "imageUrl": "/players/ryan_rickelton.png"
+    "imageUrl": "/players/ryan_rickelton/avatar.webp"
   },
   {
     "id": "ipl_207_sam_billings",
@@ -2706,7 +2706,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 0,
     "rating": 83,
     "isSample": false,
-    "imageUrl": "/players/sam_billings.png"
+    "imageUrl": "/players/sam_billings/avatar.webp"
   },
   {
     "id": "ipl_148_mustafizur_rah",
@@ -2738,7 +2738,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 335,
     "economy": 7.38,
     "rating": 92,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/mustafizur_rahman/avatar.webp"
   },
   {
     "id": "ipl_024_bhuvneshwar_ku",
@@ -2771,7 +2772,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "economy": 7.28,
     "rating": 92,
     "isSample": false,
-    "imageUrl": "/players/bhuvneshwar_kumar.png"
+    "imageUrl": "/players/bhuvneshwar_kumar/avatar.webp"
   },
   {
     "id": "ipl_192_dale_steyn",
@@ -2869,7 +2870,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 213,
     "economy": 7.24,
     "rating": 86,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/mark_wood/avatar.webp"
   },
   {
     "id": "ipl_292_adam_milne",
@@ -2901,7 +2903,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 218,
     "economy": 7.27,
     "rating": 86,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/adam_milne/avatar.webp"
   },
   {
     "id": "ipl_106_kagiso_rabada",
@@ -2998,7 +3001,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 249,
     "economy": 8.39,
     "rating": 79,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/alzarri_joseph/avatar.webp"
   },
   {
     "id": "ipl_272_sean_abbott",
@@ -3030,7 +3034,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 188,
     "economy": 7.38,
     "rating": 83,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/sean_abbott/avatar.webp"
   },
   {
     "id": "ipl_046_avesh_khan",
@@ -3095,7 +3100,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 196,
     "economy": 7.45,
     "rating": 82,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/lungi_ngidi/avatar.webp"
   },
   {
     "id": "ipl_048_harshal_patel",
@@ -3160,7 +3166,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 215,
     "economy": 7.82,
     "rating": 81,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/lockie_ferguson/avatar.webp"
   },
   {
     "id": "ipl_035_mayank_yadav",
@@ -3192,7 +3199,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 192,
     "economy": 7.6,
     "rating": 81,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/mayank_yadav/avatar.webp"
   },
   {
     "id": "ipl_092_jofra_archer",
@@ -3224,7 +3232,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 195,
     "economy": 7.75,
     "rating": 80,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/jofra_archer/avatar.webp"
   },
   {
     "id": "ipl_169_sandeep_sharma",
@@ -3289,7 +3298,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 205,
     "economy": 7.85,
     "rating": 79,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/mitchell_starc/avatar.webp"
   },
   {
     "id": "ipl_293_kyle_jamieson",
@@ -3321,7 +3331,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 185,
     "economy": 7.55,
     "rating": 81,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/kyle_jamieson/avatar.webp"
   },
   {
     "id": "ipl_071_pat_cummins",
@@ -3353,7 +3364,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 178,
     "economy": 8.15,
     "rating": 76,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/pat_cummins/avatar.webp"
   },
   {
     "id": "ipl_295_naveen_ul_haq",
@@ -3385,7 +3397,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 170,
     "economy": 7.39,
     "rating": 82,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/naveen_ul_haq/avatar.webp"
   },
   {
     "id": "ipl_171_jaydev_unadkat",
@@ -3417,7 +3430,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 215,
     "economy": 8.1,
     "rating": 79,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/jaydev_unadkat/avatar.webp"
   },
   {
     "id": "ipl_020_mohammed_shami",
@@ -3514,7 +3528,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 216,
     "economy": 8.38,
     "rating": 76,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/mitchell_johnson/avatar.webp"
   },
   {
     "id": "ipl_099_gus_atkinson",
@@ -3546,7 +3561,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 167,
     "economy": 7.61,
     "rating": 79,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/gus_atkinson/avatar.webp"
   },
   {
     "id": "ipl_087_riley_meredith",
@@ -3610,7 +3626,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 128,
     "economy": 7.03,
     "rating": 81,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/xavier_bartlett/avatar.webp"
   },
   {
     "id": "ipl_074_josh_hazlewood",
@@ -3708,7 +3725,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 319,
     "economy": 7.55,
     "rating": 91,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/piyush_chawla/avatar.webp"
   },
   {
     "id": "ipl_022_yuzvendra_chah",
@@ -3773,7 +3791,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 325,
     "economy": 7.42,
     "rating": 91,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/adam_zampa/avatar.webp"
   },
   {
     "id": "ipl_154_harbhajan_sing",
@@ -3838,7 +3857,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 285,
     "economy": 7.18,
     "rating": 91,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/amit_mishra/avatar.webp"
   },
   {
     "id": "ipl_275_adil_rashid",
@@ -3870,7 +3890,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 218,
     "economy": 6.94,
     "rating": 89,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/adil_rashid/avatar.webp"
   },
   {
     "id": "ipl_145_maheesh_theeks",
@@ -3902,7 +3923,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 185,
     "economy": 6.85,
     "rating": 87,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/maheesh_theekshana/avatar.webp"
   },
   {
     "id": "ipl_018_kuldeep_yadav",
@@ -3999,7 +4021,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 152,
     "economy": 7.48,
     "rating": 79,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/ravi_bishnoi/avatar.webp"
   },
   {
     "id": "ipl_216_mujeeb_ur_rahm",
@@ -4031,7 +4054,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 150,
     "economy": 7.56,
     "rating": 79,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/mujeeb_ur_rahman/avatar.webp"
   },
   {
     "id": "ipl_138_noor_ahmad",
@@ -4063,7 +4087,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 138,
     "economy": 7.25,
     "rating": 80,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/noor_ahmad/avatar.webp"
   },
   {
     "id": "ipl_033_varun_chakrava",
@@ -4128,7 +4153,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 158,
     "economy": 7.69,
     "rating": 78,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/akeal_hosein/avatar.webp"
   },
   {
     "id": "ipl_056_rahul_chahar",
@@ -4160,7 +4186,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 130,
     "economy": 7.92,
     "rating": 75,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/rahul_chahar/avatar.webp"
   },
   {
     "id": "ipl_227_sai_kishore",
@@ -4192,7 +4219,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 78,
     "economy": 6.95,
     "rating": 79,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/sai_kishore/avatar.webp"
   },
   {
     "id": "ipl_180_chris_lynn",
@@ -4224,7 +4252,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 0,
     "economy": 0,
     "rating": 86,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/chris_lynn/avatar.webp"
   },
   {
     "id": "ipl_036_sai_sudharsan",
@@ -4289,7 +4318,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 6,
     "economy": 8.44,
     "rating": 85,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/steve_smith/avatar.webp"
   },
   {
     "id": "ipl_182_shaun_marsh",
@@ -4321,7 +4351,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 10,
     "economy": 7.71,
     "rating": 86,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/shaun_marsh/avatar.webp"
   },
   {
     "id": "ipl_028_devdutt_padikk",
@@ -4386,7 +4417,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 10,
     "economy": 8.99,
     "rating": 85,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/sherfane_rutherford/avatar.webp"
   },
   {
     "id": "ipl_278_dawid_malan",
@@ -4418,7 +4450,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 6,
     "economy": 9.19,
     "rating": 85,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/dawid_malan/avatar.webp"
   },
   {
     "id": "ipl_114_dewald_brevis",
@@ -4516,7 +4549,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 7,
     "economy": 8.47,
     "rating": 83,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/rahul_tripathi/avatar.webp"
   },
   {
     "id": "ipl_214_martin_guptill",
@@ -4548,7 +4582,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 2,
     "economy": 7.7,
     "rating": 84,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/martin_guptill/avatar.webp"
   },
   {
     "id": "ipl_199_evin_lewis",
@@ -4580,7 +4615,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 11,
     "economy": 7.57,
     "rating": 83,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/evin_lewis/avatar.webp"
   },
   {
     "id": "ipl_219_hanuma_vihari",
@@ -4612,7 +4648,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 10,
     "economy": 9.18,
     "rating": 83,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/hanuma_vihari/avatar.webp"
   },
   {
     "id": "ipl_195_hashim_amla",
@@ -4644,7 +4681,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 1,
     "economy": 8.71,
     "rating": 83,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/hashim_amla/avatar.webp"
   },
   {
     "id": "ipl_298_bhanuka_rajapa",
@@ -4708,7 +4746,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 10,
     "economy": 7.7,
     "rating": 82,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/karun_nair/avatar.webp"
   },
   {
     "id": "ipl_121_rovman_powell",
@@ -4740,7 +4779,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 0,
     "economy": 0,
     "rating": 82,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/rovman_powell/avatar.webp"
   },
   {
     "id": "ipl_202_alex_hales",
@@ -4772,7 +4812,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 11,
     "economy": 8.6,
     "rating": 81,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/alex_hales/avatar.webp"
   },
   {
     "id": "ipl_203_jason_roy",
@@ -4804,7 +4845,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 11,
     "economy": 8.31,
     "rating": 81,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/jason_roy/avatar.webp"
   },
   {
     "id": "ipl_225_shahrukh_khan",
@@ -4836,7 +4878,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 4,
     "economy": 8.6,
     "rating": 81,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/shahrukh_khan/avatar.webp"
   },
   {
     "id": "ipl_070_mayank_agarwal",
@@ -4868,7 +4911,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 5,
     "economy": 8.47,
     "rating": 81,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/mayank_agarwal/avatar.webp"
   },
   {
     "id": "ipl_235_abhinav_manoha",
@@ -4932,7 +4976,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 11,
     "economy": 7.9,
     "rating": 80,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/sarfaraz_khan/avatar.webp"
   },
   {
     "id": "ipl_236_sachin_baby",
@@ -4964,7 +5009,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 11,
     "economy": 9.15,
     "rating": 81,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/sachin_baby/avatar.webp"
   },
   {
     "id": "ipl_069_manish_pandey",
@@ -4996,7 +5042,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 5,
     "economy": 8.83,
     "rating": 81,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/manish_pandey/avatar.webp"
   },
   {
     "id": "ipl_041_shashank_singh",
@@ -5061,7 +5108,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 1,
     "economy": 8.6,
     "rating": 80,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/ayush_badoni/avatar.webp"
   },
   {
     "id": "ipl_173_manoj_tiwary",
@@ -5125,7 +5173,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 10,
     "economy": 8.05,
     "rating": 79,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/yash_dhull/avatar.webp"
   },
   {
     "id": "ipl_255_mandeep_singh",
@@ -5157,7 +5206,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 0,
     "economy": 0,
     "rating": 79,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/mandeep_singh/avatar.webp"
   },
   {
     "id": "ipl_245_suyash_prabhud",
@@ -5189,7 +5239,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 8,
     "economy": 8.95,
     "rating": 79,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/suyash_prabhudessai/avatar.webp"
   },
   {
     "id": "ipl_267_priyam_garg",
@@ -5253,7 +5304,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 11,
     "economy": 7.81,
     "rating": 79,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/shaik_rasheed/avatar.webp"
   },
   {
     "id": "ipl_051_prithvi_shaw",
@@ -5285,7 +5337,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 1,
     "economy": 8.46,
     "rating": 78,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/prithvi_shaw/avatar.webp"
   },
   {
     "id": "ipl_223_rahul_buddhi",
@@ -5446,7 +5499,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 1,
     "economy": 7.84,
     "rating": 77,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/nehal_wadhera/avatar.webp"
   },
   {
     "id": "ipl_253_himmat_singh",
@@ -5478,7 +5532,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 3,
     "economy": 8.76,
     "rating": 77,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/himmat_singh/avatar.webp"
   },
   {
     "id": "ipl_243_atharva_taide",
@@ -5542,7 +5597,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 0,
     "economy": 0,
     "rating": 76,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/sameer_rizvi/avatar.webp"
   },
   {
     "id": "ipl_273_aaron_hardie",
@@ -5574,7 +5630,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 138,
     "economy": 7.64,
     "rating": 85,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/aaron_hardie/avatar.webp"
   },
   {
     "id": "ipl_103_dan_lawrence",
@@ -5606,7 +5663,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 122,
     "economy": 7.3,
     "rating": 86,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/dan_lawrence/avatar.webp"
   },
   {
     "id": "ipl_031_abhishek_sharm",
@@ -5638,7 +5696,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 38,
     "economy": 7.85,
     "rating": 84,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/abhishek_sharma/avatar.webp"
   },
   {
     "id": "ipl_038_riyan_parag",
@@ -5703,7 +5762,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 99,
     "economy": 7.45,
     "rating": 85,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/kyle_mayers/avatar.webp"
   },
   {
     "id": "ipl_076_mitchell_marsh",
@@ -5768,7 +5828,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 130,
     "economy": 7.84,
     "rating": 83,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/colin_munro/avatar.webp"
   },
   {
     "id": "ipl_206_chris_woakes",
@@ -5800,7 +5861,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 122,
     "economy": 7.96,
     "rating": 82,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/chris_woakes/avatar.webp"
   },
   {
     "id": "ipl_133_daryl_mitchell",
@@ -5832,7 +5894,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 42,
     "economy": 8.4,
     "rating": 82,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/daryl_mitchell/avatar.webp"
   },
   {
     "id": "ipl_291_james_neesham",
@@ -5864,7 +5927,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 113,
     "economy": 7.97,
     "rating": 82,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/james_neesham/avatar.webp"
   },
   {
     "id": "ipl_264_nitish_rana",
@@ -5995,7 +6059,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 78,
     "economy": 7.75,
     "rating": 82,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/rahul_tewatia/avatar.webp"
   },
   {
     "id": "ipl_123_romario_shephe",
@@ -6027,7 +6092,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 93,
     "economy": 7.9,
     "rating": 81,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/romario_shepherd/avatar.webp"
   },
   {
     "id": "ipl_158_yusuf_pathan",
@@ -6059,7 +6125,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 95,
     "economy": 7.45,
     "rating": 82,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/yusuf_pathan/avatar.webp"
   },
   {
     "id": "ipl_176_pawan_negi",
@@ -6123,7 +6190,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 135,
     "economy": 8.45,
     "rating": 79,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/gulbadin_naib/avatar.webp"
   },
   {
     "id": "ipl_189_dan_christian",
@@ -6155,7 +6223,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 87,
     "economy": 8.3,
     "rating": 80,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/dan_christian/avatar.webp"
   },
   {
     "id": "ipl_194_jp_duminy",
@@ -6187,7 +6256,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 122,
     "economy": 8.38,
     "rating": 79,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/jp_duminy/avatar.webp"
   },
   {
     "id": "ipl_279_jacob_bethell",
@@ -6252,7 +6322,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 94,
     "economy": 8.53,
     "rating": 79,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/matthew_short/avatar.webp"
   },
   {
     "id": "ipl_208_joe_denly",
@@ -6284,7 +6355,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 89,
     "economy": 8.04,
     "rating": 80,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/joe_denly/avatar.webp"
   },
   {
     "id": "ipl_126_roston_chase",
@@ -6316,7 +6388,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 64,
     "economy": 7.99,
     "rating": 80,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/roston_chase/avatar.webp"
   },
   {
     "id": "ipl_026_venkatesh_iyer",
@@ -6348,7 +6421,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 34,
     "economy": 8.6,
     "rating": 79,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/venkatesh_iyer/avatar.webp"
   },
   {
     "id": "ipl_142_mohammad_nabi",
@@ -6380,7 +6454,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 93,
     "economy": 7.72,
     "rating": 80,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/mohammad_nabi/avatar.webp"
   },
   {
     "id": "ipl_116_wiaan_mulder",
@@ -6412,7 +6487,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 77,
     "economy": 8.05,
     "rating": 79,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/wiaan_mulder/avatar.webp"
   },
   {
     "id": "ipl_212_colin_de_grand",
@@ -6444,7 +6520,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 66,
     "economy": 7.52,
     "rating": 80,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/colin_de_grandhomme/avatar.webp"
   },
   {
     "id": "ipl_226_vijay_shankar",
@@ -6476,7 +6553,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 42,
     "economy": 8.55,
     "rating": 78,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/vijay_shankar/avatar.webp"
   },
   {
     "id": "ipl_060_mahipal_lomror",
@@ -6508,7 +6586,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 64,
     "economy": 7.77,
     "rating": 79,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/mahipal_lomror/avatar.webp"
   },
   {
     "id": "ipl_258_gurkeerat_sing",
@@ -6540,7 +6619,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 66,
     "economy": 7.75,
     "rating": 79,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/gurkeerat_singh_mann/avatar.webp"
   },
   {
     "id": "ipl_079_cameron_green",
@@ -6572,7 +6652,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 48,
     "economy": 8.45,
     "rating": 78,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/cameron_green/avatar.webp"
   },
   {
     "id": "ipl_280_brydon_carse",
@@ -6604,7 +6685,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 82,
     "economy": 8.1,
     "rating": 78,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/brydon_carse/avatar.webp"
   },
   {
     "id": "ipl_112_marco_jansen",
@@ -6669,7 +6751,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 54,
     "economy": 7.98,
     "rating": 78,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/tom_curran/avatar.webp"
   },
   {
     "id": "ipl_186_darcy_short",
@@ -6701,7 +6784,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 45,
     "economy": 8.45,
     "rating": 77,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/darcy_short/avatar.webp"
   },
   {
     "id": "ipl_129_rachin_ravindr",
@@ -6733,7 +6817,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 32,
     "economy": 7.65,
     "rating": 80,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/rachin_ravindra/avatar.webp"
   },
   {
     "id": "ipl_231_krishnappa_gow",
@@ -6765,7 +6850,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 76,
     "economy": 8.05,
     "rating": 77,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/krishnappa_gowtham/avatar.webp"
   },
   {
     "id": "ipl_242_shams_mulani",
@@ -6829,7 +6915,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 68,
     "economy": 8.38,
     "rating": 76,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/azmatullah_omarzai/avatar.webp"
   },
   {
     "id": "ipl_052_deepak_hooda",
@@ -6861,7 +6948,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 33,
     "economy": 7.15,
     "rating": 80,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/deepak_hooda/avatar.webp"
   },
   {
     "id": "ipl_188_ben_cutting",
@@ -6893,7 +6981,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 43,
     "economy": 8.01,
     "rating": 77,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/ben_cutting/avatar.webp"
   },
   {
     "id": "ipl_200_carlos_brathwa",
@@ -6925,7 +7014,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 57,
     "economy": 8.57,
     "rating": 75,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/carlos_brathwaite/avatar.webp"
   },
   {
     "id": "ipl_257_ramandeep_sing",
@@ -6957,7 +7047,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 29,
     "economy": 7.94,
     "rating": 77,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/ramandeep_singh/avatar.webp"
   },
   {
     "id": "ipl_165_stuart_binny",
@@ -6989,7 +7080,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 55,
     "economy": 8.31,
     "rating": 75,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/stuart_binny/avatar.webp"
   },
   {
     "id": "ipl_270_ashton_agar",
@@ -7021,7 +7113,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 45,
     "economy": 8.03,
     "rating": 75,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/ashton_agar/avatar.webp"
   },
   {
     "id": "ipl_256_harpreet_brar",
@@ -7053,7 +7146,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 34,
     "economy": 8.59,
     "rating": 74,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/harpreet_brar/avatar.webp"
   },
   {
     "id": "ipl_250_atit_sheth",
@@ -7214,7 +7308,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 30,
     "economy": 7.61,
     "rating": 76,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/lalit_yadav/avatar.webp"
   },
   {
     "id": "ipl_261_nishant_sindhu",
@@ -7278,7 +7373,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 0,
     "economy": 0,
     "rating": 82,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/parthiv_patel/avatar.webp"
   },
   {
     "id": "ipl_049_jitesh_sharma",
@@ -7408,7 +7504,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 0,
     "economy": 0,
     "rating": 79,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/wriddhiman_saha/avatar.webp"
   },
   {
     "id": "ipl_237_vishnu_vinod",
@@ -7472,7 +7569,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 0,
     "economy": 0,
     "rating": 79,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/finn_allen/avatar.webp"
   },
   {
     "id": "ipl_248_urvil_patel",
@@ -7504,7 +7602,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 0,
     "economy": 0,
     "rating": 80,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/urvil_patel/avatar.webp"
   },
   {
     "id": "ipl_228_narayan_jagade",
@@ -7568,7 +7667,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 0,
     "economy": 0,
     "rating": 78,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/donovan_ferreira/avatar.webp"
   },
   {
     "id": "ipl_300_litton_das",
@@ -7600,7 +7700,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 0,
     "economy": 0,
     "rating": 78,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/litton_das/avatar.webp"
   },
   {
     "id": "ipl_040_prabhsimran_si",
@@ -7632,7 +7733,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 0,
     "economy": 0,
     "rating": 78,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/prabhsimran_singh/avatar.webp"
   },
   {
     "id": "ipl_172_naman_ojha",
@@ -7664,7 +7766,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 0,
     "economy": 0,
     "rating": 79,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/naman_ojha/avatar.webp"
   },
   {
     "id": "ipl_220_ricky_bhui",
@@ -7696,7 +7799,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 0,
     "economy": 0,
     "rating": 78,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/ricky_bhui/avatar.webp"
   },
   {
     "id": "ipl_230_baba_indrajith",
@@ -7760,7 +7864,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 0,
     "economy": 0,
     "rating": 76,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/abishek_porel/avatar.webp"
   },
   {
     "id": "ipl_175_shreevats_gosw",
@@ -7856,7 +7961,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 0,
     "economy": 0,
     "rating": 76,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/sheldon_jackson/avatar.webp"
   },
   {
     "id": "ipl_161_umesh_yadav",
@@ -7921,7 +8027,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 108,
     "economy": 7.01,
     "rating": 81,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/akash_deep/avatar.webp"
   },
   {
     "id": "ipl_135_matt_henry",
@@ -7953,7 +8060,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 132,
     "economy": 7.28,
     "rating": 80,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/matt_henry/avatar.webp"
   },
   {
     "id": "ipl_019_arshdeep_singh",
@@ -7985,7 +8093,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 195,
     "economy": 8.35,
     "rating": 75,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/arshdeep_singh/avatar.webp"
   },
   {
     "id": "ipl_102_tymal_mills",
@@ -8017,7 +8126,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 196,
     "economy": 8.75,
     "rating": 72,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/tymal_mills/avatar.webp"
   },
   {
     "id": "ipl_246_chetan_sakariy",
@@ -8081,7 +8191,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 129,
     "economy": 7.76,
     "rating": 76,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/jason_behrendorff/avatar.webp"
   },
   {
     "id": "ipl_057_tushar_deshpan",
@@ -8146,7 +8257,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 158,
     "economy": 8.12,
     "rating": 74,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/anrich_nortje/avatar.webp"
   },
   {
     "id": "ipl_168_vinay_kumar",
@@ -8178,7 +8290,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 150,
     "economy": 8.1,
     "rating": 74,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/vinay_kumar/avatar.webp"
   },
   {
     "id": "ipl_277_chris_jordan",
@@ -8210,7 +8323,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 103,
     "economy": 7.29,
     "rating": 78,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/chris_jordan/avatar.webp"
   },
   {
     "id": "ipl_058_mukesh_kumar",
@@ -8242,7 +8356,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 177,
     "economy": 8.63,
     "rating": 71,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/mukesh_kumar/avatar.webp"
   },
   {
     "id": "ipl_085_nathan_ellis",
@@ -8274,7 +8389,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 133,
     "economy": 8.03,
     "rating": 74,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/nathan_ellis/avatar.webp"
   },
   {
     "id": "ipl_021_mohammed_siraj",
@@ -8339,7 +8455,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 138,
     "economy": 8.15,
     "rating": 74,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/ishant_sharma/avatar.webp"
   },
   {
     "id": "ipl_113_gerald_coetzee",
@@ -8371,7 +8488,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 84,
     "economy": 7.35,
     "rating": 76,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/gerald_coetzee/avatar.webp"
   },
   {
     "id": "ipl_140_fazalhaq_faroo",
@@ -8403,7 +8521,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 133,
     "economy": 8.27,
     "rating": 72,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/fazalhaq_farooqi/avatar.webp"
   },
   {
     "id": "ipl_183_andrew_tye",
@@ -8435,7 +8554,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 136,
     "economy": 8.54,
     "rating": 70,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/andrew_tye/avatar.webp"
   },
   {
     "id": "ipl_143_matheesha_path",
@@ -8500,7 +8620,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 114,
     "economy": 8.09,
     "rating": 72,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/navdeep_saini/avatar.webp"
   },
   {
     "id": "ipl_044_khaleel_ahmed",
@@ -8532,7 +8653,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 132,
     "economy": 8.52,
     "rating": 69,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/khaleel_ahmed/avatar.webp"
   },
   {
     "id": "ipl_150_nahid_rana",
@@ -8564,7 +8686,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 57,
     "economy": 7.28,
     "rating": 75,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/nahid_rana/avatar.webp"
   },
   {
     "id": "ipl_294_will_orourke",
@@ -8596,7 +8719,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 127,
     "economy": 8.65,
     "rating": 68,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/will_orourke/avatar.webp"
   },
   {
     "id": "ipl_213_tim_southee",
@@ -8628,7 +8752,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 105,
     "economy": 8.55,
     "rating": 68,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/tim_southee/avatar.webp"
   },
   {
     "id": "ipl_088_jhye_richardso",
@@ -8660,7 +8785,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 117,
     "economy": 8.67,
     "rating": 67,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/jhye_richardson/avatar.webp"
   },
   {
     "id": "ipl_266_shivam_mavi",
@@ -8692,7 +8818,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 63,
     "economy": 7.64,
     "rating": 72,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/shivam_mavi/avatar.webp"
   },
   {
     "id": "ipl_043_t_natarajan",
@@ -8724,7 +8851,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 115,
     "economy": 8.55,
     "rating": 68,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/t_natarajan/avatar.webp"
   },
   {
     "id": "ipl_204_liam_plunkett",
@@ -8756,7 +8884,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 88,
     "economy": 8.13,
     "rating": 70,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/liam_plunkett/avatar.webp"
   },
   {
     "id": "ipl_224_cv_milind",
@@ -8788,7 +8917,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 35,
     "economy": 7.18,
     "rating": 74,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/cv_milind/avatar.webp"
   },
   {
     "id": "ipl_170_siddarth_kaul",
@@ -8820,7 +8950,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 79,
     "economy": 8.09,
     "rating": 70,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/siddarth_kaul/avatar.webp"
   },
   {
     "id": "ipl_084_spencer_johnso",
@@ -8852,7 +8983,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 98,
     "economy": 8.36,
     "rating": 69,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/spencer_johnson/avatar.webp"
   },
   {
     "id": "ipl_238_basil_thampi",
@@ -8948,7 +9080,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 47,
     "economy": 7.74,
     "rating": 70,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/shamar_joseph/avatar.webp"
   },
   {
     "id": "ipl_276_reece_topley",
@@ -8980,7 +9113,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 89,
     "economy": 8.74,
     "rating": 65,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/reece_topley/avatar.webp"
   },
   {
     "id": "ipl_166_dhawal_kulkarn",
@@ -9108,7 +9242,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 70,
     "economy": 8.42,
     "rating": 66,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/mohit_sharma/avatar.webp"
   },
   {
     "id": "ipl_299_dushmantha_cha",
@@ -9140,7 +9275,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 60,
     "economy": 8.21,
     "rating": 67,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/dushmantha_chameera/avatar.webp"
   },
   {
     "id": "ipl_034_harshit_rana",
@@ -9237,7 +9373,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 61,
     "economy": 8.74,
     "rating": 63,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/anshul_kamboj/avatar.webp"
   },
   {
     "id": "ipl_059_yash_dayal",
@@ -9366,7 +9503,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 42,
     "economy": 8.63,
     "rating": 63,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/nuwan_thushara/avatar.webp"
   },
   {
     "id": "ipl_240_km_asif",
@@ -9430,7 +9568,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 26,
     "economy": 8.43,
     "rating": 63,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/vyshak_vijaykumar/avatar.webp"
   },
   {
     "id": "ipl_147_eshan_malinga",
@@ -9462,7 +9601,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 28,
     "economy": 8.97,
     "rating": 62,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/eshan_malinga/avatar.webp"
   },
   {
     "id": "ipl_217_sandeep_lamich",
@@ -9494,7 +9634,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 81,
     "economy": 7.42,
     "rating": 75,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/sandeep_lamichhane/avatar.webp"
   },
   {
     "id": "ipl_282_keshav_maharaj",
@@ -9526,7 +9667,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 114,
     "economy": 8.42,
     "rating": 69,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/keshav_maharaj/avatar.webp"
   },
   {
     "id": "ipl_115_tabraiz_shamsi",
@@ -9590,7 +9732,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 72,
     "economy": 7.97,
     "rating": 70,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/allah_ghazanfar/avatar.webp"
   },
   {
     "id": "ipl_178_pragyan_ojha",
@@ -9654,7 +9797,8 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 48,
     "economy": 7.94,
     "rating": 68,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/shreyas_gopal/avatar.webp"
   },
   {
     "id": "ipl_252_suyash_sharma",
@@ -9719,6 +9863,7 @@ export const IPL_PLAYERS_DATA: Player[] = [
     "wickets": 39,
     "economy": 8.84,
     "rating": 62,
-    "isSample": false
+    "isSample": false,
+    "imageUrl": "/players/murugan_ashwin/avatar.webp"
   }
 ];
