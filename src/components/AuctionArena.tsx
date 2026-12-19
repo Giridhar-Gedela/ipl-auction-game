@@ -20,7 +20,6 @@ import {
 import type {
   AuctionRoom,
   AuthUser,
-  CommentarySpeakerId,
   LocalAudioPreferences,
   RoomTeam,
   TeamLineup,
@@ -28,6 +27,7 @@ import type {
 import {
   AUCTION_FORMAT_PRESETS,
   computeTeamStrength,
+  formatFanPulseOutOf10,
   formatLakhs,
   getFormatLimits,
   getMinBidIncrementLakhs,
@@ -38,12 +38,9 @@ import {
   isPlayerOverseas,
 } from '../game/rules';
 import { api } from '../utils/apiClient';
-import {
-  normalizeLanguage,
-  SPEAKER_META,
-} from '../game/commentaryEngine';
 import { preloadActiveSetImages } from '../utils/playerImages';
 import { soundEngine, type SoundCueType } from '../utils/soundEngine';
+import { OverseasFlightIcon, RoleIcon } from './RoleIcon';
 import { TeamCrest } from './TeamCrest';
 import { AuctionStageCard } from './AuctionStageCard';
 import { AuctionWorkbench } from './AuctionWorkbench';
@@ -54,10 +51,7 @@ interface AuctionArenaProps {
   user: AuthUser;
   audioPrefs: LocalAudioPreferences;
   latestSoundCue: { cue: string; seq: number } | null;
-  latestFxTier: { tier: '15cr' | '20cr' | '25cr'; seq: number } | null;
   onToggleMute: () => void;
-  onToggleCommentary: () => void;
-  onSelectVoiceBot: (bot: CommentarySpeakerId | 'auto') => void;
   onOpenSettings: () => void;
   onOpenDatabase: () => void;
   onRoomUpdate: (room: AuctionRoom) => void;
@@ -70,10 +64,7 @@ export function AuctionArena({
   user,
   audioPrefs,
   latestSoundCue,
-  latestFxTier,
   onToggleMute,
-  onToggleCommentary,
-  onSelectVoiceBot,
   onOpenSettings,
   onOpenDatabase,
   onRoomUpdate,
@@ -84,12 +75,9 @@ export function AuctionArena({
   const [copiedCode, setCopiedCode] = useState(false);
   const [inspectedTeamId, setInspectedTeamId] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<'stage' | 'workbench'>('stage');
-  const [shakeMode, setShakeMode] = useState<'none' | 'mild' | 'heavy'>('none');
   const [confirmRestart, setConfirmRestart] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const lastCelebratedSeq = useRef<number>(0);
-  const lastSpokenCommentId = useRef<string | null>(null);
-  const showCommentary = audioPrefs.showCommentary !== false;
 
   const isHost = room.hostUserId === user.id;
   const myTeam = room.teams.find((t) => t.ownerType === 'human' && t.ownerUserId === user.id);
@@ -118,14 +106,6 @@ export function AuctionArena({
     soundEngine.playCue(latestSoundCue.cue as SoundCueType, audioPrefs);
   }, [latestSoundCue, room.settings.soundEffectsEnabled, audioPrefs]);
 
-  // Trigger high-value shake once per threshold crossing
-  useEffect(() => {
-    if (!latestFxTier || audioPrefs.reducedMotion) return;
-    setShakeMode(latestFxTier.tier === '15cr' ? 'mild' : 'heavy');
-    const timer = setTimeout(() => setShakeMode('none'), 550);
-    return () => clearTimeout(timer);
-  }, [latestFxTier, audioPrefs.reducedMotion]);
-
   // SOLD celebration confetti
   useEffect(() => {
     if (
@@ -142,44 +122,6 @@ export function AuctionArena({
       });
     }
   }, [state.phase, state.sequenceId, state.currentBidLakhs, audioPrefs.reducedMotion]);
-
-  // Optional browser Web Speech readout + guest cue
-  useEffect(() => {
-    if (!showCommentary) {
-      soundEngine.stopCommentarySpeech();
-      return;
-    }
-    const topLine = room.commentary[0];
-    if (!topLine || topLine.id === lastSpokenCommentId.current) return;
-    lastSpokenCommentId.current = topLine.id;
-
-    const lang = normalizeLanguage(room.settings.commentaryLanguage);
-    const activeSpeaker: CommentarySpeakerId =
-      audioPrefs.selectedVoiceBot && audioPrefs.selectedVoiceBot !== 'auto'
-        ? audioPrefs.selectedVoiceBot
-        : topLine.speaker;
-
-    soundEngine.speakCommentary(
-      topLine.id,
-      topLine.text,
-      activeSpeaker,
-      topLine.eventType,
-      lang,
-      audioPrefs,
-    );
-
-    const isGuestLine =
-      Boolean(topLine.isGuest) || Boolean(SPEAKER_META[topLine.speaker]?.isGuest);
-    if (isGuestLine && room.settings.soundEffectsEnabled) {
-      soundEngine.playCue('guest_entry', audioPrefs);
-    }
-  }, [
-    room.commentary,
-    room.settings.commentaryLanguage,
-    room.settings.soundEffectsEnabled,
-    audioPrefs,
-    showCommentary,
-  ]);
 
   const hasCurrentBid = state.highestBidderTeamId !== null && state.currentBidLakhs > 0;
   const nextSteppedBid = player
@@ -301,13 +243,6 @@ export function AuctionArena({
   );
   const autoBidCapLakhs = room.autoBidCapLakhsByUser?.[user.id] ?? null;
 
-  const containerShakeClass =
-    shakeMode === 'heavy'
-      ? 'animate-shake-heavy'
-      : shakeMode === 'mild'
-        ? 'animate-shake-mild'
-        : '';
-
   function copyRoomCode() {
     const shareUrl = `${window.location.origin}/?room=${room.code}`;
     navigator.clipboard?.writeText(shareUrl).catch(() => {});
@@ -353,7 +288,7 @@ export function AuctionArena({
   }
 
   return (
-    <div className={`min-h-screen bg-[#09090B] text-[#FAFAFA] flex flex-col ${containerShakeClass}`}>
+    <div className="min-h-screen bg-[#09090B] text-[#FAFAFA] flex flex-col">
       {/* BROADCAST TOP BAR */}
       <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#09090B]/95 px-3 sm:px-6 py-2.5 flex items-center justify-between gap-4">
         {/* Left: Exit + Room Code + Live Lot Readout */}
@@ -497,7 +432,7 @@ export function AuctionArena({
           <button
             type="button"
             onClick={onOpenSettings}
-            aria-label="Open audio and commentary settings"
+            aria-label="Open audio settings"
             className="h-9 px-2.5 rounded-lg bg-[#111114] border border-white/[0.08] text-[#A1A1AA] hover:text-[#FAFAFA] shrink-0 flex items-center transition-colors"
           >
             <Settings className="w-3.5 h-3.5" />
@@ -553,6 +488,7 @@ export function AuctionArena({
             showPlayerStats={showPlayerStats}
             isStarred={Boolean(player && userTargets.has(player.id))}
             autoBidCapLakhs={autoBidCapLakhs}
+            reducedMotion={audioPrefs.reducedMotion}
             onToggleStar={handleToggleTarget}
           />
 
@@ -702,11 +638,6 @@ export function AuctionArena({
             myTeam={myTeam}
             userId={user.id}
             isHost={isHost}
-            showCommentary={showCommentary}
-            selectedVoiceBot={audioPrefs.selectedVoiceBot ?? 'kaushik'}
-            commentaryVolume={audioPrefs.commentaryVolume}
-            onSelectVoiceBot={onSelectVoiceBot}
-            onToggleCommentary={onToggleCommentary}
             onOpenSettings={onOpenSettings}
             onInspectTeam={(tid) => setInspectedTeamId(tid)}
             onToggleTarget={handleToggleTarget}
@@ -768,7 +699,7 @@ export function AuctionArena({
                   <p className="text-xs text-[#A1A1AA] font-mono-tabular">
                     Purse Left: {formatLakhs(inspectedTeam.purseLakhs)} ·{' '}
                     {inspectedStrength.totalFantasyPoints.toLocaleString()} FP · Pulse{' '}
-                    {inspectedStrength.avgFanPulse}/100
+                    {formatFanPulseOutOf10(inspectedStrength.avgFanPulse)}/10
                   </p>
                 </div>
               </div>
@@ -794,11 +725,17 @@ export function AuctionArena({
                     className="rounded-xl bg-[#09090B] border border-white/[0.08] px-3.5 py-2.5 flex items-center justify-between text-xs gap-2"
                   >
                     <div className="min-w-0">
-                      <p className="font-semibold text-[#FAFAFA] truncate">{pur.player.name}</p>
-                      <p className="text-[#A1A1AA] font-mono-tabular">
-                        {pur.player.setCode ?? pur.player.category} · {pur.player.role} ·{' '}
-                        {getPlayerFantasyPoints(pur.player).toLocaleString()} FP · Pulse{' '}
-                        {getPlayerFanPulse(pur.player)}
+                      <p className="font-semibold text-[#FAFAFA] truncate flex items-center gap-1.5">
+                        <span className="truncate">{pur.player.name}</span>
+                        {isPlayerOverseas(pur.player) && <OverseasFlightIcon size={12} />}
+                      </p>
+                      <p className="text-[#A1A1AA] font-mono-tabular flex items-center gap-1.5 mt-0.5">
+                        <RoleIcon role={pur.player.role} size={14} />
+                        <span>{pur.player.role}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{getPlayerFantasyPoints(pur.player).toLocaleString()} FP</span>
+                        <span aria-hidden="true">·</span>
+                        <span>Pulse {formatFanPulseOutOf10(getPlayerFanPulse(pur.player))}/10</span>
                       </p>
                     </div>
                     <span className="font-mono-tabular font-semibold text-[#D4AF37] shrink-0">

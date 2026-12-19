@@ -1,18 +1,5 @@
 import { Volume2, VolumeX, X } from 'lucide-react';
-import type {
-  AuctionSettings,
-  CommentaryIntensity,
-  CommentaryLanguage,
-  CommentarySpeakerId,
-  LocalAudioPreferences,
-} from '../../shared/types';
-import { VOICE_CLONE_BOTS } from '../config/characterVoices';
-import {
-  getCommentaryBoothConfig,
-  normalizeIntensity,
-  normalizeLanguage,
-  SPEAKER_META,
-} from '../game/commentaryEngine';
+import type { AuctionSettings, LocalAudioPreferences } from '../../shared/types';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -35,28 +22,6 @@ export function SettingsModal({
 }: SettingsModalProps) {
   if (!isOpen) return null;
 
-  const activeLanguage = normalizeLanguage(roomSettings.commentaryLanguage);
-  const activeIntensity = normalizeIntensity(roomSettings.commentaryIntensity, activeLanguage);
-  const booth = getCommentaryBoothConfig(activeLanguage, activeIntensity);
-  const activeVoiceBot = audioPrefs.selectedVoiceBot ?? 'kaushik';
-
-  function handleLanguageChange(nextLang: CommentaryLanguage) {
-    const forcedIntensity = normalizeIntensity(activeIntensity, nextLang);
-    onUpdateRoomSettings({
-      commentaryLanguage: nextLang,
-      commentaryIntensity: forcedIntensity,
-      commentaryCharacter: 'all',
-    });
-  }
-
-  function handleIntensityChange(nextIntensity: CommentaryIntensity) {
-    const safeIntensity = normalizeIntensity(nextIntensity, activeLanguage);
-    onUpdateRoomSettings({
-      commentaryIntensity: safeIntensity,
-      commentaryCharacter: 'all',
-    });
-  }
-
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
@@ -64,80 +29,32 @@ export function SettingsModal({
       aria-modal="true"
       aria-labelledby="settings-modal-title"
     >
-      <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-xl bg-[#111114] border border-zinc-800 p-6 shadow-2xl space-y-6">
+      <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl bg-[#111114] border border-zinc-800 p-6 shadow-2xl space-y-6">
         <div className="flex items-center justify-between border-b border-zinc-800 pb-4">
           <div>
             <h2 id="settings-modal-title" className="font-display text-2xl font-semibold text-zinc-100">
-              Commentary & Sound Settings
+              Audio Settings
             </h2>
             <p className="text-xs text-zinc-400">
-              Host controls room language and mode. Device audio stays personal.
+              Control auction sound effects and personal device preferences.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close commentary and sound settings"
+            aria-label="Close audio settings"
             className="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Host-Synchronized Commentary Settings */}
-        <section className="space-y-4">
+        {/* Room Sound Effects Toggle */}
+        <section className="space-y-3">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-[#D4AF37]">
-            Room Commentary {isHost ? '· Synced' : '· Host Controlled'}
+            Room Sound {isHost ? '· Host Controlled' : '· Synced'}
           </h3>
-
-          <div>
-            <label htmlFor="set-lang" className="block text-xs font-medium text-zinc-300 mb-1.5">
-              Language
-            </label>
-            <select
-              id="set-lang"
-              disabled={!isHost}
-              value={activeLanguage}
-              onChange={(e) => handleLanguageChange(e.target.value as CommentaryLanguage)}
-              className="w-full rounded-lg bg-[#09090B] border border-zinc-800 focus:border-[#D4AF37] focus:outline-none px-3 py-2 text-sm text-zinc-100 disabled:opacity-60"
-            >
-              <option value="telugu">Telugu</option>
-              <option value="hindi">Hindi</option>
-              <option value="indian_english">English</option>
-            </select>
-            <p className="text-[11px] text-zinc-400 mt-1.5">
-              {activeVoiceBot === 'auto' || activeVoiceBot === 'kaushik'
-                ? booth.shortNames
-                : SPEAKER_META[activeVoiceBot]?.name ?? booth.shortNames}
-            </p>
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="set-mode" className="block text-xs font-medium text-zinc-300">
-                Commentary Mode
-              </label>
-              {!booth.supportsUncensored && (
-                <span className="text-[11px] text-zinc-400">
-                  Censored only for English
-                </span>
-              )}
-            </div>
-            <select
-              id="set-mode"
-              disabled={!isHost}
-              value={activeIntensity}
-              onChange={(e) => handleIntensityChange(e.target.value as CommentaryIntensity)}
-              className="w-full rounded-lg bg-[#09090B] border border-zinc-800 focus:border-[#D4AF37] focus:outline-none px-3 py-2 text-sm text-zinc-100 disabled:opacity-60"
-            >
-              <option value="censored">Censored</option>
-              <option value="uncensored" disabled={!booth.supportsUncensored}>
-                Uncensored
-              </option>
-            </select>
-          </div>
-
-          <label className="flex items-center gap-2.5 text-xs text-zinc-300 cursor-pointer pt-1">
+          <label className="flex items-center gap-2.5 text-xs text-zinc-300 cursor-pointer">
             <input
               type="checkbox"
               disabled={!isHost}
@@ -145,14 +62,14 @@ export function SettingsModal({
               onChange={(e) => onUpdateRoomSettings({ soundEffectsEnabled: e.target.checked })}
               className="accent-[#D4AF37]"
             />
-            Room Sound & Visual High-Bid Effects Enabled
+            Enable Auction Gavel &amp; Bid Sound Effects
           </label>
         </section>
 
         {/* Personal Audio & Accessibility */}
         <section className="space-y-4 pt-4 border-t border-zinc-800">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-zinc-200">Your Device Audio & Accessibility</h3>
+            <h3 className="text-sm font-semibold text-zinc-200">Your Device Audio</h3>
             <button
               type="button"
               onClick={() =>
@@ -169,28 +86,10 @@ export function SettingsModal({
             </button>
           </div>
 
-          <div className="grid sm:grid-cols-3 gap-4 text-xs">
-            <div>
-              <label htmlFor="vol-cmt" className="block text-zinc-300 mb-1">
-                Commentary Voice ({Math.round(audioPrefs.commentaryVolume * 100)}%)
-              </label>
-              <input
-                id="vol-cmt"
-                type="range"
-                min={0}
-                max={1}
-                step={0.05}
-                value={audioPrefs.commentaryVolume}
-                onChange={(e) =>
-                  onUpdateAudioPrefs({ ...audioPrefs, commentaryVolume: Number(e.target.value) })
-                }
-                className="w-full accent-[#D4AF37]"
-              />
-            </div>
-
+          <div className="grid sm:grid-cols-2 gap-4 text-xs">
             <div>
               <label htmlFor="vol-sfx" className="block text-zinc-300 mb-1">
-                Meme SFX ({Math.round(audioPrefs.sfxVolume * 100)}%)
+                Bid SFX ({Math.round(audioPrefs.sfxVolume * 100)}%)
               </label>
               <input
                 id="vol-sfx"
@@ -225,62 +124,7 @@ export function SettingsModal({
             </div>
           </div>
 
-          <div>
-            <span className="block text-xs font-medium text-zinc-300 mb-2">
-              Commentator Voice Bot
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {VOICE_CLONE_BOTS.map((bot) => {
-                const activeBot = (audioPrefs.selectedVoiceBot ?? 'kaushik') === bot.id;
-                return (
-                  <button
-                    key={bot.id}
-                    type="button"
-                    onClick={() =>
-                      onUpdateAudioPrefs({
-                        ...audioPrefs,
-                        selectedVoiceBot: bot.id as CommentarySpeakerId,
-                      })
-                    }
-                    className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
-                      activeBot
-                        ? 'bg-[#D4AF37]/20 border-[#D4AF37] text-[#F5E199]'
-                        : 'bg-[#09090B] border-zinc-800 text-zinc-400 hover:text-zinc-200'
-                    }`}
-                  >
-                    {bot.label}
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                onClick={() =>
-                  onUpdateAudioPrefs({ ...audioPrefs, selectedVoiceBot: 'auto' })
-                }
-                className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
-                  audioPrefs.selectedVoiceBot === 'auto'
-                    ? 'bg-[#D4AF37]/20 border-[#D4AF37] text-[#F5E199]'
-                    : 'bg-[#09090B] border-zinc-800 text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                Auto Booth
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-6 text-xs text-zinc-300">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={audioPrefs.speechSynthesisEnabled}
-                onChange={(e) =>
-                  onUpdateAudioPrefs({ ...audioPrefs, speechSynthesisEnabled: e.target.checked })
-                }
-                className="accent-[#D4AF37]"
-              />
-              Enable Commentary Voice Audio (Cloned Voices + Browser Fallback)
-            </label>
-
+          <div className="text-xs text-zinc-300 pt-1">
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
@@ -290,7 +134,7 @@ export function SettingsModal({
                 }
                 className="accent-[#D4AF37]"
               />
-              Reduced Motion (Disable ₹15/20/25 Cr Screen Shake)
+              Reduced Motion (Simplify Hammer &amp; Celebration Animations)
             </label>
           </div>
         </section>

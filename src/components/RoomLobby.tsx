@@ -188,7 +188,7 @@ export function RoomLobby({
             }`}
           >
             <Settings className="w-3.5 h-3.5 text-[#A1A1AA]" />
-            Commentary &amp; Audio
+            Audio Settings
           </button>
 
           {isHost && (

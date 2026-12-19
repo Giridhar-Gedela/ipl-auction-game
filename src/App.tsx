@@ -3,7 +3,6 @@ import type {
   AuctionRoom,
   AuctionSettings,
   AuthUser,
-  CommentarySpeakerId,
   LocalAudioPreferences,
   Player,
 } from '../shared/types';
@@ -45,10 +44,6 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [latestSoundCue, setLatestSoundCue] = useState<{ cue: string; seq: number } | null>(null);
-  const [latestFxTier, setLatestFxTier] = useState<{
-    tier: '15cr' | '20cr' | '25cr';
-    seq: number;
-  } | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
   const cueSeqRef = useRef(0);
@@ -187,10 +182,6 @@ export default function App() {
               cueSeqRef.current += 1;
               setLatestSoundCue({ cue: msg.soundCue, seq: cueSeqRef.current });
             }
-            if (msg.fxTier) {
-              cueSeqRef.current += 1;
-              setLatestFxTier({ tier: msg.fxTier, seq: cueSeqRef.current });
-            }
           }
         } catch {
           // Ignore malformed WS payloads
@@ -282,16 +273,6 @@ export default function App() {
     const nextMute = !audioPrefs.muteAll;
     if (nextMute) soundEngine.stopCommentarySpeech();
     handleUpdateAudioPrefs({ ...audioPrefs, muteAll: nextMute });
-  }
-
-  function handleToggleCommentary() {
-    const nextShow = audioPrefs.showCommentary === false;
-    if (!nextShow) soundEngine.stopCommentarySpeech();
-    handleUpdateAudioPrefs({ ...audioPrefs, showCommentary: nextShow });
-  }
-
-  function handleSelectVoiceBot(bot: CommentarySpeakerId | 'auto') {
-    handleUpdateAudioPrefs({ ...audioPrefs, selectedVoiceBot: bot });
   }
 
   async function handleQuickSoloStart(ownerName: string) {
@@ -445,10 +426,7 @@ export default function App() {
           user={user}
           audioPrefs={audioPrefs}
           latestSoundCue={latestSoundCue}
-          latestFxTier={latestFxTier}
           onToggleMute={handleToggleMute}
-          onToggleCommentary={handleToggleCommentary}
-          onSelectVoiceBot={handleSelectVoiceBot}
           onOpenSettings={() => setShowSettings(true)}
           onOpenDatabase={() => setShowDatabase(true)}
           onRoomUpdate={setRoom}

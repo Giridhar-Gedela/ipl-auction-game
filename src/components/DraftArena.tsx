@@ -20,6 +20,7 @@ import {
 } from '../game/rules';
 import { api } from '../utils/apiClient';
 import { getPlayerImageUrl } from '../utils/playerImages';
+import { OverseasFlightIcon, RoleIcon } from './RoleIcon';
 import { TeamCrest } from './TeamCrest';
 
 interface DraftArenaProps {
@@ -338,10 +339,15 @@ export function DraftArena({ room, user, onRoomUpdate, onLeaveRoom }: DraftArena
                         </div>
                       )}
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold text-[#FAFAFA] truncate">{pl.name}</div>
-                        <div className="text-[11px] text-[#A1A1AA] truncate">
-                          {pl.role} · {pl.country}
-                          {isOS && <span className="ml-1 text-[#E2C15A] font-semibold">OS</span>}
+                        <div className="text-xs font-semibold text-[#FAFAFA] truncate flex items-center gap-1.5">
+                          <span className="truncate">{pl.name}</span>
+                          {isOS && <OverseasFlightIcon size={12} />}
+                        </div>
+                        <div className="text-[11px] text-[#A1A1AA] truncate flex items-center gap-1.5">
+                          <RoleIcon role={pl.role} size={14} />
+                          <span>{pl.role}</span>
+                          <span aria-hidden="true" className="text-zinc-600">·</span>
+                          <span className="truncate">{pl.country}</span>
                         </div>
                         <div className="text-[10px] font-mono-tabular text-zinc-400">
                           OVR {pl.overallRating} · Bat {pl.battingRating} · Bowl {pl.bowlingRating}
@@ -408,10 +414,14 @@ export function DraftArena({ room, user, onRoomUpdate, onLeaveRoom }: DraftArena
                 ) : (
                   <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
                     {mySquad.map((p) => (
-                      <div key={p.id} className="flex items-center justify-between text-xs bg-[#09090B] border border-white/[0.06] rounded-lg px-2.5 py-2">
-                        <span className="truncate font-medium">{p.player.name}</span>
-                        <span className="text-[11px] text-[#A1A1AA] shrink-0">
-                          {p.player.role} {isPlayerOverseas(p.player) ? '· OS' : ''}
+                      <div key={p.id} className="flex items-center justify-between gap-2 text-xs bg-[#09090B] border border-white/[0.06] rounded-lg px-2.5 py-2">
+                        <span className="truncate font-medium flex items-center gap-1.5">
+                          <span className="truncate">{p.player.name}</span>
+                          {isPlayerOverseas(p.player) && <OverseasFlightIcon size={11} />}
+                        </span>
+                        <span className="text-[11px] text-[#A1A1AA] shrink-0 flex items-center gap-1">
+                          <RoleIcon role={p.player.role} size={13} />
+                          <span>{p.player.role}</span>
                         </span>
                       </div>
                     ))}

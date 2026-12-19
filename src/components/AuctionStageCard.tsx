@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Bookmark, Plane } from 'lucide-react';
+import { Bookmark } from 'lucide-react';
 import type { AuctionRoom, Player } from '../../shared/types';
 import {
+  formatFanPulseOutOf10,
   formatLakhs,
   getPlayerFanPulse,
   getPlayerFanPulseLabel,
@@ -9,6 +10,8 @@ import {
   getPlayerPhaseSummary,
   isPlayerOverseas,
 } from '../game/rules';
+import { AuctionGavel3D } from './AuctionGavel3D';
+import { OverseasFlightIcon, RoleIcon } from './RoleIcon';
 import { PlayerSilhouettePortrait, TeamCrest } from './TeamCrest';
 
 const COUNTRY_FLAGS: Record<string, string> = {
@@ -143,87 +146,6 @@ function CountryFlag({ country }: { country: string }) {
   );
 }
 
-function RoleSymbol({ role }: { role: Player['role'] }) {
-  if (role === 'Bowler') {
-    return (
-      <svg
-        viewBox="0 0 16 16"
-        aria-hidden="true"
-        className="w-3.5 h-3.5 text-rose-400 shrink-0"
-        fill="none"
-      >
-        <circle cx="8" cy="8" r="6" fill="currentColor" fillOpacity="0.2" stroke="currentColor" strokeWidth="1.4" />
-        <path
-          d="M4.2 4.5C6.2 6.6 6.2 9.4 4.2 11.5M11.8 4.5C9.8 6.6 9.8 9.4 11.8 11.5"
-          stroke="currentColor"
-          strokeWidth="1.2"
-          strokeLinecap="round"
-        />
-      </svg>
-    );
-  }
-
-  if (role === 'All-Rounder') {
-    return (
-      <svg
-        viewBox="0 0 16 16"
-        aria-hidden="true"
-        className="w-3.5 h-3.5 text-[#D4AF37] shrink-0"
-        fill="none"
-      >
-        <path
-          d="M12.2 2.4L13.6 3.8L7.4 10L6 8.6L12.2 2.4Z"
-          fill="currentColor"
-          fillOpacity="0.25"
-          stroke="currentColor"
-          strokeWidth="1.3"
-          strokeLinejoin="round"
-        />
-        <path d="M6.3 9.7L4.2 11.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        <circle cx="11.5" cy="11.5" r="2.3" fill="currentColor" fillOpacity="0.2" stroke="currentColor" strokeWidth="1.2" />
-      </svg>
-    );
-  }
-
-  if (role === 'Wicketkeeper') {
-    return (
-      <svg
-        viewBox="0 0 16 16"
-        aria-hidden="true"
-        className="w-3.5 h-3.5 text-sky-400 shrink-0"
-        fill="none"
-      >
-        <path
-          d="M4 13V4.5M8 13V4.5M12 13V4.5M3 4.5H13"
-          stroke="currentColor"
-          strokeWidth="1.4"
-          strokeLinecap="round"
-        />
-      </svg>
-    );
-  }
-
-  // Batter
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      aria-hidden="true"
-      className="w-3.5 h-3.5 text-[#D4AF37] shrink-0"
-      fill="none"
-    >
-      <path
-        d="M11.8 2.2L13.8 4.2L7.3 10.7L5.3 8.7L11.8 2.2Z"
-        fill="currentColor"
-        fillOpacity="0.25"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinejoin="round"
-      />
-      <path d="M6.1 9.9L3.2 12.8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 interface AuctionStageCardProps {
   room: AuctionRoom;
   player: Player | null;
@@ -231,6 +153,7 @@ interface AuctionStageCardProps {
   showPlayerStats: boolean;
   isStarred: boolean;
   autoBidCapLakhs: number | null;
+  reducedMotion?: boolean;
   onToggleStar: (playerId: string) => void;
 }
 
@@ -241,6 +164,7 @@ export function AuctionStageCard({
   showPlayerStats,
   isStarred,
   autoBidCapLakhs,
+  reducedMotion = false,
   onToggleStar,
 }: AuctionStageCardProps) {
   const [nowMs, setNowMs] = useState(() => Date.now() + serverClockOffsetMs);
@@ -269,7 +193,11 @@ export function AuctionStageCard({
     : player?.basePriceLakhs ?? 0;
 
   const lotNumber = Math.min(state.currentPlayerIndex + 1, room.players.length);
-  const stageTeams = room.teams.slice(0, 6);
+  const stageTeams = room.teams;
+  const isHammerActive =
+    state.phase === 'going_once' ||
+    state.phase === 'going_twice' ||
+    state.phase === 'sold';
 
   const highValueTier =
     state.currentBidLakhs >= 2500
@@ -312,21 +240,27 @@ export function AuctionStageCard({
     <div
       className={`relative rounded-2xl bg-[#111114] border overflow-hidden transition-all ${stageBorderGlow}`}
     >
-      {/* Atmospheric Stadium Backdrop */}
-      <div className="relative h-[168px] sm:h-[192px] overflow-hidden border-b border-white/[0.08] bg-[#0B0D10]">
+      {/* Broadcast Stadium & 3D Auction Floor */}
+      <div className="relative min-h-[224px] sm:min-h-[246px] overflow-hidden border-b border-white/[0.08] bg-[#0B0D10] flex flex-col">
         <img
           src="/assets/images/auction_stadium_hero_1797498199672.jpg"
           alt="Floodlit stadium auction floor"
           referrerPolicy="no-referrer"
-          className="absolute inset-0 w-full h-full object-cover opacity-35"
+          className="absolute inset-0 w-full h-full object-cover opacity-30"
         />
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-b from-[#09090B]/70 via-[#0B1210]/45 to-[#09090B]/95"
+          className="absolute inset-0 bg-gradient-to-b from-[#09090B]/75 via-[#0B1110]/55 to-[#09090B]/95"
+        />
+        {/* Subtle floor horizon glow */}
+        <div
+          aria-hidden="true"
+          className="absolute bottom-0 inset-x-0 h-20 bg-gradient-to-t from-[#09090B] via-[#121216]/90 to-transparent"
         />
 
-        {/* Digital Overhead Scoreboard */}
-        <div className="relative z-10 h-full flex flex-col items-center justify-between px-4 py-3.5">
+        {/* Digital Overhead Scoreboard + 3D Gavel */}
+        <div className="relative z-10 flex-1 flex flex-col items-center justify-between px-4 pt-3.5 pb-3 gap-3">
+          {/* Top Callout */}
           {state.phase === 'going_once' ||
           state.phase === 'going_twice' ||
           state.phase === 'sold' ||
@@ -344,49 +278,74 @@ export function AuctionStageCard({
               {stageCallout}
             </div>
           ) : (
-            <div className="h-6" />
+            <div className="h-6 flex items-center text-[10px] font-mono-tabular tracking-[0.18em] text-[#A1A1AA]/85 uppercase">
+              {stageCallout}
+            </div>
           )}
 
-          <div className="rounded-xl bg-[#09090B]/92 border border-[#D4AF37]/45 px-6 py-2.5 text-center shadow-[0_8px_24px_rgba(0,0,0,0.65)]">
-            <div className="text-[10px] font-mono-tabular tracking-[0.16em] text-[#A1A1AA] uppercase">
-              LOT {lotNumber}/{room.players.length}
+          {/* Center Overhead Lot Readout with localized 3D Gavel when selling/sold */}
+          <div className="flex items-center justify-center gap-4 sm:gap-5">
+            <div className="rounded-xl bg-[#09090B]/92 border border-[#D4AF37]/45 px-6 sm:px-7 py-2.5 text-center shadow-[0_10px_28px_rgba(0,0,0,0.7)] min-w-[190px]">
+              <div className="text-[10px] font-mono-tabular tracking-[0.16em] text-[#A1A1AA] uppercase">
+                LOT {lotNumber}/{room.players.length}
+              </div>
+              <div className="font-mono-tabular text-2xl sm:text-3xl font-extrabold text-[#E2C15A] leading-tight mt-0.5">
+                {formatLakhs(displayBidLakhs)}
+              </div>
+              <div className="text-[11px] font-semibold tracking-wider text-[#FAFAFA]/90 uppercase mt-0.5 truncate max-w-[180px] mx-auto">
+                {hasCurrentBid && leadingTeam ? `${leadingTeam.code} LEADS` : 'BASE PRICE'}
+              </div>
             </div>
-            <div className="font-mono-tabular text-2xl sm:text-3xl font-extrabold text-[#E2C15A] leading-tight mt-0.5">
-              {formatLakhs(displayBidLakhs)}
-            </div>
-            <div className="text-[11px] font-semibold tracking-wider text-[#FAFAFA]/90 uppercase mt-0.5">
-              {hasCurrentBid && leadingTeam ? `${leadingTeam.code} LEADS` : 'BASE PRICE'}
-            </div>
+
+            {isHammerActive && (
+              <AuctionGavel3D
+                phase={state.phase}
+                reducedMotion={reducedMotion}
+                sequenceKey={state.sequenceId}
+              />
+            )}
           </div>
 
-          {/* Stage Floor Franchise Desks */}
-          <div className="w-full max-w-2xl grid grid-cols-6 gap-1.5 sm:gap-2">
-            {stageTeams.map((team) => {
-              const isLeader = state.highestBidderTeamId === team.id;
-              return (
-                <div
-                  key={team.id}
-                  style={{
-                    borderTopColor: team.primaryColor,
-                  }}
-                  className={`relative rounded-md border border-t-2 px-1.5 py-1 text-center transition-transform duration-150 ${
-                    isLeader
-                      ? 'bg-[#1D1D24] border-white/40 -translate-y-1 shadow-[0_0_14px_rgba(212,175,55,0.35)]'
-                      : 'bg-[#111115]/85 border-white/[0.08] opacity-75'
-                  }`}
-                >
-                  {isLeader && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute -top-2.5 right-1 w-3 h-3 rounded-full bg-[#F5F2EB] border border-[#09090B]"
-                    />
-                  )}
-                  <span className="font-mono-tabular text-[10px] font-bold tracking-wide text-[#FAFAFA]">
-                    {team.code}
-                  </span>
-                </div>
-              );
-            })}
+          {/* Grounded 10-Franchise Auction Floor Deck */}
+          <div className="w-full max-w-3xl relative pt-1">
+            <div
+              aria-hidden="true"
+              className="w-full h-[1px] bg-gradient-to-r from-transparent via-[#D4AF37]/30 to-transparent mb-2"
+            />
+            <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
+              {stageTeams.map((team) => {
+                const isLeader = state.highestBidderTeamId === team.id;
+                const isPassed = team.passedCurrentPlayer;
+                return (
+                  <div
+                    key={team.id}
+                    style={{
+                      borderTopColor: team.primaryColor,
+                      boxShadow: isLeader
+                        ? `0 0 18px ${team.primaryColor}55, 0 8px 16px rgba(0,0,0,0.65)`
+                        : '0 4px 10px rgba(0,0,0,0.45)',
+                    }}
+                    className={`relative rounded-md border border-t-2 px-1 py-1.5 text-center transition-all duration-150 ${
+                      isLeader
+                        ? 'bg-[#1D1D24] border-[#D4AF37]/80 -translate-y-1'
+                        : isPassed
+                          ? 'bg-[#0E0E12]/70 border-white/[0.05] opacity-40'
+                          : 'bg-[#111116]/90 border-white/[0.09] opacity-85'
+                    }`}
+                  >
+                    {isLeader && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -top-2 right-1 w-2.5 h-2.5 rounded-full bg-[#E2C15A] ring-2 ring-[#09090B]"
+                      />
+                    )}
+                    <div className="font-mono-tabular text-[10px] font-bold tracking-wide text-[#FAFAFA] truncate">
+                      {team.code}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>
@@ -412,26 +371,20 @@ export function AuctionStageCard({
                     <PlayerSilhouettePortrait player={player} />
 
                     <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#A1A1AA]">
-                        <span className="inline-flex items-center gap-1.5 font-semibold text-[#D4AF37]">
-                          <RoleSymbol role={player.role} />
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#A1A1AA]">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-[#FAFAFA]">
+                          <RoleIcon role={player.role} size={18} />
                           <span>{player.role}</span>
                         </span>
-                        <span aria-hidden="true">·</span>
+                        <span aria-hidden="true" className="text-zinc-600">·</span>
                         <span className="truncate">{getPlayerPhaseSummary(player)}</span>
-                        <span aria-hidden="true">·</span>
+                        <span aria-hidden="true" className="text-zinc-600">·</span>
                         <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[#FAFAFA]/90">
                           <CountryFlag country={player.country} />
                           <span>{player.country}</span>
                         </span>
                         {overseas && (
-                          <span
-                            title="Overseas Player"
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#D4AF37]/15 border border-[#D4AF37]/45 text-[#E2C15A] text-[10px] font-bold tracking-wider uppercase whitespace-nowrap"
-                          >
-                            <Plane className="w-3 h-3" aria-hidden="true" />
-                            <span>OS</span>
-                          </span>
+                          <OverseasFlightIcon size={14} showLabel />
                         )}
                       </div>
 
@@ -497,7 +450,7 @@ export function AuctionStageCard({
                         Fan Pulse · <span className="text-[#FAFAFA] font-medium">{fanPulseLabel}</span>
                       </span>
                       <span className="font-mono-tabular font-bold text-[#FAFAFA]">
-                        {fanPulse}/100
+                        {formatFanPulseOutOf10(fanPulse)}/10
                       </span>
                     </div>
                   </div>

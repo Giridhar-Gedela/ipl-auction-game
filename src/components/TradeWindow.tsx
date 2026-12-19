@@ -15,6 +15,7 @@ import {
   validateTradeSwap,
 } from '../game/rules';
 import { api } from '../utils/apiClient';
+import { OverseasFlightIcon, RoleIcon } from './RoleIcon';
 import { TeamCrest } from './TeamCrest';
 
 interface TradeWindowProps {
@@ -246,9 +247,15 @@ export function TradeWindow({ room, user, onRoomUpdate, onLeaveRoom }: TradeWind
                               : 'bg-[#09090B] border-white/[0.08] text-zinc-300 hover:border-white/20'
                           }`}
                         >
-                          <div className="font-semibold truncate">{p.player.name}</div>
-                          <div className="text-[11px] text-[#A1A1AA] font-mono-tabular">
-                            {p.player.role} · OVR {p.player.overallRating} · {isPlayerOverseas(p.player) ? 'OS' : 'IND'}
+                          <div className="font-semibold truncate flex items-center gap-1.5">
+                            <span className="truncate">{p.player.name}</span>
+                            {isPlayerOverseas(p.player) && <OverseasFlightIcon size={11} />}
+                          </div>
+                          <div className="text-[11px] text-[#A1A1AA] font-mono-tabular flex items-center gap-1.5 mt-0.5">
+                            <RoleIcon role={p.player.role} size={13} />
+                            <span>{p.player.role}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>OVR {p.player.overallRating}</span>
                           </div>
                         </button>
                       ))
@@ -275,9 +282,15 @@ export function TradeWindow({ room, user, onRoomUpdate, onLeaveRoom }: TradeWind
                               : 'bg-[#09090B] border-white/[0.08] text-zinc-300 hover:border-white/20'
                           }`}
                         >
-                          <div className="font-semibold truncate">{p.player.name}</div>
-                          <div className="text-[11px] text-[#A1A1AA] font-mono-tabular">
-                            {p.player.role} · OVR {p.player.overallRating} · {isPlayerOverseas(p.player) ? 'OS' : 'IND'}
+                          <div className="font-semibold truncate flex items-center gap-1.5">
+                            <span className="truncate">{p.player.name}</span>
+                            {isPlayerOverseas(p.player) && <OverseasFlightIcon size={11} />}
+                          </div>
+                          <div className="text-[11px] text-[#A1A1AA] font-mono-tabular flex items-center gap-1.5 mt-0.5">
+                            <RoleIcon role={p.player.role} size={13} />
+                            <span>{p.player.role}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>OVR {p.player.overallRating}</span>
                           </div>
                         </button>
                       ))

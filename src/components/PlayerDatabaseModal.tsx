@@ -5,12 +5,15 @@ import { SAMPLE_PLAYERS } from '../../shared/samplePlayers';
 import {
   CSV_TEMPLATE,
   exportPlayersCsv,
+  formatFanPulseOutOf10,
   formatLakhs,
   getPlayerFanPulse,
   getPlayerFantasyPoints,
+  isPlayerOverseas,
   parsePlayersCsv,
   SET_DISPLAY_ORDER,
 } from '../game/rules';
+import { OverseasFlightIcon, RoleIcon } from './RoleIcon';
 import { PlayerSilhouettePortrait } from './TeamCrest';
 
 interface PlayerDatabaseModalProps {
@@ -364,14 +367,22 @@ export function PlayerDatabaseModal({
                   <td className="py-2 px-4 font-medium text-zinc-100">
                     <div className="flex items-center gap-2.5">
                       <PlayerSilhouettePortrait player={p} size="sm" priority={false} />
-                      <span>{p.name}</span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span>{p.name}</span>
+                        {isPlayerOverseas(p) && <OverseasFlightIcon size={12} />}
+                      </span>
                     </div>
                   </td>
                   <td className="py-2.5 px-3 font-mono-tabular text-[#E2C15A]">
                     {p.setCode ?? p.category}
                   </td>
                   <td className="py-2.5 px-3 text-zinc-300">{p.country}</td>
-                  <td className="py-2.5 px-3 text-zinc-300">{p.role}</td>
+                  <td className="py-2.5 px-3 text-zinc-300">
+                    <span className="inline-flex items-center gap-1.5">
+                      <RoleIcon role={p.role} size={15} />
+                      <span>{p.role}</span>
+                    </span>
+                  </td>
                   <td className="py-2.5 px-3 text-right font-mono-tabular text-zinc-200">
                     {formatLakhs(p.basePriceLakhs)}
                   </td>
@@ -379,7 +390,7 @@ export function PlayerDatabaseModal({
                     {getPlayerFantasyPoints(p).toLocaleString()}
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono-tabular text-rose-300">
-                    {getPlayerFanPulse(p)}/100
+                    {formatFanPulseOutOf10(getPlayerFanPulse(p))}/10
                   </td>
                   <td className="py-2.5 px-4 text-right font-mono-tabular text-zinc-400">
                     {p.matches ?? '-'} · {p.runs ?? '-'} · {p.wickets ?? '-'}

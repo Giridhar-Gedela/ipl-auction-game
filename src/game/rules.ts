@@ -436,6 +436,11 @@ export function getPlayerFanPulse(player: Player): number {
   return Math.min(100, Math.max(30, Math.round(player.overallRating * 0.92)));
 }
 
+export function formatFanPulseOutOf10(fanPulseRaw: number): string {
+  const clamped = Math.min(10, Math.max(0, fanPulseRaw / 10));
+  return clamped % 1 === 0 ? `${clamped.toFixed(1)}` : clamped.toFixed(1);
+}
+
 export function getPlayerFanPulseLabel(fanPulse: number, fallback?: string): string {
   if (fallback) return fallback;
   if (fanPulse >= 93) return 'Fan Favorite';

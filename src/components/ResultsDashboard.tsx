@@ -3,10 +3,13 @@ import { Award, Crown, Download, Flame, RotateCcw, Trophy } from 'lucide-react';
 import type { AuctionRoom } from '../../shared/types';
 import {
   computeFinalAwards,
+  formatFanPulseOutOf10,
   formatLakhs,
   getPlayerFanPulse,
   getPlayerFantasyPoints,
+  isPlayerOverseas,
 } from '../game/rules';
+import { OverseasFlightIcon, RoleIcon } from './RoleIcon';
 import { TeamCrest } from './TeamCrest';
 
 interface ResultsDashboardProps {
@@ -193,7 +196,7 @@ export function ResultsDashboard({
                 <div className="rounded-lg bg-[#09090B] border border-zinc-800/80 p-2.5">
                   <span className="text-[11px] text-zinc-500">Avg Fan Pulse</span>
                   <div className="font-mono-tabular text-sm font-bold text-zinc-100 mt-0.5">
-                    {report.hottestFranchise.avgFanPulse}/100
+                    {formatFanPulseOutOf10(report.hottestFranchise.avgFanPulse)}/10
                   </div>
                 </div>
                 <div className="rounded-lg bg-[#09090B] border border-zinc-800/80 p-2.5">
@@ -259,7 +262,7 @@ export function ResultsDashboard({
             </p>
             <p className="text-xs text-zinc-400 font-mono-tabular mt-1">
               {report.hottestFanPulseSquad
-                ? `${report.hottestFanPulseSquad.totalFanPulse.toLocaleString()} Pulse · Avg ${report.hottestFanPulseSquad.avgFanPulse}/100`
+                ? `Avg ${formatFanPulseOutOf10(report.hottestFanPulseSquad.avgFanPulse)}/10 Pulse · Total ${(report.hottestFanPulseSquad.totalFanPulse / 10).toFixed(1)}`
                 : 'No squads yet'}
             </p>
           </div>
@@ -335,7 +338,7 @@ export function ResultsDashboard({
                         {row.fantasyScore.toLocaleString()}
                       </td>
                       <td className="py-2.5 px-4 text-right font-mono-tabular text-zinc-200">
-                        {row.fanPulse.toLocaleString()}
+                        {(row.fanPulse / 10).toFixed(1)}
                       </td>
                     </tr>
                   ))}
@@ -370,7 +373,7 @@ export function ResultsDashboard({
                       </span>
                     </div>
                     <span className="font-mono-tabular font-semibold text-rose-300 shrink-0">
-                      {team.totalFanPulse.toLocaleString()} ({team.avgFanPulse}/100)
+                      {formatFanPulseOutOf10(team.avgFanPulse)}/10 avg
                     </span>
                   </button>
                 ))}
@@ -417,7 +420,7 @@ export function ResultsDashboard({
                   <p className="text-xs text-zinc-400 font-mono-tabular">
                     Composite {activeSquadReport.compositeScore} · Fantasy{' '}
                     {activeSquadReport.totalFantasyPoints.toLocaleString()} · Fan Pulse{' '}
-                    {activeSquadReport.totalFanPulse.toLocaleString()} ({activeSquadReport.avgFanPulse}/100) ·
+                    {formatFanPulseOutOf10(activeSquadReport.avgFanPulse)}/10 avg ·
                     Balance {activeSquadReport.squadBalanceScore}
                   </p>
                 </div>
@@ -440,13 +443,17 @@ export function ResultsDashboard({
                     className="rounded-lg bg-[#09090B] border border-zinc-800 p-3 flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-zinc-100 truncate">
-                        {pur.player.name}
+                      <p className="text-xs font-semibold text-zinc-100 truncate flex items-center gap-1.5">
+                        <span className="truncate">{pur.player.name}</span>
+                        {isPlayerOverseas(pur.player) && <OverseasFlightIcon size={12} />}
                       </p>
-                      <p className="text-[11px] text-zinc-400 font-mono-tabular">
-                        {pur.player.setCode ?? pur.player.category} · {pur.player.role} ·{' '}
-                        {getPlayerFantasyPoints(pur.player).toLocaleString()} FP · Pulse{' '}
-                        {getPlayerFanPulse(pur.player)}
+                      <p className="text-[11px] text-zinc-400 font-mono-tabular flex items-center gap-1.5 mt-0.5">
+                        <RoleIcon role={pur.player.role} size={14} />
+                        <span>{pur.player.role}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{getPlayerFantasyPoints(pur.player).toLocaleString()} FP</span>
+                        <span aria-hidden="true">·</span>
+                        <span>Pulse {formatFanPulseOutOf10(getPlayerFanPulse(pur.player))}/10</span>
                       </p>
                     </div>
                     <span className="font-mono-tabular text-xs font-bold text-[#D4AF37] shrink-0">
