@@ -425,8 +425,17 @@ export function HomeScreen({
       </main>
 
       {/* Quiet Footer */}
-      <footer className="border-t border-white/[0.08] px-4 sm:px-8 py-5 text-center text-xs text-[#A1A1AA]">
-        AuctionHall · Every crore counts when the gavel falls.
+      <footer className="border-t border-white/[0.08] px-4 sm:px-8 py-5 text-center text-xs text-[#A1A1AA] flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+        <span>AuctionHall · Every crore counts when the gavel falls.</span>
+        <span aria-hidden="true" className="text-zinc-600">·</span>
+        <a
+          href="https://github.com/Giridhar-Gedela"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-[#A1A1AA] hover:text-[#FAFAFA] transition-colors"
+        >
+          Open Source · MIT License
+        </a>
       </footer>
     </div>
   );
