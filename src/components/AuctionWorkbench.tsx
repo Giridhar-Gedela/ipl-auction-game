@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  Bot,
   Loader2,
   MessageSquare,
   MessageSquareOff,
@@ -12,10 +13,16 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import type { AuctionRoom, CommentarySpeakerId, Player, RoomTeam } from '../../shared/types';
+import type {
+  AuctionRoom,
+  CommentarySpeakerId,
+  RoomTeam,
+  TeamLineup,
+} from '../../shared/types';
 import {
   computeTeamWeakness,
   formatLakhs,
+  getFormatLimits,
   getPlayerPhaseSummary,
   isPlayerOverseas,
   SET_LABELS,
@@ -46,6 +53,7 @@ interface AuctionWorkbenchProps {
   onInspectTeam: (teamId: string) => void;
   onToggleTarget: (playerId: string) => void;
   onSaveAutoBidCap: (capLakhs: number | null) => Promise<void>;
+  onUpdateLineup?: (lineup: Partial<TeamLineup>) => Promise<void>;
 }
 
 function JerseyEmptySlot({
@@ -450,12 +458,22 @@ export function AuctionWorkbench({
                   <div className="flex items-center gap-2.5 min-w-0">
                     <TeamCrest code={team.code} color={team.primaryColor} size={34} />
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-[#FAFAFA] truncate">
-                        {team.code} · {team.name} {isMine ? '(You)' : ''}
+                      <div className="text-xs font-bold text-[#FAFAFA] truncate flex items-center gap-1">
+                        <span>
+                          {team.code} · {team.name} {isMine ? '(You)' : ''}
+                        </span>
+                        {team.ownerType === 'human' && team.connected && !team.isBotTakeover && (
+                          <span className="text-[#D4AF37]" title="Active player">*</span>
+                        )}
+                        {(team.ownerType === 'bot' || team.isBotTakeover) && (
+                          <Bot className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                        )}
                       </div>
                       <div className="text-[11px] text-[#A1A1AA] truncate">
                         {team.ownerType === 'human'
-                          ? team.ownerName
+                          ? team.isBotTakeover
+                            ? `${team.ownerName} (Bot)`
+                            : team.ownerName
                           : `${team.code} Management`}
                         {team.passedCurrentPlayer ? ' · Passed' : ''}
                       </div>
@@ -467,7 +485,7 @@ export function AuctionWorkbench({
                       {formatLakhs(team.purseLakhs)}
                     </div>
                     <div className="font-mono-tabular text-[11px] text-[#A1A1AA]">
-                      {teamPurchases.length}/{room.settings.maxSquadSize} · {overseas} OS
+                      {teamPurchases.length}/{getFormatLimits(room.settings).maxSquadSize} · {overseas}/{getFormatLimits(room.settings).maxOverseas} OS
                     </div>
                   </div>
                 </div>

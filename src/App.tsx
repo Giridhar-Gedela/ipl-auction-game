@@ -26,6 +26,8 @@ import { AuthModal } from './components/AuthModal';
 import { HomeScreen } from './components/HomeScreen';
 import { RoomLobby } from './components/RoomLobby';
 import { AuctionArena } from './components/AuctionArena';
+import { DraftArena } from './components/DraftArena';
+import { TradeWindow } from './components/TradeWindow';
 import { ResultsDashboard } from './components/ResultsDashboard';
 import { SettingsModal } from './components/SettingsModal';
 import { PlayerDatabaseModal } from './components/PlayerDatabaseModal';
@@ -411,6 +413,13 @@ export default function App() {
           onOpenSettings={() => setShowSettings(true)}
           onOpenDatabase={() => setShowDatabase(true)}
         />
+      ) : room.auctionState.status === 'trade' ? (
+        <TradeWindow
+          room={room}
+          user={user}
+          onRoomUpdate={setRoom}
+          onLeaveRoom={() => setRoom(null)}
+        />
       ) : room.auctionState.status === 'finished' ? (
         <ResultsDashboard
           room={room}
@@ -421,6 +430,13 @@ export default function App() {
             setRoom(res.room);
           }}
           onBackHome={() => setRoom(null)}
+        />
+      ) : room.settings.playMode === 'draft' ? (
+        <DraftArena
+          room={room}
+          user={user}
+          onRoomUpdate={setRoom}
+          onLeaveRoom={() => setRoom(null)}
         />
       ) : (
         <AuctionArena

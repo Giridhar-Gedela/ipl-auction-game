@@ -488,6 +488,84 @@ async function startServer() {
     }
   });
 
+  app.post('/api/rooms/:code/rtm', requireAuth, rateLimit(60), (req, res) => {
+    try {
+      const useRtm = Boolean(req.body?.useRtm);
+      const room = auctionManager.useRtmDecision(String(req.params.code), req.user!.id, useRtm);
+      return res.json({ room, serverNow: Date.now() });
+    } catch (err) {
+      return res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post('/api/rooms/:code/draft/pick', requireAuth, rateLimit(120), (req, res) => {
+    try {
+      const { teamId, playerId } = req.body ?? {};
+      const room = auctionManager.makeDraftPick({
+        roomCode: String(req.params.code),
+        teamId: String(teamId),
+        playerId: String(playerId),
+        actorUserId: req.user!.id,
+        isBot: false,
+      });
+      return res.json({ room, serverNow: Date.now() });
+    } catch (err) {
+      return res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post('/api/rooms/:code/trades', requireAuth, rateLimit(60), (req, res) => {
+    try {
+      const { toTeamId, offerPlayerId, requestPlayerId } = req.body ?? {};
+      const room = auctionManager.proposeTrade(String(req.params.code), req.user!.id, {
+        toTeamId: String(toTeamId),
+        offerPlayerId: String(offerPlayerId),
+        requestPlayerId: String(requestPlayerId),
+      });
+      return res.json({ room, serverNow: Date.now() });
+    } catch (err) {
+      return res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post('/api/rooms/:code/trades/:tradeId/respond', requireAuth, rateLimit(60), (req, res) => {
+    try {
+      const rawAction = String(req.body?.action ?? '');
+      const action =
+        rawAction === 'accept' || rawAction === 'reject' || rawAction === 'cancel'
+          ? rawAction
+          : null;
+      if (!action) return res.status(400).json({ error: 'Invalid trade action.' });
+      const room = auctionManager.respondToTrade(
+        String(req.params.code),
+        req.user!.id,
+        String(req.params.tradeId),
+        action,
+      );
+      return res.json({ room, serverNow: Date.now() });
+    } catch (err) {
+      return res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post('/api/rooms/:code/trade/open', requireAuth, (req, res) => {
+    try {
+      const room = auctionManager.openTradeWindow(String(req.params.code), req.user!.id);
+      return res.json({ room, serverNow: Date.now() });
+    } catch (err) {
+      return res.status(403).json({ error: (err as Error).message });
+    }
+  });
+
+  app.post('/api/rooms/:code/trade/close', requireAuth, (req, res) => {
+    try {
+      const room = auctionManager.closeTradeWindow(String(req.params.code), req.user!.id);
+      return res.json({ room, serverNow: Date.now() });
+    } catch (err) {
+      return res.status(403).json({ error: (err as Error).message });
+    }
+  });
+
   // Serve local static IPL team logos with long-lived browser caching
   const isProd = process.env.NODE_ENV === 'production';
   const distDir = path.resolve(process.cwd(), 'dist');

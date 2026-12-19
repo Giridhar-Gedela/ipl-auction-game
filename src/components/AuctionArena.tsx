@@ -29,6 +29,7 @@ import {
   AUCTION_FORMAT_PRESETS,
   computeTeamStrength,
   formatLakhs,
+  getFormatLimits,
   getMinBidIncrementLakhs,
   getNextSteppedBidLakhs,
   getPlayerFanPulse,
@@ -95,8 +96,9 @@ export function AuctionArena({
   const state = room.auctionState;
   const player = state.currentPlayer;
   const showPlayerStats = room.settings.showPlayerStatsDuringBidding !== false;
+  const formatLimits = getFormatLimits(room.settings);
   const formatLabel =
-    AUCTION_FORMAT_PRESETS[room.settings.auctionFormat ?? 'mega']?.label ?? 'Mega Auction';
+    AUCTION_FORMAT_PRESETS[formatLimits.format]?.label ?? 'Mega Auction';
 
   useEffect(() => {
     if (room.players.length > 0) {
@@ -328,7 +330,27 @@ export function AuctionArena({
     state.status !== 'live' ||
     state.phase === 'sold' ||
     state.phase === 'unsold' ||
+    state.phase === 'rtm' ||
     state.highestBidderTeamId === myTeam.id;
+
+  const isMyRtmEligible = Boolean(
+    myTeam &&
+      state.phase === 'rtm' &&
+      state.rtmPending?.eligibleTeamIds.includes(myTeam.id),
+  );
+
+  async function handleRtmDecision(useRtm: boolean) {
+    setBidError(null);
+    setBusyBid(true);
+    try {
+      const res = await api.useRtm(room.code, useRtm);
+      onRoomUpdate(res.room);
+    } catch (err) {
+      setBidError((err as Error).message);
+    } finally {
+      setBusyBid(false);
+    }
+  }
 
   return (
     <div className={`min-h-screen bg-[#09090B] text-[#FAFAFA] flex flex-col ${containerShakeClass}`}>
@@ -406,11 +428,11 @@ export function AuctionArena({
               <button
                 type="button"
                 onClick={() => api.finishAuction(room.code).then((r) => onRoomUpdate(r.room))}
-                aria-label="End auction and open results"
+                aria-label="Open post-auction trade window"
                 className="h-9 px-3 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/35 text-xs font-semibold text-rose-200 whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors"
               >
                 <Trophy className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">End</span>
+                <span className="hidden sm:inline">Trade / End</span>
               </button>
 
               {!confirmRestart ? (
@@ -548,13 +570,44 @@ export function AuctionArena({
               </div>
             )}
 
+            {isMyRtmEligible && state.rtmPending && (
+              <div className="rounded-xl bg-[#D4AF37]/15 border border-[#D4AF37] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="text-xs">
+                  <div className="font-bold text-[#F5E199]">
+                    Right to Match (RTM) · {myTeam?.rtmRemaining ?? 0} Card(s) Left
+                  </div>
+                  <div className="text-[#FAFAFA] mt-0.5">
+                    Match <span className="font-mono-tabular font-bold">{formatLakhs(state.rtmPending.amountLakhs)}</span> to sign {player?.name}?
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={busyBid}
+                    onClick={() => handleRtmDecision(true)}
+                    className="px-3.5 py-2 rounded-lg bg-[#D4AF37] hover:bg-[#E2C15A] text-[#09090B] text-xs font-bold whitespace-nowrap"
+                  >
+                    Use RTM ({formatLakhs(state.rtmPending.amountLakhs)})
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyBid}
+                    onClick={() => handleRtmDecision(false)}
+                    className="px-3.5 py-2 rounded-lg bg-[#09090B] border border-white/[0.15] text-xs font-semibold text-zinc-200 whitespace-nowrap"
+                  >
+                    Skip
+                  </button>
+                </div>
+              </div>
+            )}
+
             {myTeam ? (
               <div className="grid sm:grid-cols-12 gap-4 items-center">
                 {/* Left Franchise Telemetry + Step Rule + Pass */}
                 <div className="sm:col-span-6 space-y-3 min-w-0">
                   <div className="rounded-xl bg-[#09090B] border border-[#D4AF37]/35 px-3.5 py-2.5 flex items-center gap-3">
                     <TeamCrest code={myTeam.code} color={myTeam.primaryColor} size={36} />
-                    <div className="grid grid-cols-3 gap-3 flex-1 min-w-0 text-xs">
+                    <div className="grid grid-cols-4 gap-2 flex-1 min-w-0 text-xs">
                       <div>
                         <div className="text-[10px] text-[#A1A1AA]">Purse</div>
                         <div className="font-mono-tabular font-bold text-[#FAFAFA]">
@@ -564,13 +617,19 @@ export function AuctionArena({
                       <div>
                         <div className="text-[10px] text-[#A1A1AA]">Squad</div>
                         <div className="font-mono-tabular font-bold text-[#FAFAFA]">
-                          {myCounts?.squadCount ?? 0}/{room.settings.maxSquadSize}
+                          {myCounts?.squadCount ?? 0}/{formatLimits.maxSquadSize}
                         </div>
                       </div>
                       <div>
-                        <div className="text-[10px] text-[#A1A1AA]">Overseas</div>
+                        <div className="text-[10px] text-[#A1A1AA]">OS</div>
                         <div className="font-mono-tabular font-bold text-[#FAFAFA]">
-                          {myOverseasCount}/8
+                          {myOverseasCount}/{formatLimits.maxOverseas}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-[#A1A1AA]">RTM</div>
+                        <div className="font-mono-tabular font-bold text-[#E2C15A]">
+                          {myTeam.rtmRemaining ?? formatLimits.rtmCards}
                         </div>
                       </div>
                     </div>

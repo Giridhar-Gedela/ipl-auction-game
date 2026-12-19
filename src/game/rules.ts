@@ -35,6 +35,10 @@ export const DEFAULT_AUCTION_SETTINGS: AuctionSettings = {
   hostCommentaryVolume: 0.85,
   showPlayerStatsDuringBidding: true,
   auctionFormat: 'mega',
+  playMode: 'auction',
+  maxOverseasPlayers: 8,
+  maxIndianPlayers: 17,
+  rtmCardsPerTeam: 4,
 };
 
 export interface AuctionFormatPreset {
@@ -43,45 +47,95 @@ export interface AuctionFormatPreset {
   subtitle: string;
   startingPurseLakhs: number;
   maxSquadSize: number;
+  maxOverseas: number;
+  maxIndian: number;
+  rtmCards: number;
   impactSubsCount: number;
+  allowDraft: boolean;
   poolLimit?: number;
 }
+
+export const PRIMARY_AUCTION_FORMATS: AuctionFormat[] = ['mega', 'playing_xi', 'squad_16'];
 
 export const AUCTION_FORMAT_PRESETS: Record<AuctionFormat, AuctionFormatPreset> = {
   mega: {
     id: 'mega',
     label: 'Mega Auction',
-    subtitle: '₹120 Cr · Up to 25 players · Full pool',
+    subtitle: '25 players · 8 OS / 17 IND · 4 RTMs',
     startingPurseLakhs: 12000,
     maxSquadSize: 25,
+    maxOverseas: 8,
+    maxIndian: 17,
+    rtmCards: 4,
     impactSubsCount: 4,
+    allowDraft: false,
   },
   playing_xi: {
     id: 'playing_xi',
     label: 'Playing XI',
-    subtitle: '₹90 Cr · 11 starters · Full pool',
+    subtitle: '12 players · 4 OS / 8 IND · 2 RTMs',
     startingPurseLakhs: 9000,
-    maxSquadSize: 11,
-    impactSubsCount: 0,
+    maxSquadSize: 12,
+    maxOverseas: 4,
+    maxIndian: 8,
+    rtmCards: 2,
+    impactSubsCount: 1,
+    allowDraft: true,
+  },
+  squad_16: {
+    id: 'squad_16',
+    label: '16-Player Squad',
+    subtitle: '16 players · 5 OS / 11 IND · 2 RTMs',
+    startingPurseLakhs: 10000,
+    maxSquadSize: 16,
+    maxOverseas: 5,
+    maxIndian: 11,
+    rtmCards: 2,
+    impactSubsCount: 4,
+    allowDraft: true,
   },
   impact_squad: {
     id: 'impact_squad',
-    label: 'Impact Squad',
-    subtitle: '₹90 Cr · 11 + 4 Impact Subs (15)',
-    startingPurseLakhs: 9000,
-    maxSquadSize: 15,
+    label: '16-Player Squad',
+    subtitle: '16 players · 5 OS / 11 IND · 2 RTMs',
+    startingPurseLakhs: 10000,
+    maxSquadSize: 16,
+    maxOverseas: 5,
+    maxIndian: 11,
+    rtmCards: 2,
     impactSubsCount: 4,
+    allowDraft: true,
   },
   quick: {
     id: 'quick',
     label: 'Quick Auction',
     subtitle: '₹60 Cr · Fast 60-player pool',
     startingPurseLakhs: 6000,
-    maxSquadSize: 15,
-    impactSubsCount: 4,
+    maxSquadSize: 12,
+    maxOverseas: 4,
+    maxIndian: 8,
+    rtmCards: 2,
+    impactSubsCount: 1,
+    allowDraft: true,
     poolLimit: 60,
   },
 };
+
+export function getFormatLimits(settings: Partial<AuctionSettings> | undefined) {
+  const format = settings?.auctionFormat ?? 'mega';
+  const preset = AUCTION_FORMAT_PRESETS[format] ?? AUCTION_FORMAT_PRESETS.mega;
+  const playMode: 'auction' | 'draft' =
+    preset.allowDraft && settings?.playMode === 'draft' ? 'draft' : 'auction';
+  return {
+    format: preset.id,
+    playMode,
+    maxSquadSize: settings?.maxSquadSize ?? preset.maxSquadSize,
+    maxOverseas: settings?.maxOverseasPlayers ?? preset.maxOverseas,
+    maxIndian: settings?.maxIndianPlayers ?? preset.maxIndian,
+    rtmCards: playMode === 'draft' ? 0 : (settings?.rtmCardsPerTeam ?? preset.rtmCards),
+    allowDraft: preset.allowDraft,
+  };
+}
 
 export const LINEUP_XI_SLOTS: { index: number; label: string; tag: string }[] = [
   { index: 0, label: 'Opener 1', tag: 'BAT' },
@@ -503,24 +557,104 @@ export function getTeamRestrictionCounts(
   players15CrPlus: number;
   twoStarPlayers: number;
   squadCount: number;
+  overseasCount: number;
+  indianCount: number;
 } {
   let players25CrPlus = 0;
   let players15CrPlus = 0;
   let squadCount = 0;
+  let overseasCount = 0;
+  let indianCount = 0;
 
   for (const p of purchases) {
     if (p.teamId !== teamId) continue;
     squadCount += 1;
+    if (isPlayerOverseas(p.player)) overseasCount += 1;
+    else indianCount += 1;
     if (p.priceLakhs >= 2500) players25CrPlus += 1;
     if (p.priceLakhs >= 1500) players15CrPlus += 1;
   }
 
-  return { players25CrPlus, players15CrPlus, twoStarPlayers: 0, squadCount };
+  return { players25CrPlus, players15CrPlus, twoStarPlayers: 0, squadCount, overseasCount, indianCount };
 }
 
 export interface BidValidationResult {
   valid: boolean;
   reason?: string;
+}
+
+export function validateDraftPick(params: {
+  team: RoomTeam | undefined;
+  player: Player | undefined;
+  settings: AuctionSettings;
+  purchases: PurchaseRecord[];
+}): BidValidationResult {
+  const { team, player, settings, purchases } = params;
+  if (!team) return { valid: false, reason: 'Team not found.' };
+  if (!player) return { valid: false, reason: 'Player not found.' };
+  if (purchases.some((p) => p.playerId === player.id)) {
+    return { valid: false, reason: `${player.name} has already been drafted.` };
+  }
+  const counts = getTeamRestrictionCounts(team.id, purchases);
+  const limits = getFormatLimits(settings);
+  if (counts.squadCount >= limits.maxSquadSize) {
+    return { valid: false, reason: `Squad full! Max ${limits.maxSquadSize} players allowed.` };
+  }
+  const isOS = isPlayerOverseas(player);
+  if (isOS && counts.overseasCount >= limits.maxOverseas) {
+    return {
+      valid: false,
+      reason: `Overseas limit reached (${counts.overseasCount}/${limits.maxOverseas}). Pick an Indian player.`,
+    };
+  }
+  if (!isOS && counts.indianCount >= limits.maxIndian) {
+    return {
+      valid: false,
+      reason: `Indian player limit reached (${counts.indianCount}/${limits.maxIndian}). Pick an overseas player.`,
+    };
+  }
+  return { valid: true };
+}
+
+export function validateTradeSwap(params: {
+  fromTeamId: string;
+  toTeamId: string;
+  offerPlayer: Player;
+  requestPlayer: Player;
+  settings: AuctionSettings;
+  purchases: PurchaseRecord[];
+}): BidValidationResult {
+  const { fromTeamId, toTeamId, offerPlayer, requestPlayer, settings, purchases } = params;
+  if (fromTeamId === toTeamId) {
+    return { valid: false, reason: 'Cannot trade with your own franchise.' };
+  }
+  const offerIsOS = isPlayerOverseas(offerPlayer);
+  const reqIsOS = isPlayerOverseas(requestPlayer);
+  if (offerIsOS === reqIsOS) {
+    return { valid: true };
+  }
+  const limits = getFormatLimits(settings);
+  const fromCounts = getTeamRestrictionCounts(fromTeamId, purchases);
+  const toCounts = getTeamRestrictionCounts(toTeamId, purchases);
+
+  const nextFromOS = fromCounts.overseasCount + (reqIsOS ? 1 : -1);
+  const nextFromIND = fromCounts.indianCount + (reqIsOS ? -1 : 1);
+  const nextToOS = toCounts.overseasCount + (offerIsOS ? 1 : -1);
+  const nextToIND = toCounts.indianCount + (offerIsOS ? -1 : 1);
+
+  if (nextFromOS > limits.maxOverseas || nextToOS > limits.maxOverseas) {
+    return {
+      valid: false,
+      reason: `Trade exceeds the overseas cap (${limits.maxOverseas} max per team).`,
+    };
+  }
+  if (nextFromIND > limits.maxIndian || nextToIND > limits.maxIndian) {
+    return {
+      valid: false,
+      reason: `Trade exceeds the Indian player cap (${limits.maxIndian} max per team).`,
+    };
+  }
+  return { valid: true };
 }
 
 export function validateBid(params: {
@@ -536,7 +670,12 @@ export function validateBid(params: {
   if (auctionState.status !== 'live') {
     return { valid: false, reason: 'Auction is not currently live.' };
   }
-  if (!player || auctionState.phase === 'sold' || auctionState.phase === 'unsold') {
+  if (
+    !player ||
+    auctionState.phase === 'sold' ||
+    auctionState.phase === 'unsold' ||
+    auctionState.phase === 'rtm'
+  ) {
     return { valid: false, reason: 'No active player is open for bidding right now.' };
   }
   if (!team) {
@@ -573,11 +712,26 @@ export function validateBid(params: {
   }
 
   const counts = getTeamRestrictionCounts(team.id, purchases);
+  const limits = getFormatLimits(settings);
 
-  if (counts.squadCount >= settings.maxSquadSize) {
+  if (counts.squadCount >= limits.maxSquadSize) {
     return {
       valid: false,
-      reason: `Squad full! Maximum ${settings.maxSquadSize} players allowed per team.`,
+      reason: `Squad full! Maximum ${limits.maxSquadSize} players allowed per team.`,
+    };
+  }
+
+  const isOS = isPlayerOverseas(player);
+  if (isOS && counts.overseasCount >= limits.maxOverseas) {
+    return {
+      valid: false,
+      reason: `Overseas limit reached! Max ${limits.maxOverseas} overseas players allowed.`,
+    };
+  }
+  if (!isOS && counts.indianCount >= limits.maxIndian) {
+    return {
+      valid: false,
+      reason: `Indian player limit reached! Max ${limits.maxIndian} Indian players allowed.`,
     };
   }
 

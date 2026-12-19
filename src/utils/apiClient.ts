@@ -235,4 +235,42 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ teamId, amountLakhs }),
     }),
+  useRtm: (code: string, useRtm: boolean) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/rtm`, {
+      method: 'POST',
+      body: JSON.stringify({ useRtm }),
+    }),
+  makeDraftPick: (code: string, teamId: string, playerId: string) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/draft/pick`, {
+      method: 'POST',
+      body: JSON.stringify({ teamId, playerId }),
+    }),
+  proposeTrade: (
+    code: string,
+    payload: { toTeamId: string; offerPlayerId: string; requestPlayerId: string },
+  ) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/trades`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  respondToTrade: (
+    code: string,
+    tradeId: string,
+    action: 'accept' | 'reject' | 'cancel',
+  ) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(
+      `/api/rooms/${code}/trades/${tradeId}/respond`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ action }),
+      },
+    ),
+  openTradeWindow: (code: string) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/trade/open`, {
+      method: 'POST',
+    }),
+  closeTradeWindow: (code: string) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/trade/close`, {
+      method: 'POST',
+    }),
 };

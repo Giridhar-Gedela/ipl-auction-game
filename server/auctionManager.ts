@@ -10,11 +10,14 @@ import type {
   BotPersonality,
   CommentaryEventType,
   CommentaryLine,
+  DraftState,
   Player,
+  PlayMode,
   PurchaseRecord,
   RoomMode,
   RoomPrivacy,
   TeamLineup,
+  TradeProposal,
 } from '../shared/types';
 import { createInitialTeams, getFranchiseOwnerName } from '../shared/teams';
 import { decideBotBid } from '../src/game/botEngine';
@@ -29,9 +32,14 @@ import {
   computeFinalAwards,
   DEFAULT_AUCTION_SETTINGS,
   formatLakhs,
+  getFormatLimits,
   getNextSteppedBidLakhs,
+  getTeamRestrictionCounts,
+  isPlayerOverseas,
   sanitizeTeamLineup,
   validateBid,
+  validateDraftPick,
+  validateTradeSwap,
 } from '../src/game/rules';
 import { store } from './store';
 import {
@@ -92,6 +100,7 @@ export class AuctionManager {
   private commentaryEngines = new Map<string, CommentaryEngine>();
   private lastBotTickByRoom = new Map<string, number>();
   private nextBotDelayByRoom = new Map<string, number>();
+  private lastDraftBotPickByRoom = new Map<string, number>();
   private lastIdleBanterByRoom = new Map<string, number>();
   private roomLocks = new Set<string>();
 
@@ -142,7 +151,16 @@ export class AuctionManager {
           const member = room.members.find((m) => m.userId === conn.userId);
           if (member) member.connected = false;
           for (const t of room.teams) {
-            if (t.ownerUserId === conn.userId) t.connected = false;
+            if (t.ownerUserId === conn.userId) {
+              t.connected = false;
+              if (
+                t.ownerType === 'human' &&
+                room.auctionState.status !== 'lobby' &&
+                room.auctionState.status !== 'finished'
+              ) {
+                t.isBotTakeover = true;
+              }
+            }
           }
           this.broadcastRoomState(room);
         }
@@ -158,7 +176,10 @@ export class AuctionManager {
     const member = room.members.find((m) => m.userId === conn.userId);
     if (member) member.connected = true;
     for (const t of room.teams) {
-      if (t.ownerUserId === conn.userId) t.connected = true;
+      if (t.ownerUserId === conn.userId) {
+        t.connected = true;
+        t.isBotTakeover = false;
+      }
     }
     this.broadcastRoomState(room);
   }
@@ -245,15 +266,28 @@ export class AuctionManager {
         ? params.settings.auctionFormat
         : DEFAULT_AUCTION_SETTINGS.auctionFormat ?? 'mega';
     const formatPreset = AUCTION_FORMAT_PRESETS[format];
+    const requestedPlayMode: PlayMode =
+      params.settings?.playMode === 'draft' && formatPreset.allowDraft ? 'draft' : 'auction';
 
     const mergedSettings: AuctionSettings = {
       ...DEFAULT_AUCTION_SETTINGS,
       startingPurseLakhs: formatPreset.startingPurseLakhs,
       maxSquadSize: formatPreset.maxSquadSize,
+      maxOverseasPlayers: formatPreset.maxOverseas,
+      maxIndianPlayers: formatPreset.maxIndian,
+      rtmCardsPerTeam: requestedPlayMode === 'draft' ? 0 : formatPreset.rtmCards,
       ...(params.settings ?? {}),
       auctionFormat: format,
+      playMode: requestedPlayMode,
       enableTwoStarCap: false,
     };
+    const limits = getFormatLimits(mergedSettings);
+    mergedSettings.maxOverseasPlayers = limits.maxOverseas;
+    mergedSettings.maxIndianPlayers = limits.maxIndian;
+    mergedSettings.rtmCardsPerTeam = limits.rtmCards;
+    mergedSettings.playMode = limits.playMode;
+    mergedSettings.maxSquadSize = limits.maxSquadSize;
+
     const normLang = normalizeLanguage(mergedSettings.commentaryLanguage);
     const normIntensity = normalizeIntensity(mergedSettings.commentaryIntensity, normLang);
     const settings: AuctionSettings = {
@@ -264,6 +298,10 @@ export class AuctionManager {
     };
 
     const teams = createInitialTeams(settings.startingPurseLakhs);
+    for (const t of teams) {
+      t.rtmRemaining = limits.rtmCards;
+      t.isBotTakeover = false;
+    }
     // Assign host to Team 0 immediately
     teams[0].ownerType = 'human';
     teams[0].ownerUserId = params.user.id;
@@ -348,6 +386,7 @@ export class AuctionManager {
         unsoldPlayerIds: [],
         lastEventMessage: 'Room created. Waiting for host to start the Mega Auction.',
         sequenceId: 1,
+        rtmPending: null,
       },
       bids: [],
       purchases: [],
@@ -355,6 +394,8 @@ export class AuctionManager {
       targetPlayerIdsByUser: {},
       autoBidCapLakhsByUser: {},
       lineupsByTeamId: {},
+      draftState: null,
+      trades: [],
       createdAt: now,
       updatedAt: now,
     };
@@ -381,6 +422,12 @@ export class AuctionManager {
     } else {
       existing.connected = true;
       existing.username = user.username;
+      for (const t of room.teams) {
+        if (t.ownerUserId === user.id) {
+          t.connected = true;
+          t.isBotTakeover = false;
+        }
+      }
     }
     this.broadcastRoomState(room);
     return room;
@@ -510,13 +557,22 @@ export class AuctionManager {
       auctionFormat: nextFormat,
       enableTwoStarCap: false,
     };
+    const nextPreset = AUCTION_FORMAT_PRESETS[nextFormat];
     if (formatChanged) {
-      const preset = AUCTION_FORMAT_PRESETS[nextFormat];
       if (partial.startingPurseLakhs === undefined) {
-        merged.startingPurseLakhs = preset.startingPurseLakhs;
+        merged.startingPurseLakhs = nextPreset.startingPurseLakhs;
       }
       if (partial.maxSquadSize === undefined) {
-        merged.maxSquadSize = preset.maxSquadSize;
+        merged.maxSquadSize = nextPreset.maxSquadSize;
+      }
+      if (partial.maxOverseasPlayers === undefined) {
+        merged.maxOverseasPlayers = nextPreset.maxOverseas;
+      }
+      if (partial.maxIndianPlayers === undefined) {
+        merged.maxIndianPlayers = nextPreset.maxIndian;
+      }
+      if (partial.rtmCardsPerTeam === undefined) {
+        merged.rtmCardsPerTeam = nextPreset.rtmCards;
       }
       const blocked = [
         ...store.getRecentSequenceHashes(),
@@ -531,6 +587,18 @@ export class AuctionManager {
       room.auctionState.currentPlayer = sequenced.players[0] ?? null;
     }
 
+    // Enforce draft only on formats that allow it (Playing XI & 16-Player Squad)
+    merged.playMode =
+      nextPreset.allowDraft && merged.playMode === 'draft' ? 'draft' : 'auction';
+    merged.rtmCardsPerTeam =
+      merged.playMode === 'draft'
+        ? 0
+        : (partial.rtmCardsPerTeam ?? (formatChanged ? nextPreset.rtmCards : (merged.rtmCardsPerTeam ?? nextPreset.rtmCards)));
+    merged.maxOverseasPlayers =
+      merged.maxOverseasPlayers ?? nextPreset.maxOverseas;
+    merged.maxIndianPlayers =
+      merged.maxIndianPlayers ?? nextPreset.maxIndian;
+
     const normLang = normalizeLanguage(merged.commentaryLanguage);
     const normIntensity = normalizeIntensity(merged.commentaryIntensity, normLang);
     merged.commentaryLanguage = normLang;
@@ -541,14 +609,15 @@ export class AuctionManager {
     }
     room.settings = merged;
 
-    // If still in lobby and starting purse changed, sync team purses
-    if (
-      room.auctionState.status === 'lobby' &&
-      merged.startingPurseLakhs !== prevPurse
-    ) {
+    // If still in lobby, sync team purses and RTM cards
+    if (room.auctionState.status === 'lobby') {
+      const limits = getFormatLimits(room.settings);
       for (const t of room.teams) {
-        t.purseLakhs = room.settings.startingPurseLakhs;
-        t.startingPurseLakhs = room.settings.startingPurseLakhs;
+        if (merged.startingPurseLakhs !== prevPurse) {
+          t.purseLakhs = room.settings.startingPurseLakhs;
+          t.startingPurseLakhs = room.settings.startingPurseLakhs;
+        }
+        t.rtmRemaining = limits.rtmCards;
       }
     }
 
@@ -587,6 +656,7 @@ export class AuctionManager {
     if (room.players.length === 0) throw new Error('Add players before starting the auction.');
 
     const now = Date.now();
+    const limits = getFormatLimits(room.settings);
     // Auto-fill any empty teams silently with realistic franchise managers so all 10 teams participate
     for (let i = 0; i < room.teams.length; i++) {
       const t = room.teams[i];
@@ -595,6 +665,7 @@ export class AuctionManager {
         t.ownerUserId = `mgr_${t.code.toLowerCase()}`;
         t.ownerName = getFranchiseOwnerName(t.code);
         t.connected = true;
+        t.isBotTakeover = false;
         t.botProfile = {
           personality: BOT_PERSONALITIES[i % BOT_PERSONALITIES.length],
           difficulty: 'medium',
@@ -603,8 +674,48 @@ export class AuctionManager {
         };
       }
       t.passedCurrentPlayer = false;
+      t.rtmRemaining = limits.rtmCards;
     }
 
+    room.trades = [];
+
+    if (limits.playMode === 'draft') {
+      const orderTeamIds = room.teams.map((t) => t.id);
+      const totalPicks = limits.maxSquadSize * orderTeamIds.length;
+      const draftState: DraftState = {
+        orderTeamIds,
+        currentRound: 1,
+        pickNumber: 0,
+        totalPicks,
+        currentTeamId: orderTeamIds[0] ?? null,
+        direction: 1,
+      };
+      room.draftState = draftState;
+      this.lastDraftBotPickByRoom.set(room.id, now);
+      room.auctionState = {
+        status: 'live',
+        phase: 'bidding',
+        currentPlayerIndex: 0,
+        currentPlayer: null,
+        currentBidLakhs: 0,
+        highestBidderTeamId: null,
+        highestBidderTeamCode: null,
+        highestBidderName: null,
+        bidCountOnCurrentPlayer: 0,
+        distinctBiddersOnCurrentPlayer: [],
+        phaseStartedAt: now,
+        deadlineAt: now + 30000,
+        remainingMsWhenPaused: null,
+        unsoldPlayerIds: [],
+        lastEventMessage: `Draft started! ${room.teams[0]?.code ?? 'Team 1'} is on the clock.`,
+        sequenceId: room.auctionState.sequenceId + 1,
+        rtmPending: null,
+      };
+      this.broadcastRoomState(room, 'auction_start');
+      return room;
+    }
+
+    room.draftState = null;
     room.auctionState = {
       status: 'live',
       phase: 'bidding',
@@ -620,8 +731,9 @@ export class AuctionManager {
       deadlineAt: now + room.settings.timerSeconds * 1000,
       remainingMsWhenPaused: null,
       unsoldPlayerIds: [],
-      lastEventMessage: `Mega Auction Started! ${room.players[0].name} is on the block.`,
+      lastEventMessage: `${AUCTION_FORMAT_PRESETS[limits.format].label} started! ${room.players[0].name} is on the block.`,
       sequenceId: room.auctionState.sequenceId + 1,
+      rtmPending: null,
     };
 
     this.appendCommentary(room, 'AUCTION_START', {
@@ -683,15 +795,54 @@ export class AuctionManager {
     room.sequenceHash = sequenced.sequenceHash;
     store.recordSequenceHash(sequenced.sequenceHash);
 
+    const limits = getFormatLimits(room.settings);
     for (const t of room.teams) {
       t.purseLakhs = room.settings.startingPurseLakhs;
       t.startingPurseLakhs = room.settings.startingPurseLakhs;
       t.passedCurrentPlayer = false;
+      t.rtmRemaining = limits.rtmCards;
     }
     room.bids = [];
     room.purchases = [];
     room.commentary = [];
+    room.trades = [];
     const now = Date.now();
+
+    if (limits.playMode === 'draft') {
+      const orderTeamIds = room.teams.map((t) => t.id);
+      room.draftState = {
+        orderTeamIds,
+        currentRound: 1,
+        pickNumber: 0,
+        totalPicks: limits.maxSquadSize * orderTeamIds.length,
+        currentTeamId: orderTeamIds[0] ?? null,
+        direction: 1,
+      };
+      this.lastDraftBotPickByRoom.set(room.id, now);
+      room.auctionState = {
+        status: 'live',
+        phase: 'bidding',
+        currentPlayerIndex: 0,
+        currentPlayer: null,
+        currentBidLakhs: 0,
+        highestBidderTeamId: null,
+        highestBidderTeamCode: null,
+        highestBidderName: null,
+        bidCountOnCurrentPlayer: 0,
+        distinctBiddersOnCurrentPlayer: [],
+        phaseStartedAt: now,
+        deadlineAt: now + 30000,
+        remainingMsWhenPaused: null,
+        unsoldPlayerIds: [],
+        lastEventMessage: `Draft restarted! ${room.teams[0]?.code ?? 'Team 1'} is on the clock.`,
+        sequenceId: room.auctionState.sequenceId + 1,
+        rtmPending: null,
+      };
+      this.broadcastRoomState(room, 'auction_start');
+      return room;
+    }
+
+    room.draftState = null;
     room.auctionState = {
       status: 'live',
       phase: 'bidding',
@@ -709,6 +860,7 @@ export class AuctionManager {
       unsoldPlayerIds: [],
       lastEventMessage: 'Auction restarted with fresh set sequence by Host!',
       sequenceId: room.auctionState.sequenceId + 1,
+      rtmPending: null,
     };
 
     this.appendCommentary(room, 'AUCTION_START', {
@@ -724,14 +876,342 @@ export class AuctionManager {
     if (!room) throw new Error('Room not found.');
     if (room.hostUserId !== hostUserId) throw new Error('Only the host can finish the auction.');
 
+    room.auctionState.status = 'trade';
+    room.auctionState.rtmPending = null;
+    room.trades = room.trades ?? [];
+    room.auctionState.lastEventMessage = 'Trade window is open! Teams can exchange players before finalizing results.';
+    this.broadcastRoomState(room, 'auction_finish');
+    return room;
+  }
+
+  public openTradeWindow(roomCode: string, hostUserId: string): AuctionRoom {
+    return this.endAuctionEarly(roomCode, hostUserId);
+  }
+
+  public closeTradeWindow(roomCode: string, hostUserId: string): AuctionRoom {
+    const room = store.getRoomByCode(roomCode);
+    if (!room) throw new Error('Room not found.');
+    if (room.hostUserId !== hostUserId) throw new Error('Only the host can finalize results.');
+
     room.auctionState.status = 'finished';
-    room.auctionState.lastEventMessage = 'Auction concluded by Host. Final leaderboard ready!';
+    room.auctionState.rtmPending = null;
+    room.auctionState.lastEventMessage = 'Trade window closed. Final leaderboard ready!';
     this.appendCommentary(room, 'SQUAD_COMPLETE', {
       squadCount: room.purchases.length,
     });
     this.syncFinalResult(room);
     this.broadcastRoomState(room, 'auction_finish');
     return room;
+  }
+
+  public makeDraftPick(params: {
+    roomCode: string;
+    teamId: string;
+    playerId: string;
+    actorUserId?: string;
+    isBot?: boolean;
+  }): AuctionRoom {
+    const { roomCode, teamId, playerId, actorUserId, isBot } = params;
+    const room = store.getRoomByCode(roomCode);
+    if (!room) throw new Error('Room not found.');
+    if (room.auctionState.status !== 'live') throw new Error('Draft is not currently active.');
+    const limits = getFormatLimits(room.settings);
+    if (limits.playMode !== 'draft' || !room.draftState) {
+      throw new Error('This room is not in Picking-in-Order draft mode.');
+    }
+    if (room.draftState.currentTeamId !== teamId) {
+      throw new Error('It is not your team’s turn to pick.');
+    }
+
+    const team = room.teams.find((t) => t.id === teamId);
+    if (!team) throw new Error('Team not found.');
+    if (!isBot && actorUserId && team.ownerUserId !== actorUserId) {
+      throw new Error('You can only draft for your assigned franchise.');
+    }
+
+    const player = room.players.find((p) => p.id === playerId);
+    const check = validateDraftPick({
+      team,
+      player,
+      settings: room.settings,
+      purchases: room.purchases,
+    });
+    if (!check.valid || !player) {
+      throw new Error(check.reason ?? 'Invalid draft pick.');
+    }
+
+    const now = Date.now();
+    const purchase: PurchaseRecord = {
+      id: `pur_${crypto.randomUUID()}`,
+      roomId: room.id,
+      playerId: player.id,
+      player,
+      teamId: team.id,
+      teamCode: team.code,
+      teamName: team.name,
+      priceLakhs: 0,
+      isBot: Boolean(isBot || team.ownerType === 'bot' || team.isBotTakeover),
+      botPersonality: team.botProfile?.personality,
+      purchasedAt: now,
+    };
+    room.purchases.push(purchase);
+    void syncPurchaseToSupabase(room.code, purchase);
+
+    // Advance snake draft pointer
+    const ds = room.draftState;
+    const order = ds.orderTeamIds;
+    const n = order.length;
+    const nextPickNumber = ds.pickNumber + 1;
+
+    if (nextPickNumber >= ds.totalPicks || room.purchases.length >= room.players.length) {
+      ds.pickNumber = nextPickNumber;
+      ds.currentTeamId = null;
+      room.auctionState.status = 'trade';
+      room.auctionState.lastEventMessage = 'Draft complete! Trade window is now open.';
+      room.trades = room.trades ?? [];
+      this.broadcastRoomState(room, 'auction_finish');
+      return room;
+    }
+
+    const nextRound = Math.floor(nextPickNumber / n) + 1;
+    const indexInRound = nextPickNumber % n;
+    const direction: 1 | -1 = nextRound % 2 === 1 ? 1 : -1;
+    const nextOrderIdx = direction === 1 ? indexInRound : n - 1 - indexInRound;
+    ds.pickNumber = nextPickNumber;
+    ds.currentRound = nextRound;
+    ds.direction = direction;
+    ds.currentTeamId = order[nextOrderIdx] ?? order[0] ?? null;
+
+    const nextTeam = room.teams.find((t) => t.id === ds.currentTeamId);
+    room.auctionState.lastEventMessage = `${team.code} drafted ${player.name}. ${nextTeam?.code ?? 'Next team'} is on the clock.`;
+    room.auctionState.sequenceId += 1;
+    this.lastDraftBotPickByRoom.set(room.id, now);
+    this.broadcastRoomState(room, 'sold');
+    return room;
+  }
+
+  public useRtmDecision(roomCode: string, userId: string, useRtm: boolean): AuctionRoom {
+    const room = store.getRoomByCode(roomCode);
+    if (!room) throw new Error('Room not found.');
+    const state = room.auctionState;
+    if (state.phase !== 'rtm' || !state.rtmPending) {
+      throw new Error('No RTM card decision is pending right now.');
+    }
+    const rtm = state.rtmPending;
+    const team = room.teams.find((t) => t.ownerType === 'human' && t.ownerUserId === userId);
+    if (!team || !rtm.eligibleTeamIds.includes(team.id)) {
+      throw new Error('Your franchise is not eligible for this RTM call.');
+    }
+
+    if (useRtm) {
+      if ((team.rtmRemaining ?? 0) <= 0) {
+        throw new Error('No RTM cards remaining.');
+      }
+      if (team.purseLakhs < rtm.amountLakhs) {
+        throw new Error('Insufficient purse to match this RTM price.');
+      }
+      const player = room.players.find((p) => p.id === rtm.playerId);
+      if (!player) throw new Error('Player not found.');
+      const limits = getFormatLimits(room.settings);
+      const counts = getTeamRestrictionCounts(team.id, room.purchases);
+      if (counts.squadCount >= limits.maxSquadSize) {
+        throw new Error(`Squad full! Max ${limits.maxSquadSize} players allowed.`);
+      }
+      if (isPlayerOverseas(player) && counts.overseasCount >= limits.maxOverseas) {
+        throw new Error(`Overseas limit reached (${limits.maxOverseas}).`);
+      }
+      if (!isPlayerOverseas(player) && counts.indianCount >= limits.maxIndian) {
+        throw new Error(`Indian player limit reached (${limits.maxIndian}).`);
+      }
+
+      team.rtmRemaining = Math.max(0, (team.rtmRemaining ?? 0) - 1);
+      state.rtmPending = null;
+      this.finalizePlayerSale(room, team, player, rtm.amountLakhs, true);
+      return room;
+    }
+
+    rtm.eligibleTeamIds = rtm.eligibleTeamIds.filter((id) => id !== team.id);
+    if (rtm.eligibleTeamIds.length === 0) {
+      const winner = room.teams.find((t) => t.id === rtm.winningTeamId);
+      const player = room.players.find((p) => p.id === rtm.playerId);
+      state.rtmPending = null;
+      if (winner && player) {
+        this.finalizePlayerSale(room, winner, player, rtm.amountLakhs, false);
+      }
+      return room;
+    }
+
+    state.sequenceId += 1;
+    this.broadcastRoomState(room);
+    return room;
+  }
+
+  public proposeTrade(
+    roomCode: string,
+    userId: string,
+    payload: { toTeamId: string; offerPlayerId: string; requestPlayerId: string },
+  ): AuctionRoom {
+    const room = store.getRoomByCode(roomCode);
+    if (!room) throw new Error('Room not found.');
+    if (room.auctionState.status !== 'trade') {
+      throw new Error('Trades are only allowed during the post-auction trade window.');
+    }
+
+    const fromTeam = room.teams.find((t) => t.ownerType === 'human' && t.ownerUserId === userId);
+    if (!fromTeam) throw new Error('You must control a team to propose trades.');
+    const toTeam = room.teams.find((t) => t.id === payload.toTeamId);
+    if (!toTeam) throw new Error('Target franchise not found.');
+
+    const offerPur = room.purchases.find(
+      (p) => p.playerId === payload.offerPlayerId && p.teamId === fromTeam.id,
+    );
+    const reqPur = room.purchases.find(
+      (p) => p.playerId === payload.requestPlayerId && p.teamId === toTeam.id,
+    );
+    if (!offerPur) throw new Error('Offered player is not in your squad.');
+    if (!reqPur) throw new Error('Requested player is not in the target team’s squad.');
+
+    const check = validateTradeSwap({
+      fromTeamId: fromTeam.id,
+      toTeamId: toTeam.id,
+      offerPlayer: offerPur.player,
+      requestPlayer: reqPur.player,
+      settings: room.settings,
+      purchases: room.purchases,
+    });
+    if (!check.valid) throw new Error(check.reason ?? 'Invalid trade.');
+
+    if (!room.trades) room.trades = [];
+    const now = Date.now();
+    const trade: TradeProposal = {
+      id: `trd_${crypto.randomUUID()}`,
+      roomId: room.id,
+      fromTeamId: fromTeam.id,
+      toTeamId: toTeam.id,
+      offerPlayerId: offerPur.playerId,
+      requestPlayerId: reqPur.playerId,
+      status: 'pending',
+      createdAt: now,
+    };
+
+    // Bot / disconnected takeover teams evaluate trades immediately
+    if (toTeam.ownerType === 'bot' || toTeam.isBotTakeover || !toTeam.connected) {
+      const fairSwap = reqPur.player.overallRating <= offerPur.player.overallRating + 3;
+      if (fairSwap) {
+        this.executeTradeSwap(room, fromTeam.id, toTeam.id, offerPur.playerId, reqPur.playerId);
+        trade.status = 'accepted';
+        trade.resolvedAt = now;
+        room.auctionState.lastEventMessage = `Trade accepted! ${fromTeam.code} swapped ${offerPur.player.name} for ${reqPur.player.name} (${toTeam.code}).`;
+      } else {
+        trade.status = 'rejected';
+        trade.resolvedAt = now;
+        room.auctionState.lastEventMessage = `${toTeam.code} declined trading ${reqPur.player.name} for ${offerPur.player.name}.`;
+      }
+      room.trades.unshift(trade);
+      this.broadcastRoomState(room, trade.status === 'accepted' ? 'sold' : 'unsold');
+      return room;
+    }
+
+    room.trades.unshift(trade);
+    room.auctionState.lastEventMessage = `${fromTeam.code} proposed a trade with ${toTeam.code}.`;
+    this.broadcastRoomState(room);
+    return room;
+  }
+
+  public respondToTrade(
+    roomCode: string,
+    userId: string,
+    tradeId: string,
+    action: 'accept' | 'reject' | 'cancel',
+  ): AuctionRoom {
+    const room = store.getRoomByCode(roomCode);
+    if (!room) throw new Error('Room not found.');
+    if (room.auctionState.status !== 'trade') {
+      throw new Error('Trade window is closed.');
+    }
+    const trade = room.trades?.find((t) => t.id === tradeId);
+    if (!trade) throw new Error('Trade proposal not found.');
+    if (trade.status !== 'pending') throw new Error('This trade has already been resolved.');
+
+    const callerTeam = room.teams.find((t) => t.ownerType === 'human' && t.ownerUserId === userId);
+    if (!callerTeam) throw new Error('You must control a team to respond to trades.');
+
+    if (action === 'cancel') {
+      if (trade.fromTeamId !== callerTeam.id) {
+        throw new Error('Only the proposing team can cancel this trade.');
+      }
+      trade.status = 'cancelled';
+      trade.resolvedAt = Date.now();
+      this.broadcastRoomState(room);
+      return room;
+    }
+
+    if (trade.toTeamId !== callerTeam.id) {
+      throw new Error('Only the receiving team can accept or reject this trade.');
+    }
+
+    if (action === 'reject') {
+      trade.status = 'rejected';
+      trade.resolvedAt = Date.now();
+      room.auctionState.lastEventMessage = `${callerTeam.code} rejected a trade proposal.`;
+      this.broadcastRoomState(room);
+      return room;
+    }
+
+    const offerPur = room.purchases.find(
+      (p) => p.playerId === trade.offerPlayerId && p.teamId === trade.fromTeamId,
+    );
+    const reqPur = room.purchases.find(
+      (p) => p.playerId === trade.requestPlayerId && p.teamId === trade.toTeamId,
+    );
+    if (!offerPur || !reqPur) {
+      trade.status = 'cancelled';
+      trade.resolvedAt = Date.now();
+      this.broadcastRoomState(room);
+      throw new Error('One of the players is no longer on the original team.');
+    }
+
+    const check = validateTradeSwap({
+      fromTeamId: trade.fromTeamId,
+      toTeamId: trade.toTeamId,
+      offerPlayer: offerPur.player,
+      requestPlayer: reqPur.player,
+      settings: room.settings,
+      purchases: room.purchases,
+    });
+    if (!check.valid) {
+      throw new Error(check.reason ?? 'Trade violates squad overseas/Indian limits.');
+    }
+
+    this.executeTradeSwap(room, trade.fromTeamId, trade.toTeamId, trade.offerPlayerId, trade.requestPlayerId);
+    trade.status = 'accepted';
+    trade.resolvedAt = Date.now();
+    const fromTeam = room.teams.find((t) => t.id === trade.fromTeamId);
+    room.auctionState.lastEventMessage = `Trade completed! ${fromTeam?.code ?? ''} and ${callerTeam.code} exchanged players.`;
+    this.broadcastRoomState(room, 'sold');
+    return room;
+  }
+
+  private executeTradeSwap(
+    room: AuctionRoom,
+    fromTeamId: string,
+    toTeamId: string,
+    offerPlayerId: string,
+    requestPlayerId: string,
+  ) {
+    const fromTeam = room.teams.find((t) => t.id === fromTeamId);
+    const toTeam = room.teams.find((t) => t.id === toTeamId);
+    const offerPur = room.purchases.find((p) => p.playerId === offerPlayerId && p.teamId === fromTeamId);
+    const reqPur = room.purchases.find((p) => p.playerId === requestPlayerId && p.teamId === toTeamId);
+    if (!fromTeam || !toTeam || !offerPur || !reqPur) return;
+
+    offerPur.teamId = toTeam.id;
+    offerPur.teamCode = toTeam.code;
+    offerPur.teamName = toTeam.name;
+
+    reqPur.teamId = fromTeam.id;
+    reqPur.teamCode = fromTeam.code;
+    reqPur.teamName = fromTeam.name;
   }
 
   private syncFinalResult(room: AuctionRoom) {
@@ -1012,83 +1492,44 @@ export class AuctionManager {
       if (state.highestBidderTeamId && state.currentBidLakhs > 0) {
         const winningTeam = room.teams.find((t) => t.id === state.highestBidderTeamId);
         if (winningTeam && winningTeam.purseLakhs >= state.currentBidLakhs) {
-          const prevHighestSold = room.purchases.reduce((m, p) => Math.max(m, p.priceLakhs), 0);
-          const isRecordSale =
-            room.purchases.length >= 2 &&
-            state.currentBidLakhs > prevHighestSold &&
-            state.currentBidLakhs >= 1000;
+          // Offer RTM window to eligible active human teams before settling
+          const limits = getFormatLimits(room.settings);
+          if (limits.playMode === 'auction' && limits.rtmCards > 0) {
+            const isOS = isPlayerOverseas(player);
+            const eligibleRtmTeamIds = room.teams
+              .filter((t) => {
+                if (t.id === winningTeam.id) return false;
+                if (t.ownerType !== 'human' || !t.connected || t.isBotTakeover) return false;
+                if ((t.rtmRemaining ?? 0) <= 0) return false;
+                if (t.purseLakhs < state.currentBidLakhs) return false;
+                const counts = getTeamRestrictionCounts(t.id, room.purchases);
+                if (counts.squadCount >= limits.maxSquadSize) return false;
+                if (isOS && counts.overseasCount >= limits.maxOverseas) return false;
+                if (!isOS && counts.indianCount >= limits.maxIndian) return false;
+                return true;
+              })
+              .map((t) => t.id);
 
-          winningTeam.purseLakhs -= state.currentBidLakhs;
-          const purchase: PurchaseRecord = {
-            id: `pur_${crypto.randomUUID()}`,
-            roomId: room.id,
-            playerId: player.id,
-            player,
-            teamId: winningTeam.id,
-            teamCode: winningTeam.code,
-            teamName: winningTeam.name,
-            priceLakhs: state.currentBidLakhs,
-            isBot: winningTeam.ownerType === 'bot',
-            botPersonality: winningTeam.botProfile?.personality,
-            purchasedAt: Date.now(),
-          };
-          room.purchases.push(purchase);
-          void syncPurchaseToSupabase(room.code, purchase);
-          state.phase = 'sold';
-          state.sequenceId += 1;
-          state.lastEventMessage = `SOLD! ${player.name} joins ${winningTeam.name} for ${formatLakhs(state.currentBidLakhs)}.`;
-
-          const expectedLakhs = Math.max(player.basePriceLakhs * 2, player.overallRating * 8);
-          const teamSquadSize = room.purchases.filter((p) => p.teamId === winningTeam.id).length;
-
-          let cmtEvent: CommentaryEventType = 'SOLD';
-          if (isRecordSale) {
-            cmtEvent = 'RECORD_PURCHASE';
-          } else if (teamSquadSize >= room.settings.maxSquadSize) {
-            cmtEvent = 'SQUAD_COMPLETE';
-          } else if (winningTeam.purseLakhs < 200) {
-            cmtEvent = 'BANKRUPTCY';
-          } else if (
-            winningTeam.purseLakhs < Math.max(600, Math.round(winningTeam.startingPurseLakhs * 0.12)) &&
-            Math.random() < 0.6
-          ) {
-            cmtEvent = 'PURSE_LOW';
-          } else if (winningTeam.ownerType === 'bot' && Math.random() < 0.45) {
-            cmtEvent = 'BOT_WIN';
-          } else if (state.currentBidLakhs >= Math.max(700, expectedLakhs * 1.45)) {
-            cmtEvent = 'ABOVE_VALUE';
-          } else if (state.currentBidLakhs <= Math.max(50, player.basePriceLakhs * 1.25)) {
-            cmtEvent = 'CHEAP_BUY';
+            if (eligibleRtmTeamIds.length > 0) {
+              const now = Date.now();
+              state.phase = 'rtm';
+              state.rtmPending = {
+                playerId: player.id,
+                winningTeamId: winningTeam.id,
+                winningTeamCode: winningTeam.code,
+                amountLakhs: state.currentBidLakhs,
+                eligibleTeamIds: eligibleRtmTeamIds,
+                deadlineAt: now + 6000,
+              };
+              state.deadlineAt = now + 6000;
+              state.sequenceId += 1;
+              state.lastEventMessage = `RTM Window! Match ${formatLakhs(state.currentBidLakhs)} for ${player.name}?`;
+              this.broadcastRoomState(room, 'going_twice');
+              return;
+            }
           }
 
-          this.appendCommentary(room, cmtEvent, {
-            playerName: player.name,
-            teamName: winningTeam.name,
-            teamCode: winningTeam.code,
-            bidAmountCr: formatLakhs(state.currentBidLakhs),
-            basePriceCr: formatLakhs(player.basePriceLakhs),
-            remainingBudgetCr: formatLakhs(winningTeam.purseLakhs),
-            bidderName: winningTeam.ownerName,
-            squadCount: teamSquadSize,
-            isBot: winningTeam.ownerType === 'bot',
-          });
-
-          const soundCue = isRecordSale
-            ? 'mass_drum'
-            : winningTeam.purseLakhs < 200
-              ? 'sad_trombone'
-              : winningTeam.ownerType === 'bot'
-                ? 'bot_win'
-                : 'sold';
-          this.broadcastRoomState(room, soundCue);
-
-          // Hold SOLD banner briefly (2.6s), then advance to next player
-          setTimeout(() => {
-            if (room.auctionState.status === 'live' && room.auctionState.phase === 'sold') {
-              this.advanceToNextPlayer(room, `Next player up!`);
-              this.broadcastRoomState(room);
-            }
-          }, 2600);
+          this.finalizePlayerSale(room, winningTeam, player, state.currentBidLakhs, false);
           return;
         }
       }
@@ -1118,6 +1559,97 @@ export class AuctionManager {
     }
   }
 
+  private finalizePlayerSale(
+    room: AuctionRoom,
+    winningTeam: AuctionRoom['teams'][number],
+    player: Player,
+    amountLakhs: number,
+    viaRtm: boolean,
+  ) {
+    const state = room.auctionState;
+    const prevHighestSold = room.purchases.reduce((m, p) => Math.max(m, p.priceLakhs), 0);
+    const isRecordSale =
+      room.purchases.length >= 2 && amountLakhs > prevHighestSold && amountLakhs >= 1000;
+
+    winningTeam.purseLakhs -= amountLakhs;
+    const purchase: PurchaseRecord = {
+      id: `pur_${crypto.randomUUID()}`,
+      roomId: room.id,
+      playerId: player.id,
+      player,
+      teamId: winningTeam.id,
+      teamCode: winningTeam.code,
+      teamName: winningTeam.name,
+      priceLakhs: amountLakhs,
+      isBot: winningTeam.ownerType === 'bot',
+      botPersonality: winningTeam.botProfile?.personality,
+      purchasedAt: Date.now(),
+    };
+    room.purchases.push(purchase);
+    void syncPurchaseToSupabase(room.code, purchase);
+    state.phase = 'sold';
+    state.rtmPending = null;
+    state.highestBidderTeamId = winningTeam.id;
+    state.highestBidderTeamCode = winningTeam.code;
+    state.highestBidderName = winningTeam.ownerName;
+    state.currentBidLakhs = amountLakhs;
+    state.sequenceId += 1;
+    state.lastEventMessage = viaRtm
+      ? `RTM! ${winningTeam.name} matched ${formatLakhs(amountLakhs)} for ${player.name}.`
+      : `SOLD! ${player.name} joins ${winningTeam.name} for ${formatLakhs(amountLakhs)}.`;
+
+    const expectedLakhs = Math.max(player.basePriceLakhs * 2, player.overallRating * 8);
+    const teamSquadSize = room.purchases.filter((p) => p.teamId === winningTeam.id).length;
+
+    let cmtEvent: CommentaryEventType = 'SOLD';
+    if (isRecordSale) {
+      cmtEvent = 'RECORD_PURCHASE';
+    } else if (teamSquadSize >= room.settings.maxSquadSize) {
+      cmtEvent = 'SQUAD_COMPLETE';
+    } else if (winningTeam.purseLakhs < 200) {
+      cmtEvent = 'BANKRUPTCY';
+    } else if (
+      winningTeam.purseLakhs < Math.max(600, Math.round(winningTeam.startingPurseLakhs * 0.12)) &&
+      Math.random() < 0.6
+    ) {
+      cmtEvent = 'PURSE_LOW';
+    } else if (winningTeam.ownerType === 'bot' && Math.random() < 0.45) {
+      cmtEvent = 'BOT_WIN';
+    } else if (amountLakhs >= Math.max(700, expectedLakhs * 1.45)) {
+      cmtEvent = 'ABOVE_VALUE';
+    } else if (amountLakhs <= Math.max(50, player.basePriceLakhs * 1.25)) {
+      cmtEvent = 'CHEAP_BUY';
+    }
+
+    this.appendCommentary(room, cmtEvent, {
+      playerName: player.name,
+      teamName: winningTeam.name,
+      teamCode: winningTeam.code,
+      bidAmountCr: formatLakhs(amountLakhs),
+      basePriceCr: formatLakhs(player.basePriceLakhs),
+      remainingBudgetCr: formatLakhs(winningTeam.purseLakhs),
+      bidderName: winningTeam.ownerName,
+      squadCount: teamSquadSize,
+      isBot: winningTeam.ownerType === 'bot',
+    });
+
+    const soundCue = isRecordSale
+      ? 'mass_drum'
+      : winningTeam.purseLakhs < 200
+        ? 'sad_trombone'
+        : winningTeam.ownerType === 'bot'
+          ? 'bot_win'
+          : 'sold';
+    this.broadcastRoomState(room, soundCue);
+
+    setTimeout(() => {
+      if (room.auctionState.status === 'live' && room.auctionState.phase === 'sold') {
+        this.advanceToNextPlayer(room, 'Next player up!');
+        this.broadcastRoomState(room);
+      }
+    }, 2600);
+  }
+
   private advanceToNextPlayer(room: AuctionRoom, message: string) {
     const nextIdx = room.auctionState.currentPlayerIndex + 1;
     const now = Date.now();
@@ -1126,13 +1658,12 @@ export class AuctionManager {
     }
 
     if (nextIdx >= room.players.length) {
-      room.auctionState.status = 'finished';
+      room.auctionState.status = 'trade';
+      room.auctionState.rtmPending = null;
       room.auctionState.currentPlayer = null;
-      room.auctionState.lastEventMessage = 'Mega Auction Completed! View Final Team Leaderboard.';
-      this.appendCommentary(room, 'SQUAD_COMPLETE', {
-        squadCount: room.purchases.length,
-      });
-      this.syncFinalResult(room);
+      room.trades = room.trades ?? [];
+      room.auctionState.lastEventMessage = 'Auction completed! Post-auction trade window is now open.';
+      this.broadcastRoomState(room, 'auction_finish');
       return;
     }
 
@@ -1162,7 +1693,33 @@ export class AuctionManager {
     for (const room of store.getRooms()) {
       const state = room.auctionState;
       if (state.status !== 'live') continue;
+
+      const limits = getFormatLimits(room.settings);
+      if (limits.playMode === 'draft' && room.draftState) {
+        const currentTeam = room.teams.find((t) => t.id === room.draftState?.currentTeamId);
+        if (currentTeam && (currentTeam.ownerType === 'bot' || currentTeam.isBotTakeover || !currentTeam.connected)) {
+          const lastPick = this.lastDraftBotPickByRoom.get(room.id) ?? 0;
+          if (now - lastPick >= 900) {
+            this.runBotDraftPick(room, currentTeam);
+          }
+        }
+        continue;
+      }
+
       if (state.phase === 'sold' || state.phase === 'unsold') continue;
+
+      if (state.phase === 'rtm' && state.rtmPending) {
+        if (now >= state.rtmPending.deadlineAt) {
+          const winner = room.teams.find((t) => t.id === state.rtmPending?.winningTeamId);
+          const player = room.players.find((p) => p.id === state.rtmPending?.playerId);
+          const amount = state.rtmPending.amountLakhs;
+          state.rtmPending = null;
+          if (winner && player) {
+            this.finalizePlayerSale(room, winner, player, amount, false);
+          }
+        }
+        continue;
+      }
 
       const timeLeftMs = state.deadlineAt - now;
       const totalMs = room.settings.timerSeconds * 1000;
@@ -1278,6 +1835,37 @@ export class AuctionManager {
     return false;
   }
 
+  private runBotDraftPick(room: AuctionRoom, team: AuctionRoom['teams'][number]) {
+    const purchasedIds = new Set(room.purchases.map((p) => p.playerId));
+    const candidates = room.players
+      .filter(
+        (p) =>
+          !purchasedIds.has(p.id) &&
+          validateDraftPick({ team, player: p, settings: room.settings, purchases: room.purchases }).valid,
+      )
+      .sort((a, b) => b.overallRating - a.overallRating);
+
+    if (candidates.length === 0) {
+      room.auctionState.status = 'trade';
+      room.trades = room.trades ?? [];
+      this.broadcastRoomState(room, 'auction_finish');
+      return;
+    }
+
+    const pickPool = candidates.slice(0, Math.min(4, candidates.length));
+    const chosen = pickPool[Math.floor(Math.random() * pickPool.length)];
+    try {
+      this.makeDraftPick({
+        roomCode: room.code,
+        teamId: team.id,
+        playerId: chosen.id,
+        isBot: true,
+      });
+    } catch {
+      // ignore transient error
+    }
+  }
+
   private runBotStep(room: AuctionRoom, now: number) {
     const hasLiveClients = Array.from(this.clients).some((c) => c.roomCode === room.code);
     const activeTables = room.teams
@@ -1285,7 +1873,7 @@ export class AuctionManager {
         if (t.id === room.auctionState.highestBidderTeamId) return false;
         if (t.ownerType === 'bot') return true;
         // Seamless autopilot takeover if a human owner goes offline mid-auction
-        return t.ownerType === 'human' && !t.connected && hasLiveClients;
+        return t.ownerType === 'human' && (t.isBotTakeover || !t.connected) && hasLiveClients;
       })
       .sort(() => Math.random() - 0.5);
 

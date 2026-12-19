@@ -126,53 +126,46 @@ export function HomeScreen({
       </header>
 
       {/* Editorial 2-Column Hero */}
-      <section className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-6 lg:py-10">
-        <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-          <div className="lg:col-span-7 space-y-4">
-            <p className="text-xs font-semibold tracking-[0.12em] text-[#D4AF37]">
+      <section className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-5 lg:py-6">
+        <div className="grid grid-cols-12 gap-4 sm:gap-6 lg:gap-8 items-start sm:items-center">
+          <div className="col-span-7 sm:col-span-8 space-y-3 sm:space-y-4">
+            <p className="text-[11px] sm:text-xs font-semibold tracking-[0.12em] text-[#D4AF37]">
               10 Franchises · ₹120 Cr Purse
             </p>
 
-            <div className="space-y-2">
-              <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.5rem] font-extrabold tracking-[-0.03em] text-[#FAFAFA] leading-[1.03] text-balance">
-                THE BIDDING ROOM
-              </h1>
-              <p className="text-sm sm:text-base font-medium text-[#D4AF37]">
-                Make the smart move.
-              </p>
-            </div>
+            <h1 className="font-display text-3xl sm:text-5xl lg:text-[3.5rem] font-extrabold tracking-[-0.03em] text-[#FAFAFA] leading-[1.03] text-balance">
+              THE BIDDING ROOM
+            </h1>
 
-            <p className="text-sm sm:text-base text-[#A1A1AA] max-w-lg leading-relaxed">
+            <p className="text-xs sm:text-base text-[#A1A1AA] max-w-lg leading-relaxed">
               Outbid friends or rival franchise owners in a live 10-team auction. Configure match rules, rivals, and squads inside the room.
             </p>
           </div>
 
-          <div className="lg:col-span-5">
-            <div className="relative h-[240px] sm:h-[290px] lg:h-[310px] w-full overflow-hidden rounded-2xl bg-[#09090B] flex justify-end select-none">
-              <div className="relative h-full aspect-[459/650] max-w-full overflow-hidden">
-                <img
-                  src="/assets/aistudio/WhatsApp_Image_2026-12-17_at_8.25.15_PM_e5a95c20.jpeg"
-                  alt="Gold chess king outmaneuvering silver king representing auction strategy"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-auto -translate-y-[3%] opacity-90"
-                />
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 bg-[radial-gradient(circle_at_14%_14%,#09090B_34%,transparent_64%)]"
-                />
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 bg-gradient-to-r from-[#09090B] via-[#09090B]/65 via-30% to-transparent"
-                />
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 bg-gradient-to-t from-[#09090B] via-transparent via-25% to-[#09090B]/40"
-                />
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[#09090B] to-transparent"
-                />
-              </div>
+          <div className="col-span-5 sm:col-span-4 flex justify-end">
+            <div className="relative h-[165px] sm:h-[225px] lg:h-[260px] aspect-[459/600] max-w-full overflow-hidden rounded-2xl bg-[#09090B] select-none">
+              <img
+                src="/assets/aistudio/WhatsApp_Image_2026-12-17_at_8.25.15_PM_e5a95c20.jpeg"
+                alt="Gold chess king outmaneuvering silver king representing auction strategy"
+                referrerPolicy="no-referrer"
+                className="w-full h-auto -translate-y-[11%] opacity-95"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-[radial-gradient(circle_at_14%_4%,#09090B_26%,transparent_54%)]"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-r from-[#09090B] via-[#09090B]/45 via-18% to-transparent"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-t from-[#09090B] via-transparent via-22% to-[#09090B]/35"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[#09090B] to-transparent"
+              />
             </div>
           </div>
         </div>

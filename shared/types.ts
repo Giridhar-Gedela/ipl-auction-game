@@ -31,16 +31,18 @@ export type RoomMode = 'solo' | 'multiplayer';
 
 export type RoomPrivacy = 'private' | 'public';
 
-export type AuctionFormat = 'mega' | 'playing_xi' | 'impact_squad' | 'quick';
+export type AuctionFormat = 'mega' | 'playing_xi' | 'squad_16' | 'impact_squad' | 'quick';
+
+export type PlayMode = 'auction' | 'draft';
 
 export interface TeamLineup {
   playingXi: (string | null)[];
   impactSubs: (string | null)[];
 }
 
-export type AuctionStatus = 'lobby' | 'live' | 'paused' | 'finished';
+export type AuctionStatus = 'lobby' | 'live' | 'paused' | 'trade' | 'finished';
 
-export type AuctionCallPhase = 'bidding' | 'going_once' | 'going_twice' | 'sold' | 'unsold';
+export type AuctionCallPhase = 'bidding' | 'going_once' | 'going_twice' | 'rtm' | 'sold' | 'unsold';
 
 export type AuctionSetCode =
   | 'M1'
@@ -113,6 +115,8 @@ export interface RoomTeam {
   botProfile: BotProfile | null;
   passedCurrentPlayer: boolean;
   connected: boolean;
+  rtmRemaining?: number;
+  isBotTakeover?: boolean;
 }
 
 export interface BidRecord {
@@ -207,6 +211,10 @@ export interface AuctionSettings {
   hostCommentaryVolume: number;
   showPlayerStatsDuringBidding?: boolean;
   auctionFormat?: AuctionFormat;
+  playMode?: PlayMode;
+  maxOverseasPlayers?: number;
+  maxIndianPlayers?: number;
+  rtmCardsPerTeam?: number;
 }
 
 export interface LocalAudioPreferences {
@@ -237,6 +245,37 @@ export interface AuctionState {
   unsoldPlayerIds: string[];
   lastEventMessage: string | null;
   sequenceId: number;
+  rtmPending?: RtmPendingState | null;
+}
+
+export interface RtmPendingState {
+  playerId: string;
+  winningTeamId: string;
+  winningTeamCode: string;
+  amountLakhs: number;
+  eligibleTeamIds: string[];
+  deadlineAt: number;
+}
+
+export interface DraftState {
+  orderTeamIds: string[];
+  currentRound: number;
+  pickNumber: number;
+  totalPicks: number;
+  currentTeamId: string | null;
+  direction: 1 | -1;
+}
+
+export interface TradeProposal {
+  id: string;
+  roomId: string;
+  fromTeamId: string;
+  toTeamId: string;
+  offerPlayerId: string;
+  requestPlayerId: string;
+  status: 'pending' | 'accepted' | 'rejected' | 'cancelled';
+  createdAt: number;
+  resolvedAt?: number;
 }
 
 export interface RoomMember {
@@ -267,6 +306,8 @@ export interface AuctionRoom {
   targetPlayerIdsByUser?: Record<string, string[]>;
   autoBidCapLakhsByUser?: Record<string, number | null>;
   lineupsByTeamId?: Record<string, TeamLineup>;
+  draftState?: DraftState | null;
+  trades?: TradeProposal[];
   sequenceHash?: string;
   createdAt: number;
   updatedAt: number;

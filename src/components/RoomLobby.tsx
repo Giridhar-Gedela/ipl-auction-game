@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   ArrowLeft,
+  Bot,
   Check,
   Copy,
   Database,
@@ -15,8 +16,14 @@ import type {
   AuctionRoom,
   AuctionSettings,
   AuthUser,
+  PlayMode,
 } from '../../shared/types';
-import { AUCTION_FORMAT_PRESETS, formatLakhs } from '../game/rules';
+import {
+  AUCTION_FORMAT_PRESETS,
+  formatLakhs,
+  getFormatLimits,
+  PRIMARY_AUCTION_FORMATS,
+} from '../game/rules';
 import { api } from '../utils/apiClient';
 import { TeamCrest } from './TeamCrest';
 
@@ -29,7 +36,7 @@ interface RoomLobbyProps {
   onOpenDatabase: () => void;
 }
 
-const FORMAT_LIST: AuctionFormat[] = ['mega', 'playing_xi', 'impact_squad', 'quick'];
+const FORMAT_LIST: AuctionFormat[] = PRIMARY_AUCTION_FORMATS;
 
 export function RoomLobby({
   room,
@@ -50,6 +57,9 @@ export function RoomLobby({
   const rule15On = room.settings.enable15CrCap !== false;
   const anyRuleOn = rule25On || rule15On;
   const activeFormat: AuctionFormat = room.settings.auctionFormat ?? 'mega';
+  const limits = getFormatLimits(room.settings);
+  const activePlayMode: PlayMode = limits.playMode;
+  const activePreset = AUCTION_FORMAT_PRESETS[activeFormat] ?? AUCTION_FORMAT_PRESETS.mega;
 
   function handleCopyLink() {
     navigator.clipboard?.writeText(shareUrl).catch(() => {});
@@ -189,7 +199,7 @@ export function RoomLobby({
               className="col-span-2 sm:col-span-1 justify-center px-5 py-2.5 sm:py-2 rounded-xl bg-[#D4AF37] hover:bg-[#E2C15A] disabled:opacity-50 text-[#09090B] font-semibold text-sm whitespace-nowrap shrink-0 flex items-center gap-2 transition-colors"
             >
               <Play className="w-4 h-4 fill-current" />
-              Start Auction
+              {activePlayMode === 'draft' ? 'Start Draft' : 'Start Auction'}
             </button>
           )}
         </div>
@@ -256,11 +266,15 @@ export function RoomLobby({
 
                     {isMine ? (
                       <span className="px-2 py-1 rounded-md bg-[#D4AF37]/15 border border-[#D4AF37]/40 text-[11px] font-semibold text-[#E2C15A] shrink-0">
-                        Your Seat
+                        Your Seat *
                       </span>
                     ) : isTakenHuman ? (
                       <span className="text-xs font-medium text-zinc-300 flex items-center gap-1.5 shrink-0">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                        {team.connected && !team.isBotTakeover ? (
+                          <span className="text-[#D4AF37] font-bold" title="Active player">*</span>
+                        ) : (
+                          <Bot className="w-3.5 h-3.5 text-sky-400" />
+                        )}
                         {team.ownerName}
                       </span>
                     ) : (
@@ -278,15 +292,31 @@ export function RoomLobby({
                   <div className="pt-3 border-t border-zinc-800/75 flex items-center justify-between gap-2 text-xs">
                     {team.ownerType === 'human' ? (
                       <div className="flex items-center justify-between w-full text-zinc-400">
-                        <span className="truncate text-zinc-300 font-medium">{team.ownerName}</span>
-                        <span className="font-mono-tabular text-[11px] text-emerald-400">
-                          {team.connected ? 'Connected' : 'Reconnecting'}
+                        <span className="truncate text-zinc-300 font-medium flex items-center gap-1">
+                          {team.ownerName}
+                          {team.connected && !team.isBotTakeover && (
+                            <span className="text-[#D4AF37] font-bold">*</span>
+                          )}
+                        </span>
+                        <span className="font-mono-tabular text-[11px] flex items-center gap-1 text-emerald-400">
+                          {team.connected && !team.isBotTakeover ? (
+                            'Connected'
+                          ) : (
+                            <span className="text-sky-400 flex items-center gap-1">
+                              <Bot className="w-3 h-3" /> Bot
+                            </span>
+                          )}
                         </span>
                       </div>
                     ) : (
                       <div className="flex items-center justify-between w-full text-zinc-400">
-                        <span className="truncate">Open Franchise Seat</span>
-                        <span className="text-[11px] text-zinc-500">Auto-assigned on start</span>
+                        <span className="truncate flex items-center gap-1.5">
+                          {team.ownerType === 'bot' && <Bot className="w-3.5 h-3.5 text-sky-400 shrink-0" />}
+                          {team.ownerType === 'bot' ? team.ownerName : 'Open Franchise Seat'}
+                        </span>
+                        <span className="text-[11px] text-zinc-500">
+                          {team.ownerType === 'bot' ? 'Bot seat' : 'Auto-filled on start'}
+                        </span>
                       </div>
                     )}
                   </div>
@@ -313,15 +343,20 @@ export function RoomLobby({
                     key={m.userId}
                     className="flex items-center justify-between text-xs py-2 border-b border-white/[0.06] last:border-0"
                   >
-                    <span className="text-[#FAFAFA] font-medium truncate pr-2">
+                    <span className="text-[#FAFAFA] font-medium truncate pr-2 flex items-center gap-1">
+                      {m.connected && <span className="text-[#D4AF37] font-bold">*</span>}
                       {m.username}{' '}
                       {m.isHost && <span className="text-[#E2C15A] text-[11px]">(Host)</span>}
                     </span>
-                    <span className="text-[#A1A1AA] font-mono-tabular shrink-0">
+                    <span className="text-[#A1A1AA] font-mono-tabular shrink-0 flex items-center gap-1">
                       {team ? team.code : 'Spectating'} ·{' '}
-                      <span className={m.connected ? 'text-emerald-400' : 'text-zinc-500'}>
-                        {m.connected ? 'Online' : 'Offline'}
-                      </span>
+                      {m.connected ? (
+                        <span className="text-emerald-400">Online</span>
+                      ) : (
+                        <span className="text-sky-400 flex items-center gap-0.5">
+                          <Bot className="w-3 h-3" /> Bot
+                        </span>
+                      )}
                     </span>
                   </li>
                 );
@@ -368,10 +403,10 @@ export function RoomLobby({
               </button>
             </div>
 
-            {/* Auction Format Presets (cricketauction.org inspired) */}
+            {/* Auction Format Presets */}
             <div className="space-y-2">
-              <span className="block text-xs font-medium text-zinc-300">Auction Format</span>
-              <div className="grid grid-cols-2 gap-2">
+              <span className="block text-xs font-medium text-zinc-300">Game Format</span>
+              <div className="grid grid-cols-1 gap-2">
                 {FORMAT_LIST.map((fmtId) => {
                   const preset = AUCTION_FORMAT_PRESETS[fmtId];
                   const selected = activeFormat === fmtId;
@@ -380,14 +415,24 @@ export function RoomLobby({
                       key={fmtId}
                       type="button"
                       disabled={!isHost}
-                      onClick={() => handleUpdateSettings({ auctionFormat: fmtId })}
+                      onClick={() =>
+                        handleUpdateSettings({
+                          auctionFormat: fmtId,
+                          playMode: preset.allowDraft ? activePlayMode : 'auction',
+                        })
+                      }
                       className={`text-left rounded-xl p-2.5 border transition-colors disabled:opacity-65 ${
                         selected
                           ? 'bg-[#D4AF37]/15 border-[#D4AF37]/70 text-[#FAFAFA]'
                           : 'bg-[#09090B] border-zinc-800 hover:border-zinc-700 text-zinc-300'
                       }`}
                     >
-                      <div className="text-xs font-semibold truncate">{preset.label}</div>
+                      <div className="text-xs font-semibold flex items-center justify-between gap-2">
+                        <span>{preset.label}</span>
+                        {preset.allowDraft && (
+                          <span className="text-[10px] font-medium text-[#E2C15A]">Draft OK</span>
+                        )}
+                      </div>
                       <div className="text-[10px] text-zinc-400 mt-0.5 leading-snug">
                         {preset.subtitle}
                       </div>
@@ -397,59 +442,99 @@ export function RoomLobby({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div>
-                <label htmlFor="cfg-purse" className="block text-zinc-300 font-medium mb-1.5">
-                  Starting Purse
-                </label>
-                <select
-                  id="cfg-purse"
-                  disabled={!isHost}
-                  value={room.settings.startingPurseLakhs}
-                  onChange={(e) =>
-                    handleUpdateSettings({ startingPurseLakhs: Number(e.target.value) })
-                  }
-                  className="w-full rounded-lg bg-[#09090B] border border-zinc-800 focus:border-[#D4AF37] focus:outline-none px-3 py-2 text-zinc-100 disabled:opacity-60"
-                >
-                  <option value={6000}>₹60 Crore</option>
-                  <option value={9000}>₹90 Crore</option>
-                  <option value={10000}>₹100 Crore</option>
-                  <option value={12000}>₹120 Crore</option>
-                  <option value={15000}>₹150 Crore</option>
-                </select>
+            {/* Play Mode Selector: Auction vs Picking in Order */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-zinc-300">Play Mode</span>
+                {!activePreset.allowDraft && (
+                  <span className="text-[10px] text-zinc-500">Auction only for Mega</span>
+                )}
               </div>
-
-              <div>
-                <label htmlFor="cfg-timer" className="block text-zinc-300 font-medium mb-1.5">
-                  Bid Timer
-                </label>
-                <select
-                  id="cfg-timer"
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
                   disabled={!isHost}
-                  value={room.settings.timerSeconds}
-                  onChange={(e) =>
-                    handleUpdateSettings({
-                      timerSeconds: Number(e.target.value) as 5 | 10 | 15 | 30,
-                    })
-                  }
-                  className="w-full rounded-lg bg-[#09090B] border border-zinc-800 focus:border-[#D4AF37] focus:outline-none px-3 py-2 text-zinc-100 disabled:opacity-60"
+                  onClick={() => handleUpdateSettings({ playMode: 'auction' })}
+                  className={`rounded-xl p-2.5 border text-left transition-colors disabled:opacity-60 ${
+                    activePlayMode === 'auction'
+                      ? 'bg-[#D4AF37]/15 border-[#D4AF37]/70 text-[#FAFAFA]'
+                      : 'bg-[#09090B] border-zinc-800 text-zinc-300 hover:border-zinc-700'
+                  }`}
                 >
-                  <option value={5}>5 Seconds</option>
-                  <option value={10}>10 Seconds</option>
-                  <option value={15}>15 Seconds</option>
-                  <option value={30}>30 Seconds</option>
-                </select>
+                  <div className="text-xs font-semibold">Auction Mode</div>
+                  <div className="text-[10px] text-zinc-400 mt-0.5">Live bids &amp; {activePreset.rtmCards} RTMs</div>
+                </button>
+                <button
+                  type="button"
+                  disabled={!isHost || !activePreset.allowDraft}
+                  onClick={() => handleUpdateSettings({ playMode: 'draft' })}
+                  className={`rounded-xl p-2.5 border text-left transition-colors disabled:opacity-40 ${
+                    activePlayMode === 'draft'
+                      ? 'bg-[#D4AF37]/15 border-[#D4AF37]/70 text-[#FAFAFA]'
+                      : 'bg-[#09090B] border-zinc-800 text-zinc-300 hover:border-zinc-700'
+                  }`}
+                >
+                  <div className="text-xs font-semibold">Picking in Order</div>
+                  <div className="text-[10px] text-zinc-400 mt-0.5">No bids · No RTMs</div>
+                </button>
               </div>
             </div>
 
-            {/* Individual Host-Toggleable Rules */}
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-zinc-300">Purse Bracket Caps</span>
-                <span className="text-[11px] font-mono-tabular text-zinc-500">
-                  {[rule25On, rule15On].filter(Boolean).length}/2 Active
-                </span>
-              </div>
+            {activePlayMode === 'auction' && (
+              <>
+                <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <label htmlFor="cfg-purse" className="block text-zinc-300 font-medium mb-1.5">
+                      Starting Purse
+                    </label>
+                    <select
+                      id="cfg-purse"
+                      disabled={!isHost}
+                      value={room.settings.startingPurseLakhs}
+                      onChange={(e) =>
+                        handleUpdateSettings({ startingPurseLakhs: Number(e.target.value) })
+                      }
+                      className="w-full rounded-lg bg-[#09090B] border border-zinc-800 focus:border-[#D4AF37] focus:outline-none px-3 py-2 text-zinc-100 disabled:opacity-60"
+                    >
+                      <option value={6000}>₹60 Crore</option>
+                      <option value={9000}>₹90 Crore</option>
+                      <option value={10000}>₹100 Crore</option>
+                      <option value={12000}>₹120 Crore</option>
+                      <option value={15000}>₹150 Crore</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label htmlFor="cfg-timer" className="block text-zinc-300 font-medium mb-1.5">
+                      Bid Timer
+                    </label>
+                    <select
+                      id="cfg-timer"
+                      disabled={!isHost}
+                      value={room.settings.timerSeconds}
+                      onChange={(e) =>
+                        handleUpdateSettings({
+                          timerSeconds: Number(e.target.value) as 5 | 10 | 15 | 30,
+                        })
+                      }
+                      className="w-full rounded-lg bg-[#09090B] border border-zinc-800 focus:border-[#D4AF37] focus:outline-none px-3 py-2 text-zinc-100 disabled:opacity-60"
+                    >
+                      <option value={5}>5 Seconds</option>
+                      <option value={10}>10 Seconds</option>
+                      <option value={15}>15 Seconds</option>
+                      <option value={30}>30 Seconds</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Individual Host-Toggleable Rules */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-zinc-300">Purse Bracket Caps</span>
+                    <span className="text-[11px] font-mono-tabular text-zinc-500">
+                      {[rule25On, rule15On].filter(Boolean).length}/2 Active
+                    </span>
+                  </div>
 
               {ruleRows.map((rule) => (
                 <div
@@ -508,9 +593,11 @@ export function RoomLobby({
                       className="w-16 rounded-md bg-[#111114] border border-zinc-800 focus:border-[#D4AF37] focus:outline-none px-2 py-1 text-right text-xs text-zinc-100 font-mono-tabular disabled:opacity-40"
                     />
                   </div>
+                  </div>
+                ))}
                 </div>
-              ))}
-            </div>
+              </>
+            )}
 
             {/* Host-Only Pre-Game Stats Visibility Lock */}
             {(() => {

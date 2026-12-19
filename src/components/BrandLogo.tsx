@@ -13,9 +13,6 @@ export function BrandLogo() {
         <div className="font-display text-sm sm:text-base font-extrabold tracking-[-0.015em] text-[#FAFAFA] leading-none whitespace-nowrap">
           THE BIDDING ROOM
         </div>
-        <div className="text-[11px] text-[#A1A1AA] leading-none mt-1 whitespace-nowrap">
-          Make the smart move.
-        </div>
       </div>
     </div>
   );

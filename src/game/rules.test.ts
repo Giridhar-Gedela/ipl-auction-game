@@ -4,6 +4,7 @@ import { createInitialTeams, FRANCHISE_TEMPLATES, getFranchiseOwnerName } from '
 import { SAMPLE_PLAYERS } from '../../shared/samplePlayers';
 import type { AuctionState, PurchaseRecord } from '../../shared/types';
 import {
+  AUCTION_FORMAT_PRESETS,
   CSV_TEMPLATE,
   DEFAULT_AUCTION_SETTINGS,
   SET_DISPLAY_ORDER,
@@ -13,12 +14,16 @@ import {
   computeTeamWeakness,
   exportPlayersCsv,
   formatLakhs,
+  getFormatLimits,
   getMinBidIncrementLakhs,
   getNextSteppedBidLakhs,
   getPlayerFanPulse,
   getPlayerFantasyPoints,
+  isPlayerOverseas,
   parsePlayersCsv,
   validateBid,
+  validateDraftPick,
+  validateTradeSwap,
 } from './rules';
 import { decideBotBid } from './botEngine';
 import {
@@ -788,6 +793,225 @@ test('Target bookmarking, hidden owner names, stepped bids, disabled skip/fast-f
       impactSubs: [],
     });
     assert.equal(afterLineup.lineupsByTeamId?.[hostTeam.id]?.playingXi[0], activePlayer.id);
+  } finally {
+    const rooms = store.getRooms();
+    const idx = rooms.findIndex((r) => r.id === room.id);
+    if (idx >= 0) rooms.splice(idx, 1);
+  }
+});
+
+test('Game formats match exact Mega, Playing XI, and 16-Player limits and enforce draft eligibility', () => {
+  assert.equal(AUCTION_FORMAT_PRESETS.mega.maxSquadSize, 25);
+  assert.equal(AUCTION_FORMAT_PRESETS.mega.maxOverseas, 8);
+  assert.equal(AUCTION_FORMAT_PRESETS.mega.maxIndian, 17);
+  assert.equal(AUCTION_FORMAT_PRESETS.mega.rtmCards, 4);
+  assert.equal(AUCTION_FORMAT_PRESETS.mega.allowDraft, false);
+
+  assert.equal(AUCTION_FORMAT_PRESETS.playing_xi.maxSquadSize, 12);
+  assert.equal(AUCTION_FORMAT_PRESETS.playing_xi.maxOverseas, 4);
+  assert.equal(AUCTION_FORMAT_PRESETS.playing_xi.maxIndian, 8);
+  assert.equal(AUCTION_FORMAT_PRESETS.playing_xi.rtmCards, 2);
+  assert.equal(AUCTION_FORMAT_PRESETS.playing_xi.allowDraft, true);
+
+  assert.equal(AUCTION_FORMAT_PRESETS.squad_16.maxSquadSize, 16);
+  assert.equal(AUCTION_FORMAT_PRESETS.squad_16.maxOverseas, 5);
+  assert.equal(AUCTION_FORMAT_PRESETS.squad_16.maxIndian, 11);
+  assert.equal(AUCTION_FORMAT_PRESETS.squad_16.rtmCards, 2);
+  assert.equal(AUCTION_FORMAT_PRESETS.squad_16.allowDraft, true);
+
+  // Mega forces auction mode even if draft requested
+  const megaLimits = getFormatLimits({ auctionFormat: 'mega', playMode: 'draft' });
+  assert.equal(megaLimits.playMode, 'auction');
+  assert.equal(megaLimits.rtmCards, 4);
+
+  // Draft disables RTMs on Playing XI and 16-Player Squad
+  const xiDraft = getFormatLimits({
+    auctionFormat: 'playing_xi',
+    playMode: 'draft',
+    maxSquadSize: 12,
+    maxOverseasPlayers: 4,
+    maxIndianPlayers: 8,
+  });
+  assert.equal(xiDraft.playMode, 'draft');
+  assert.equal(xiDraft.rtmCards, 0);
+});
+
+test('validateDraftPick and validateTradeSwap enforce overseas and Indian caps', () => {
+  const teams = createInitialTeams(9000);
+  teams[0].ownerType = 'human';
+  const osPlayers = SAMPLE_PLAYERS.filter((p) => isPlayerOverseas(p));
+  const indPlayers = SAMPLE_PLAYERS.filter((p) => !isPlayerOverseas(p));
+
+  const settings = {
+    ...DEFAULT_AUCTION_SETTINGS,
+    auctionFormat: 'playing_xi' as const,
+    playMode: 'draft' as const,
+    maxSquadSize: 12,
+    maxOverseasPlayers: 4,
+    maxIndianPlayers: 8,
+    rtmCardsPerTeam: 0,
+  };
+
+  // Fill team 0 with 4 OS players
+  const purchases: PurchaseRecord[] = osPlayers.slice(0, 4).map((p, idx) => ({
+    id: `dp_${idx}`,
+    roomId: 'r_dp',
+    playerId: p.id,
+    player: p,
+    teamId: teams[0].id,
+    teamCode: teams[0].code,
+    teamName: teams[0].name,
+    priceLakhs: 0,
+    isBot: false,
+    purchasedAt: idx,
+  }));
+
+  // 5th OS pick must fail
+  const blockedOs = validateDraftPick({
+    team: teams[0],
+    player: osPlayers[4],
+    settings,
+    purchases,
+  });
+  assert.equal(blockedOs.valid, false);
+  assert.match(blockedOs.reason ?? '', /Overseas limit/i);
+
+  // Indian pick must succeed
+  const okInd = validateDraftPick({
+    team: teams[0],
+    player: indPlayers[0],
+    settings,
+    purchases,
+  });
+  assert.equal(okInd.valid, true);
+
+  // Trade swap giving IND for OS when team 0 already has 4 OS must fail
+  purchases.push({
+    id: 'dp_ind_0',
+    roomId: 'r_dp',
+    playerId: indPlayers[0].id,
+    player: indPlayers[0],
+    teamId: teams[0].id,
+    teamCode: teams[0].code,
+    teamName: teams[0].name,
+    priceLakhs: 0,
+    isBot: false,
+    purchasedAt: 10,
+  });
+  purchases.push({
+    id: 'dp_os_t1',
+    roomId: 'r_dp',
+    playerId: osPlayers[5].id,
+    player: osPlayers[5],
+    teamId: teams[1].id,
+    teamCode: teams[1].code,
+    teamName: teams[1].name,
+    priceLakhs: 0,
+    isBot: false,
+    purchasedAt: 11,
+  });
+
+  const badTrade = validateTradeSwap({
+    fromTeamId: teams[0].id,
+    toTeamId: teams[1].id,
+    offerPlayer: indPlayers[0],
+    requestPlayer: osPlayers[5],
+    settings,
+    purchases,
+  });
+  assert.equal(badTrade.valid, false);
+  assert.match(badTrade.reason ?? '', /overseas cap/i);
+
+  const okTrade = validateTradeSwap({
+    fromTeamId: teams[0].id,
+    toTeamId: teams[1].id,
+    offerPlayer: osPlayers[0],
+    requestPlayer: osPlayers[5],
+    settings,
+    purchases,
+  });
+  assert.equal(okTrade.valid, true);
+});
+
+test('Draft mode flow, post-auction trade window, and disconnect bot takeover work end-to-end', () => {
+  const host = { id: 'test_draft_host', username: 'DraftHost', isGuest: true };
+  const room = auctionManager.createRoom({
+    user: host,
+    name: 'Draft & Trade Test Room',
+    mode: 'multiplayer',
+    privacy: 'private',
+    botCount: 9,
+    settings: {
+      auctionFormat: 'playing_xi',
+      playMode: 'draft',
+    },
+  });
+
+  try {
+    assert.equal(room.settings.playMode, 'draft');
+    assert.equal(room.settings.rtmCardsPerTeam, 0);
+    assert.equal(room.teams[0].rtmRemaining, 0);
+
+    auctionManager.startAuction(room.code, host.id);
+    assert.ok(room.draftState);
+    assert.equal(room.draftState?.currentTeamId, room.teams[0].id);
+
+    const p0 = room.players[0];
+    auctionManager.makeDraftPick({
+      roomCode: room.code,
+      teamId: room.teams[0].id,
+      playerId: p0.id,
+      actorUserId: host.id,
+    });
+    assert.equal(room.draftState?.pickNumber, 1);
+    assert.equal(room.draftState?.currentTeamId, room.teams[1].id);
+    assert.equal(room.purchases[0].priceLakhs, 0);
+
+    // Simulate disconnect -> bot takeover, then reconnect -> restored
+    const fakeWs = { readyState: 1, send: () => {} } as unknown as import('ws').WebSocket;
+    const conn = auctionManager.registerClient(fakeWs, host.id);
+    auctionManager.joinClientToRoom(conn, room.code);
+    assert.equal(room.teams[0].isBotTakeover, false);
+    auctionManager.unregisterClient(conn);
+    assert.equal(room.teams[0].isBotTakeover, true);
+    const conn2 = auctionManager.registerClient(fakeWs, host.id);
+    auctionManager.joinClientToRoom(conn2, room.code);
+    assert.equal(room.teams[0].isBotTakeover, false);
+    auctionManager.unregisterClient(conn2);
+
+    // Give team 1 a player of similar/lower rating and verify trade window swap
+    const p1 = room.players.find((p) => p.id !== p0.id && isPlayerOverseas(p) === isPlayerOverseas(p0))!;
+    room.purchases.push({
+      id: 'pur_t1',
+      roomId: room.id,
+      playerId: p1.id,
+      player: p1,
+      teamId: room.teams[1].id,
+      teamCode: room.teams[1].code,
+      teamName: room.teams[1].name,
+      priceLakhs: 0,
+      isBot: true,
+      purchasedAt: Date.now(),
+    });
+    // Ensure swap meets bot fair-swap threshold
+    const origRating = p0.overallRating;
+    p0.overallRating = Math.max(p0.overallRating, p1.overallRating);
+
+    auctionManager.openTradeWindow(room.code, host.id);
+    assert.equal(room.auctionState.status, 'trade');
+
+    const afterTrade = auctionManager.proposeTrade(room.code, host.id, {
+      toTeamId: room.teams[1].id,
+      offerPlayerId: p0.id,
+      requestPlayerId: p1.id,
+    });
+    p0.overallRating = origRating;
+    assert.equal(afterTrade.trades?.[0].status, 'accepted');
+    assert.equal(afterTrade.purchases.find((p) => p.playerId === p0.id)?.teamId, room.teams[1].id);
+    assert.equal(afterTrade.purchases.find((p) => p.playerId === p1.id)?.teamId, room.teams[0].id);
+
+    const finished = auctionManager.closeTradeWindow(room.code, host.id);
+    assert.equal(finished.auctionState.status, 'finished');
   } finally {
     const rooms = store.getRooms();
     const idx = rooms.findIndex((r) => r.id === room.id);
