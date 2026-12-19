@@ -4,9 +4,9 @@ import type { AuctionRoom } from '../../shared/types';
 import {
   computeFinalAwards,
   formatFanPulseOutOf10,
+  formatFantasyScore100,
   formatLakhs,
   getPlayerFanPulse,
-  getPlayerFantasyPoints,
   isPlayerOverseas,
 } from '../game/rules';
 import { OverseasFlightIcon, RoleIcon } from './RoleIcon';
@@ -282,7 +282,7 @@ export function ResultsDashboard({
             </p>
             <p className="text-xs text-zinc-400 font-mono-tabular mt-1">
               {report.biggestSteal
-                ? `${formatLakhs(report.biggestSteal.purchase.priceLakhs)} · ${getPlayerFantasyPoints(report.biggestSteal.purchase.player).toLocaleString()} FP · ${report.biggestSteal.purchase.teamCode}`
+                ? `${formatLakhs(report.biggestSteal.purchase.priceLakhs)} · ${formatFantasyScore100(report.biggestSteal.purchase.player)} FP · ${report.biggestSteal.purchase.teamCode}`
                 : 'No purchases'}
             </p>
           </div>
@@ -306,7 +306,7 @@ export function ResultsDashboard({
             </p>
             <p className="text-xs text-zinc-400 font-mono-tabular mt-1">
               {report.highestFantasySquad
-                ? `${report.highestFantasySquad.totalFantasyPoints.toLocaleString()} FP · Avg ${report.highestFantasySquad.avgFantasyPoints}`
+                ? `Avg ${formatFantasyScore100(report.highestFantasySquad.avgFantasyPoints)} FP`
                 : 'No squads yet'}
             </p>
           </div>
@@ -507,7 +507,7 @@ export function ResultsDashboard({
                         <RoleIcon role={pur.player.role} size={14} />
                         <span>{pur.player.role}</span>
                         <span aria-hidden="true">·</span>
-                        <span>{getPlayerFantasyPoints(pur.player).toLocaleString()} FP</span>
+                        <span>{formatFantasyScore100(pur.player)} FP</span>
                         <span aria-hidden="true">·</span>
                         <span>Pulse {formatFanPulseOutOf10(getPlayerFanPulse(pur.player))}/10</span>
                       </p>

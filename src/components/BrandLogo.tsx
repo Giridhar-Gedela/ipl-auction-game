@@ -11,7 +11,7 @@ export function BrandLogo() {
 
       <div className="min-w-0">
         <div className="font-display text-sm sm:text-base font-extrabold tracking-[-0.015em] text-[#FAFAFA] leading-none whitespace-nowrap">
-          THE BIDDING ROOM
+          AuctionHall
         </div>
       </div>
     </div>

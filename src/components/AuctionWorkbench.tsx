@@ -1,15 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Briefcase,
   Gavel,
-  Minus,
-  Plus,
-  Search,
-  Settings,
-  Star,
+  MessageSquare,
+  ShieldCheck,
   Trophy,
+  Users,
 } from 'lucide-react';
 import type {
   AuctionRoom,
+  BidRecord,
+  PurchaseRecord,
   RoomTeam,
   TeamLineup,
 } from '../../shared/types';
@@ -17,25 +18,78 @@ import {
   computeTeamWeakness,
   formatLakhs,
   getFormatLimits,
-  getPlayerPhaseSummary,
   isPlayerOverseas,
-  SET_LABELS,
 } from '../game/rules';
+import { AuctionChatComposer, ChatMessageItem } from './AuctionChatPanel';
 import { OverseasFlightIcon, RoleIcon } from './RoleIcon';
 import { TeamCrest } from './TeamCrest';
 
-export type WorkbenchTab = 'feed' | 'teams' | 'weakness' | 'up_next' | 'my_squad';
+export type WorkbenchTab = 'feed' | 'teams' | 'weakness' | 'my_squad';
 
 interface AuctionWorkbenchProps {
   room: AuctionRoom;
   myTeam: RoomTeam | undefined;
   userId: string;
   isHost: boolean;
-  onOpenSettings: () => void;
+  activeTab?: WorkbenchTab;
+  onTabChange?: (tab: WorkbenchTab) => void;
+  onRoomUpdate: (room: AuctionRoom) => void;
   onInspectTeam: (teamId: string) => void;
-  onToggleTarget: (playerId: string) => void;
-  onSaveAutoBidCap: (capLakhs: number | null) => Promise<void>;
   onUpdateLineup?: (lineup: Partial<TeamLineup>) => Promise<void>;
+}
+
+type AuctionUpdateItem =
+  | { kind: 'bid'; key: string; ts: number; data: BidRecord }
+  | { kind: 'sold'; key: string; ts: number; data: PurchaseRecord };
+
+function PlayerHeadJerseyIcon({
+  color,
+  filled = false,
+  size = 28,
+}: {
+  color: string;
+  filled?: boolean;
+  size?: number;
+}) {
+  const stroke = filled ? color : '#71717A';
+  const fillBody = filled ? `${color}38` : `${color}12`;
+  const fillHead = filled ? '#E4E4E7' : 'none';
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 32 34"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      {/* Player Head */}
+      <circle
+        cx="16"
+        cy="7.5"
+        r="4.2"
+        fill={fillHead}
+        stroke={stroke}
+        strokeWidth="1.4"
+      />
+      {/* Jersey Shirt */}
+      <path
+        d="M11.2 13L14 14.8H18L20.8 13L26 16.5L23.6 20.4L21.5 19.2V30.5H10.5V19.2L8.4 20.4L6 16.5L11.2 13Z"
+        fill={fillBody}
+        stroke={stroke}
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      {/* Collar detail */}
+      <path
+        d="M13.6 14.6L16 17L18.4 14.6"
+        stroke={stroke}
+        strokeWidth="1.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 
 function JerseyEmptySlot({
@@ -46,18 +100,10 @@ function JerseyEmptySlot({
   label: string;
 }) {
   return (
-    <div className="rounded-xl bg-[#09090B] border border-dashed border-white/[0.1] p-2.5 flex items-center gap-2.5">
-      <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true" className="shrink-0 opacity-75">
-        <path
-          d="M11 6L14 8H18L21 6L26 10L23.5 14L21.5 12.8V26H10.5V12.8L8.5 14L6 10L11 6Z"
-          fill={`${color}24`}
-          stroke={color}
-          strokeWidth="1.4"
-          strokeLinejoin="round"
-        />
-      </svg>
+    <div className="rounded-xl bg-[#09090B] border border-dashed border-white/[0.12] p-2.5 flex items-center gap-2.5">
+      <PlayerHeadJerseyIcon color={color} filled={false} size={30} />
       <div className="min-w-0">
-        <div className="text-[11px] font-medium text-[#A1A1AA] truncate">{label}</div>
+        <div className="text-[11px] font-medium text-[#FAFAFA] truncate">{label}</div>
         <div className="text-[10px] text-zinc-500">Empty slot</div>
       </div>
     </div>
@@ -67,51 +113,61 @@ function JerseyEmptySlot({
 export function AuctionWorkbench({
   room,
   myTeam,
-  userId,
-  isHost,
-  onOpenSettings,
+  activeTab,
+  onTabChange,
+  onRoomUpdate,
   onInspectTeam,
-  onToggleTarget,
-  onSaveAutoBidCap,
 }: AuctionWorkbenchProps) {
-  const [tab, setTab] = useState<WorkbenchTab>('feed');
-  const [upNextQuery, setUpNextQuery] = useState('');
+  const [internalTab, setInternalTab] = useState<WorkbenchTab>('feed');
+  const tab = activeTab ?? internalTab;
+  const setTab = (next: WorkbenchTab) => {
+    setInternalTab(next);
+    onTabChange?.(next);
+  };
 
-  const serverCapLakhs = room.autoBidCapLakhsByUser?.[userId] ?? null;
-  const [draftCapLakhs, setDraftCapLakhs] = useState<number>(serverCapLakhs ?? 250);
-  const [savingCap, setSavingCap] = useState(false);
+  // Separated into two clean views: Auction Updates (bids + sold in ONE area) vs Room Chat
+  const [feedSection, setFeedSection] = useState<'updates' | 'chat'>('updates');
+  const updatesEndRef = useRef<HTMLDivElement | null>(null);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
 
-  const targetIds = useMemo(
-    () => new Set(room.targetPlayerIdsByUser?.[userId] ?? []),
-    [room.targetPlayerIdsByUser, userId],
-  );
+  const teamById = useMemo(() => {
+    const map = new Map<string, RoomTeam>();
+    for (const t of room.teams) map.set(t.id, t);
+    return map;
+  }, [room.teams]);
 
-  // Ordered teams with user's team first
   const orderedTeams = useMemo(() => {
     const list = [...room.teams];
     if (!myTeam) return list;
     return list.sort((a, b) => (a.id === myTeam.id ? -1 : b.id === myTeam.id ? 1 : 0));
   }, [room.teams, myTeam]);
 
-  const recentSales = useMemo(
-    () => [...room.purchases].reverse().slice(0, 12),
-    [room.purchases],
+  // Unified Bids + Sold timeline (no separate Bids vs Sold filters)
+  const auctionUpdates = useMemo<AuctionUpdateItem[]>(() => {
+    const items: AuctionUpdateItem[] = [];
+    for (const b of room.bids.slice(0, 45)) {
+      items.push({ kind: 'bid', key: `bid-${b.id}`, ts: b.createdAt, data: b });
+    }
+    for (const p of room.purchases.slice(-30)) {
+      items.push({ kind: 'sold', key: `sold-${p.id}`, ts: p.purchasedAt, data: p });
+    }
+    items.sort((a, b) => a.ts - b.ts);
+    return items.slice(-70);
+  }, [room.bids, room.purchases]);
+
+  const chatMessages = useMemo(
+    () => (room.chatMessages ?? []).slice(-80),
+    [room.chatMessages],
   );
 
-  // Remaining players after current index for UP NEXT
-  const upcomingPlayers = useMemo(() => {
-    const start = room.auctionState.currentPlayerIndex + 1;
-    const slice = room.players.slice(start);
-    const q = upNextQuery.trim().toLowerCase();
-    if (!q) return slice;
-    return slice.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.role.toLowerCase().includes(q) ||
-        p.country.toLowerCase().includes(q) ||
-        (p.setName ?? '').toLowerCase().includes(q),
-    );
-  }, [room.players, room.auctionState.currentPlayerIndex, upNextQuery]);
+  useEffect(() => {
+    if (tab !== 'feed') return;
+    if (feedSection === 'updates') {
+      updatesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    } else {
+      chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }, [auctionUpdates.length, chatMessages.length, feedSection, tab]);
 
   const myPurchases = useMemo(
     () => (myTeam ? room.purchases.filter((p) => p.teamId === myTeam.id) : []),
@@ -123,33 +179,33 @@ export function AuctionWorkbench({
     [myTeam, room.purchases],
   );
 
-  async function handleCommitCap(value: number | null) {
-    setSavingCap(true);
-    try {
-      await onSaveAutoBidCap(value);
-    } finally {
-      setSavingCap(false);
-    }
-  }
+  const activeLotDropouts = useMemo(() => {
+    const activeId = room.auctionState.currentPlayer?.id;
+    return (room.auctionState.dropoutFeed ?? []).filter(
+      (entry) => !activeId || entry.playerId === activeId,
+    );
+  }, [room.auctionState.dropoutFeed, room.auctionState.currentPlayer?.id]);
+
+  const chatCount = chatMessages.length;
 
   return (
-    <aside className="rounded-2xl bg-[#111114] border border-white/[0.08] flex flex-col overflow-hidden h-[560px] lg:h-[676px]">
-      {/* Tab Header */}
+    <aside className="rounded-2xl bg-[#111114] border border-white/[0.08] flex flex-col overflow-hidden h-[calc(100dvh-165px)] min-h-[440px] max-h-[760px] lg:h-[calc(100dvh-88px)] lg:max-h-[840px]">
+      {/* Clean 4-Tab Workbench Bar (Pool moved to top header icon symbol) */}
       <div
         role="tablist"
         aria-label="Auction workbench views"
-        className="grid grid-cols-5 border-b border-white/[0.08] bg-[#0B0B0E] p-1.5 gap-1 shrink-0"
+        className="grid grid-cols-4 border-b border-white/[0.08] bg-[#0B0B0E] p-1 gap-1 shrink-0"
       >
         {(
           [
-            { id: 'feed', label: 'FEED' },
-            { id: 'teams', label: 'TEAMS' },
-            { id: 'weakness', label: 'WEAKNESS' },
-            { id: 'up_next', label: 'UP NEXT' },
-            { id: 'my_squad', label: 'MY SQUAD' },
+            { id: 'feed', label: 'Feed', icon: MessageSquare, badge: chatCount > 0 ? chatCount : undefined },
+            { id: 'my_squad', label: 'Squad', icon: Briefcase, badge: myPurchases.length > 0 ? myPurchases.length : undefined },
+            { id: 'teams', label: 'Teams', icon: Users },
+            { id: 'weakness', label: 'Balance', icon: ShieldCheck },
           ] as const
         ).map((item) => {
           const active = tab === item.id;
+          const Icon = item.icon;
           return (
             <button
               key={item.id}
@@ -157,123 +213,223 @@ export function AuctionWorkbench({
               role="tab"
               aria-selected={active}
               onClick={() => setTab(item.id)}
-              className={`min-h-[38px] px-1.5 py-2 rounded-lg text-[11px] font-bold tracking-wide whitespace-nowrap shrink-0 transition-colors ${
+              className={`min-h-[40px] px-2 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 transition-colors ${
                 active
-                  ? 'bg-[#F5F2EB] text-[#09090B]'
-                  : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
+                  ? 'bg-[#D4AF37]/18 text-[#F2D578] border border-[#D4AF37]/45'
+                  : 'text-[#A1A1AA] hover:text-[#FAFAFA] border border-transparent'
               }`}
             >
-              {item.label}
+              <Icon className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{item.label}</span>
+              {'badge' in item && item.badge !== undefined && (
+                <span className="hidden sm:inline font-mono-tabular text-[10px] opacity-80">
+                  {item.badge}
+                </span>
+              )}
             </button>
           );
         })}
       </div>
 
-      {/* FEED TAB (Pure Live Bids & Sales Log) */}
+      {/* FEED TAB: Cleanly Separated into Live Updates (Bids + Sold in ONE area) & Room Chat */}
       {tab === 'feed' && (
         <div className="flex-1 flex flex-col min-h-0">
-          <div className="px-4 py-2.5 border-b border-white/[0.06] flex items-center justify-between gap-2 shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <Gavel className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
-              <span className="text-xs font-semibold text-[#FAFAFA] truncate">
-                Live Bids &amp; Activity
-              </span>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="text-[11px] font-mono-tabular text-[#A1A1AA]">
-                {room.bids.length} bids · {room.purchases.length} sold
-              </span>
-              {isHost && (
-                <button
-                  type="button"
-                  onClick={onOpenSettings}
-                  aria-label="Open audio settings"
-                  className="p-1.5 rounded-lg bg-[#09090B] border border-white/[0.08] text-[#A1A1AA] hover:text-[#FAFAFA]"
-                >
-                  <Settings className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
+          {/* Minimal 2-Way Toggle — No Settings button, No separate Bids/Sold buttons */}
+          <div className="px-3 py-2 border-b border-white/[0.06] bg-[#0D0D11] shrink-0">
+            <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#09090B] p-1 border border-white/[0.06]">
+              <button
+                type="button"
+                onClick={() => setFeedSection('updates')}
+                className={`h-8 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+                  feedSection === 'updates'
+                    ? 'bg-[#F5F2EB] text-[#09090B]'
+                    : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
+                }`}
+              >
+                <Gavel className="w-3.5 h-3.5" />
+                <span>Updates</span>
+                <span className="font-mono-tabular text-[10px] opacity-70">
+                  {room.purchases.length}
+                </span>
+              </button>
 
-          {room.auctionState.lastEventMessage && (
-            <div className="px-4 py-2 border-b border-white/[0.06] bg-[#0B0B0E] text-xs text-[#E2C15A] font-medium shrink-0">
-              {room.auctionState.lastEventMessage}
-            </div>
-          )}
-
-          {/* Live Bid History */}
-          <div className="border-b border-white/[0.06] bg-[#09090B]/60 px-4 py-3 shrink-0 space-y-2">
-            <div className="flex items-center justify-between text-[11px] text-[#A1A1AA]">
-              <span className="font-semibold text-[#FAFAFA]">Recent Bids</span>
-              <span className="font-mono-tabular">{room.bids.length} total</span>
-            </div>
-            {room.bids.length === 0 ? (
-              <p className="text-xs text-[#A1A1AA]/75 py-2">No bids placed yet on this lot.</p>
-            ) : (
-              <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-                {room.bids.slice(0, 20).map((b) => (
-                  <div
-                    key={b.id}
-                    className="rounded-lg bg-[#111114] border border-white/[0.06] px-2.5 py-1.5 flex items-center justify-between text-xs gap-2"
-                  >
-                    <div className="min-w-0 truncate">
-                      <span className="font-bold text-[#FAFAFA]">{b.teamCode}</span>
-                      <span className="text-[#A1A1AA]"> · {b.playerName}</span>
-                    </div>
-                    <span className="font-mono-tabular font-semibold text-[#D4AF37] shrink-0">
-                      {formatLakhs(b.amountLakhs)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Completed Signings */}
-          <div className="flex-1 overflow-y-auto p-3.5 space-y-2">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#A1A1AA] px-0.5">
-              <Trophy className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Recent Signings</span>
-            </div>
-            {recentSales.length === 0 ? (
-              <p className="text-xs text-[#A1A1AA] py-8 text-center">
-                Sold players will appear here as the gavel comes down.
-              </p>
-            ) : (
-              recentSales.map((pur) => (
-                <div
-                  key={pur.id}
-                  className="rounded-xl bg-[#09090B]/90 border border-white/[0.06] px-3 py-2.5 flex items-center justify-between gap-2.5"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#FAFAFA] truncate">
-                      <RoleIcon role={pur.player.role} size={15} />
-                      <span className="truncate">{pur.player.name}</span>
-                      {isPlayerOverseas(pur.player) && <OverseasFlightIcon size={12} />}
-                    </div>
-                    <div className="text-[11px] text-[#A1A1AA] mt-0.5 truncate">
-                      Sold to <span className="text-emerald-300 font-semibold">{pur.teamCode}</span> · {pur.player.role}
-                    </div>
-                  </div>
-                  <span className="font-mono-tabular text-xs font-bold text-[#D4AF37] shrink-0">
-                    {formatLakhs(pur.priceLakhs)}
+              <button
+                type="button"
+                onClick={() => setFeedSection('chat')}
+                className={`h-8 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+                  feedSection === 'chat'
+                    ? 'bg-[#F5F2EB] text-[#09090B]'
+                    : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
+                }`}
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span>Chat</span>
+                {chatCount > 0 && (
+                  <span className="font-mono-tabular text-[10px] opacity-75">
+                    {chatCount}
                   </span>
-                </div>
-              ))
-            )}
+                )}
+              </button>
+            </div>
           </div>
+
+          {feedSection === 'updates' ? (
+            <>
+              {/* Active Lot Status Strip */}
+              {room.auctionState.lastEventMessage && (
+                <div className="px-3.5 py-1.5 border-b border-white/[0.06] bg-[#09090B] text-[11px] text-[#E2C15A] font-medium flex items-center gap-2 shrink-0">
+                  <Gavel className="w-3 h-3 shrink-0" />
+                  <span className="truncate">{room.auctionState.lastEventMessage}</span>
+                </div>
+              )}
+
+              {/* Franchise Exit Tags for Active Lot */}
+              {activeLotDropouts.length > 0 && (
+                <div
+                  data-testid="auction-dropout-feed"
+                  className="border-b border-white/[0.06] bg-[#0B0B0E]/80 px-3 py-1.5 shrink-0 flex flex-wrap items-center gap-1.5"
+                >
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mr-0.5">
+                    Exits
+                  </span>
+                  {activeLotDropouts.slice(0, 8).map((entry) => (
+                    <span
+                      key={entry.id}
+                      className="inline-flex items-center gap-1 rounded border border-white/[0.07] bg-[#141418] px-1.5 py-0.5 text-[10px] text-[#A1A1AA]"
+                    >
+                      <span className="font-mono-tabular font-bold text-[#FAFAFA]">
+                        {entry.teamCode}
+                      </span>
+                      <span aria-hidden="true" className="text-zinc-600">·</span>
+                      <span>{entry.tag}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {/* Combined Bids + SOLD Celebration Stream */}
+              <div className="flex-1 overflow-y-auto px-2.5 py-2.5 space-y-2 min-h-0">
+                {auctionUpdates.length === 0 ? (
+                  <div className="h-full flex flex-col items-center justify-center text-center px-6 py-10 space-y-1.5">
+                    <Gavel className="w-6 h-6 text-zinc-600" />
+                    <p className="text-xs font-medium text-zinc-300">
+                      Live bids and sold hammers appear together here.
+                    </p>
+                  </div>
+                ) : (
+                  auctionUpdates.map((item) => {
+                    if (item.kind === 'bid') {
+                      const b = item.data;
+                      const bidTeam = teamById.get(b.teamId);
+                      return (
+                        <div
+                          key={item.key}
+                          className="flex items-center gap-2 px-2.5 py-1.5 text-xs rounded-lg bg-[#0B0B0F]/60 border border-white/[0.04]"
+                        >
+                          <Gavel className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
+                          <span
+                            style={{ backgroundColor: bidTeam?.primaryColor ?? '#3F3F46' }}
+                            className="w-4 h-4 rounded text-[9px] font-extrabold text-white flex items-center justify-center shrink-0"
+                          >
+                            {b.teamCode.slice(0, 1)}
+                          </span>
+                          <span className="min-w-0 truncate text-zinc-300">
+                            <span className="font-bold text-[#FAFAFA]">{b.teamCode}</span>{' '}
+                            bid{' '}
+                            <span className="font-mono-tabular font-bold text-[#E2C15A]">
+                              {formatLakhs(b.amountLakhs)}
+                            </span>{' '}
+                            for <span className="text-zinc-100 font-medium">{b.playerName}</span>
+                          </span>
+                        </div>
+                      );
+                    }
+
+                    const pur = item.data;
+                    const soldTeam = teamById.get(pur.teamId);
+                    return (
+                      <div
+                        key={item.key}
+                        className="rounded-xl bg-[#0D1210] border border-emerald-500/25 p-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <TeamCrest
+                              code={pur.teamCode}
+                              color={soldTeam?.primaryColor ?? '#10B981'}
+                              size={32}
+                            />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-xs font-bold text-[#FAFAFA] truncate">
+                                  {soldTeam?.name ?? pur.teamCode}
+                                </span>
+                                <span
+                                  style={{ backgroundColor: `${soldTeam?.primaryColor ?? '#10B981'}CC` }}
+                                  className="px-1.5 py-0.5 rounded text-[9px] font-bold text-white shrink-0"
+                                >
+                                  {pur.teamCode}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1.5 text-xs mt-0.5 min-w-0">
+                                <RoleIcon role={pur.player.role} size={13} />
+                                <span className="font-semibold text-zinc-100 truncate">
+                                  {pur.player.name}
+                                </span>
+                                {isPlayerOverseas(pur.player) && <OverseasFlightIcon size={11} />}
+                                <span aria-hidden="true" className="text-zinc-600">→</span>
+                                <span className="font-mono-tabular font-extrabold text-emerald-400 shrink-0">
+                                  {formatLakhs(pur.priceLakhs)}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 border border-emerald-400/40 px-2 py-0.5 text-[10px] font-bold tracking-wider text-emerald-300 uppercase shrink-0">
+                            <Trophy className="w-3 h-3" />
+                            Sold
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+                <div ref={updatesEndRef} />
+              </div>
+            </>
+          ) : (
+            <>
+              {/* Dedicated Room Chat Stream */}
+              <div className="flex-1 overflow-y-auto px-2.5 py-2.5 space-y-1.5 min-h-0">
+                {chatMessages.length === 0 ? (
+                  <div className="h-full flex flex-col items-center justify-center text-center px-6 py-10 space-y-1.5">
+                    <MessageSquare className="w-6 h-6 text-zinc-600" />
+                    <p className="text-xs font-medium text-zinc-300">
+                      Start the room banter with text, emojis, GIFs, or photos.
+                    </p>
+                  </div>
+                ) : (
+                  chatMessages.map((msg) => <ChatMessageItem key={msg.id} msg={msg} />)
+                )}
+                <div ref={chatEndRef} />
+              </div>
+
+              {/* Docked Chat Composer (Only visible in Chat view) */}
+              <AuctionChatComposer roomCode={room.code} onRoomUpdate={onRoomUpdate} />
+            </>
+          )}
         </div>
       )}
 
       {/* TEAMS TAB */}
       {tab === 'teams' && (
-        <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5">
+        <div className="flex-1 overflow-y-auto p-3 space-y-2">
           {orderedTeams.map((team) => {
             const isMine = myTeam?.id === team.id;
             const isLeading = room.auctionState.highestBidderTeamId === team.id;
             const teamPurchases = room.purchases.filter((p) => p.teamId === team.id);
             const overseas = teamPurchases.filter((p) => isPlayerOverseas(p.player)).length;
+            const limits = getFormatLimits(room.settings);
 
             return (
               <button
@@ -292,13 +448,11 @@ export function AuctionWorkbench({
                   <div className="flex items-center gap-2.5 min-w-0">
                     <TeamCrest code={team.code} color={team.primaryColor} size={34} />
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-[#FAFAFA] truncate flex items-center gap-1">
-                        <span>
-                          {team.code} · {team.name} {isMine ? '(You)' : ''}
-                        </span>
+                      <div className="text-xs font-bold text-[#FAFAFA] truncate">
+                        {team.code} · {team.name} {isMine ? '(You)' : ''}
                       </div>
                       <div className="text-[11px] text-[#A1A1AA] truncate">
-                        {team.passedCurrentPlayer ? 'Passed current lot' : `${team.city}`}
+                        {team.passedCurrentPlayer ? 'Passed current lot' : team.city}
                       </div>
                     </div>
                   </div>
@@ -308,7 +462,7 @@ export function AuctionWorkbench({
                       {formatLakhs(team.purseLakhs)}
                     </div>
                     <div className="font-mono-tabular text-[11px] text-[#A1A1AA]">
-                      {teamPurchases.length}/{getFormatLimits(room.settings).maxSquadSize} · {overseas}/{getFormatLimits(room.settings).maxOverseas} OS
+                      {teamPurchases.length}/{limits.maxSquadSize} · {overseas}/{limits.maxOverseas} OS
                     </div>
                   </div>
                 </div>
@@ -318,9 +472,9 @@ export function AuctionWorkbench({
         </div>
       )}
 
-      {/* WEAKNESS TAB */}
+      {/* BALANCE TAB (formerly Needs) — Player Head + Shirt Cards, No text summary underneath */}
       {tab === 'weakness' && (
-        <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
+        <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
           {orderedTeams.map((team) => {
             const report = computeTeamWeakness(team.id, room.purchases);
             const squadCount = room.purchases.filter((p) => p.teamId === team.id).length;
@@ -329,7 +483,7 @@ export function AuctionWorkbench({
             return (
               <div
                 key={team.id}
-                className={`rounded-xl border p-3.5 space-y-2.5 ${
+                className={`rounded-xl border p-3 space-y-2.5 ${
                   isMine
                     ? 'bg-[#17171D] border-[#D4AF37]/45'
                     : 'bg-[#09090B] border-white/[0.08]'
@@ -348,182 +502,49 @@ export function AuctionWorkbench({
                   </span>
                 </div>
 
-                {/* 7-Bucket Grid matching reference screenshot */}
                 <div className="grid grid-cols-4 gap-1.5">
                   {report.buckets.map((bucket) => {
-                    const boxStyle =
-                      bucket.status === 'filled'
-                        ? 'bg-emerald-950/80 border-emerald-500/40 text-emerald-200'
-                        : bucket.status === 'partial'
-                          ? 'bg-[#F5F2EB] border-[#F5F2EB] text-[#09090B]'
-                          : 'bg-rose-950/75 border-rose-500/40 text-rose-200';
+                    const isFilled = bucket.status === 'filled';
+                    const isPartial = bucket.status === 'partial';
+                    const boxStyle = isFilled
+                      ? 'bg-emerald-950/75 border-emerald-500/40 text-emerald-200'
+                      : isPartial
+                        ? 'bg-[#F5F2EB] border-[#F5F2EB] text-[#09090B]'
+                        : 'bg-rose-950/65 border-rose-500/40 text-rose-200';
+                    const jerseyColor = isFilled
+                      ? '#34D399'
+                      : isPartial
+                        ? team.primaryColor
+                        : '#FB7185';
                     return (
                       <div
                         key={bucket.key}
-                        className={`rounded-md border px-2 py-1.5 ${boxStyle}`}
+                        className={`rounded-lg border px-1.5 py-2 flex flex-col items-center text-center gap-1 ${boxStyle}`}
                       >
-                        <div className="text-[10px] font-medium leading-tight truncate">
+                        <PlayerHeadJerseyIcon
+                          color={jerseyColor}
+                          filled={bucket.have > 0}
+                          size={22}
+                        />
+                        <div className="text-[10px] font-semibold leading-tight truncate max-w-full">
                           {bucket.label}
                         </div>
-                        <div className="font-mono-tabular text-[11px] font-bold leading-tight mt-0.5">
+                        <div className="font-mono-tabular text-[11px] font-extrabold leading-none">
                           {bucket.have}/{bucket.target}
                         </div>
                       </div>
                     );
                   })}
                 </div>
-
-                <p className="text-[11px] text-[#A1A1AA] leading-snug">
-                  {report.needs.length > 0
-                    ? `Needs: ${report.needs.join(', ')}`
-                    : 'Core positional balance covered'}
-                </p>
               </div>
             );
           })}
         </div>
       )}
 
-      {/* UP NEXT TAB */}
-      {tab === 'up_next' && (
-        <div className="flex-1 flex flex-col min-h-0">
-          {/* Auto-Bid Limit Control Bar matching Biding_targets reference */}
-          <div className="p-3 border-b border-white/[0.08] bg-[#0B0B0E] space-y-2.5 shrink-0">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs text-[#A1A1AA] whitespace-nowrap">Bid for me up to</span>
-              <div className="flex items-center gap-1.5">
-                <div className="flex items-center rounded-lg bg-[#09090B] border border-white/[0.1] overflow-hidden">
-                  <button
-                    type="button"
-                    aria-label="Decrease auto-bid limit"
-                    onClick={() => setDraftCapLakhs((prev) => Math.max(50, prev - 50))}
-                    className="h-8 w-8 flex items-center justify-center text-[#A1A1AA] hover:text-[#FAFAFA] hover:bg-white/[0.04]"
-                  >
-                    <Minus className="w-3.5 h-3.5" />
-                  </button>
-                  <span className="px-2.5 font-mono-tabular text-xs font-bold text-[#FAFAFA] min-w-[64px] text-center">
-                    {formatLakhs(draftCapLakhs)}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="Increase auto-bid limit"
-                    onClick={() => setDraftCapLakhs((prev) => Math.min(3000, prev + 50))}
-                    className="h-8 w-8 flex items-center justify-center text-[#A1A1AA] hover:text-[#FAFAFA] hover:bg-white/[0.04]"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={savingCap}
-                  onClick={() => handleCommitCap(draftCapLakhs)}
-                  className="h-8 px-3 rounded-lg bg-[#F5F2EB] hover:bg-white text-[#09090B] text-xs font-bold whitespace-nowrap transition-colors"
-                >
-                  {serverCapLakhs === draftCapLakhs ? 'Saved' : 'Done'}
-                </button>
-
-                {serverCapLakhs !== null && (
-                  <button
-                    type="button"
-                    disabled={savingCap}
-                    onClick={() => handleCommitCap(null)}
-                    className="h-8 px-2.5 rounded-lg bg-[#18181D] border border-white/[0.08] text-[11px] text-[#A1A1AA] hover:text-[#FAFAFA] whitespace-nowrap"
-                  >
-                    Off
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-[#A1A1AA] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={upNextQuery}
-                onChange={(e) => setUpNextQuery(e.target.value)}
-                placeholder="Search upcoming lots or roles..."
-                className="w-full h-9 rounded-lg bg-[#09090B] border border-white/[0.08] focus:border-[#D4AF37] focus:outline-none pl-8 pr-3 text-xs text-[#FAFAFA] placeholder:text-[#A1A1AA]/55"
-              />
-            </div>
-          </div>
-
-          <div className="flex-1 overflow-y-auto divide-y divide-white/[0.06]">
-            {upcomingPlayers.length === 0 ? (
-              <p className="text-xs text-[#A1A1AA] text-center py-8">
-                No matching upcoming players remaining.
-              </p>
-            ) : (
-              upcomingPlayers.slice(0, 60).map((pl, idx) => {
-                const prevPl = idx > 0 ? upcomingPlayers[idx - 1] : null;
-                const showSetHeader =
-                  idx === 0 || (pl.setCode && pl.setCode !== prevPl?.setCode);
-                const isStarred = targetIds.has(pl.id);
-                const lotIndex = room.players.findIndex((p) => p.id === pl.id) + 1;
-
-                return (
-                  <div key={pl.id}>
-                    {showSetHeader && pl.setCode && (
-                      <div className="px-3.5 py-1.5 bg-[#0B0B0E] text-[10px] font-bold tracking-wider uppercase text-[#A1A1AA] border-b border-white/[0.06]">
-                        {SET_LABELS[pl.setCode] ?? pl.category}
-                      </div>
-                    )}
-                    <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 hover:bg-white/[0.02]">
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        <span className="font-mono-tabular text-[11px] text-zinc-500 pt-0.5 w-6 shrink-0">
-                          {lotIndex}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold text-[#FAFAFA] truncate flex items-center gap-1.5">
-                            <span className="truncate">{pl.name}</span>
-                            {isPlayerOverseas(pl) && <OverseasFlightIcon size={12} />}
-                          </div>
-                          <div className="text-[11px] text-[#A1A1AA] truncate flex items-center gap-1.5">
-                            <RoleIcon role={pl.role} size={14} />
-                            <span>{pl.role}</span>
-                            <span aria-hidden="true" className="text-zinc-600">·</span>
-                            <span className="truncate">{getPlayerPhaseSummary(pl)}</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2.5 shrink-0">
-                        <div className="text-right font-mono-tabular text-[11px] text-[#A1A1AA]">
-                          {pl.role === 'All-Rounder' ? (
-                            <span>
-                              Bat {pl.battingRating} · Bowl {pl.bowlingRating} ·{' '}
-                              <span className="text-[#FAFAFA] font-bold">OVR {pl.overallRating}</span>
-                            </span>
-                          ) : (
-                            <span className="text-[#FAFAFA] font-bold">OVR {pl.overallRating}</span>
-                          )}
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => onToggleTarget(pl.id)}
-                          aria-label={isStarred ? `Unstar ${pl.name}` : `Star ${pl.name} as target`}
-                          className={`p-1.5 rounded-lg border transition-colors ${
-                            isStarred
-                              ? 'bg-[#D4AF37]/15 border-[#D4AF37]/50 text-[#E2C15A]'
-                              : 'border-white/[0.08] text-zinc-500 hover:text-[#FAFAFA]'
-                          }`}
-                        >
-                          <Star className={`w-3.5 h-3.5 ${isStarred ? 'fill-current' : ''}`} />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-      )}
-
       {/* MY SQUAD TAB */}
       {tab === 'my_squad' && (
-        <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+        <div className="flex-1 overflow-y-auto p-3 space-y-4">
           {!myTeam ? (
             <p className="text-xs text-[#A1A1AA] text-center py-8">
               Spectator mode — claim a franchise in the lobby to manage a squad.
@@ -549,11 +570,10 @@ export function AuctionWorkbench({
                 </div>
               </div>
 
-              {/* Empty Role Jersey Slots for Needs */}
               {myWeakness && myWeakness.needs.length > 0 && (
                 <div className="space-y-2">
                   <div className="text-[11px] font-semibold text-[#A1A1AA]">
-                    Open Tactical Slots
+                    Open Role Slots
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     {myWeakness.buckets
@@ -569,7 +589,6 @@ export function AuctionWorkbench({
                 </div>
               )}
 
-              {/* Signed Players */}
               <div className="space-y-2">
                 <div className="text-[11px] font-semibold text-[#A1A1AA]">
                   Signed Squad ({myPurchases.length})

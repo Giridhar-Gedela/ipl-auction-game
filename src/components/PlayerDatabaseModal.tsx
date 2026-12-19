@@ -6,9 +6,9 @@ import {
   CSV_TEMPLATE,
   exportPlayersCsv,
   formatFanPulseOutOf10,
+  formatFantasyScore100,
   formatLakhs,
   getPlayerFanPulse,
-  getPlayerFantasyPoints,
   isPlayerOverseas,
   parsePlayersCsv,
   SET_DISPLAY_ORDER,
@@ -387,7 +387,7 @@ export function PlayerDatabaseModal({
                     {formatLakhs(p.basePriceLakhs)}
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono-tabular font-semibold text-[#D4AF37]">
-                    {getPlayerFantasyPoints(p).toLocaleString()}
+                    {formatFantasyScore100(p)}
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono-tabular text-rose-300">
                     {formatFanPulseOutOf10(getPlayerFanPulse(p))}/10

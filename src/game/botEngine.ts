@@ -1,4 +1,5 @@
 import type {
+  AuctionDropoutTag,
   AuctionSettings,
   AuctionState,
   BotDifficulty,
@@ -9,9 +10,8 @@ import type {
   RoomTeam,
 } from '../../shared/types';
 import {
+  getFormatLimits,
   getMinBidIncrementLakhs,
-  getPlayerFanPulse,
-  getPlayerFantasyPoints,
   getTeamRestrictionCounts,
   isPlayerOverseas,
   validateBid,
@@ -21,15 +21,14 @@ export interface BotBidDecision {
   shouldBid: boolean;
   amountLakhs?: number;
   reason?: string;
+  dropoutTag?: AuctionDropoutTag;
 }
 
 const DIFFICULTY_MULTIPLIER: Record<BotDifficulty, number> = {
-  easy: 0.88,
+  easy: 0.92,
   medium: 1.0,
-  hard: 1.12,
+  hard: 1.06,
 };
-
-const MAX_OVERSEAS_SQUAD = 8;
 
 function getSquadRoleCounts(teamId: string, purchases: PurchaseRecord[]): Record<PlayerRole, number> {
   const counts: Record<PlayerRole, number> = {
@@ -46,6 +45,92 @@ function getSquadRoleCounts(teamId: string, purchases: PurchaseRecord[]): Record
   return counts;
 }
 
+function getSquadSlotCounts(teamId: string, purchases: PurchaseRecord[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const p of purchases) {
+    if (p.teamId !== teamId) continue;
+    const slot = p.player.primarySquadSlot ?? derivePrimarySquadSlot(p.player);
+    counts[slot] = (counts[slot] ?? 0) + 1;
+  }
+  return counts;
+}
+
+function derivePrimarySquadSlot(player: Player): string {
+  if (player.primarySquadSlot) return player.primarySquadSlot;
+  if (player.role === 'Wicketkeeper') return 'keeper';
+  if (player.role === 'All-Rounder') return 'all_rounder';
+  if (player.role === 'Bowler') return 'bowler';
+  const pos = (player.position ?? '').toLowerCase();
+  if (pos.includes('open')) return 'opener';
+  if (pos.includes('lower') || pos.includes('finish')) return 'finisher';
+  return 'middle_order';
+}
+
+function getPlayerPricingCr(player: Player) {
+  const basePriceCr =
+    typeof player.basePriceCr === 'number' && player.basePriceCr > 0
+      ? player.basePriceCr
+      : Math.max(0.2, player.basePriceLakhs / 100);
+  const ovr = Math.max(55, Math.min(99, player.overallRating));
+  const fallbackFair =
+    ovr >= 91
+      ? 12 + (ovr - 91) * 1.1
+      : ovr >= 85
+        ? 5.5 + (ovr - 85) * 0.9
+        : ovr >= 78
+          ? 2 + (ovr - 78) * 0.45
+          : Math.max(basePriceCr, 0.5 + (ovr - 65) * 0.12);
+  const fairMarketValueCr =
+    typeof player.fairMarketValueCr === 'number' && player.fairMarketValueCr > 0
+      ? player.fairMarketValueCr
+      : Math.max(basePriceCr, Math.round(fallbackFair * 100) / 100);
+  const minExpectedPriceCr =
+    typeof player.minExpectedPriceCr === 'number' && player.minExpectedPriceCr > 0
+      ? player.minExpectedPriceCr
+      : Math.max(basePriceCr, Math.round(fairMarketValueCr * 0.65 * 100) / 100);
+  const maxAiBidCapCr =
+    typeof player.maxAiBidCapCr === 'number' && player.maxAiBidCapCr > 0
+      ? player.maxAiBidCapCr
+      : Math.max(minExpectedPriceCr, Math.round(fairMarketValueCr * 1.38 * 100) / 100);
+  const priceVolatilityFactor =
+    typeof player.priceVolatilityFactor === 'number' && player.priceVolatilityFactor >= 0
+      ? player.priceVolatilityFactor
+      : 0.28;
+  const aiBaseInterestProb =
+    typeof player.aiBaseInterestProb === 'number' && player.aiBaseInterestProb > 0
+      ? player.aiBaseInterestProb
+      : 0.52;
+  const expectedCompetingTeams =
+    typeof player.expectedCompetingTeams === 'number' && player.expectedCompetingTeams > 0
+      ? player.expectedCompetingTeams
+      : 3;
+  const needWeightWhenMissingRole =
+    typeof player.needWeightWhenMissingRole === 'number' && player.needWeightWhenMissingRole > 0
+      ? player.needWeightWhenMissingRole
+      : 1.24;
+  const needWeightWhenRoleFilled =
+    typeof player.needWeightWhenRoleFilled === 'number' && player.needWeightWhenRoleFilled > 0
+      ? player.needWeightWhenRoleFilled
+      : 0.68;
+  const valuePerCroreScore =
+    typeof player.valuePerCroreScore === 'number' && player.valuePerCroreScore > 0
+      ? player.valuePerCroreScore
+      : ovr / Math.max(0.5, fairMarketValueCr);
+
+  return {
+    basePriceCr,
+    fairMarketValueCr,
+    minExpectedPriceCr,
+    maxAiBidCapCr,
+    priceVolatilityFactor,
+    aiBaseInterestProb,
+    expectedCompetingTeams,
+    needWeightWhenMissingRole,
+    needWeightWhenRoleFilled,
+    valuePerCroreScore,
+  };
+}
+
 function deterministicUnitSeed(key: string): number {
   let h = 2166136261;
   for (let i = 0; i < key.length; i++) {
@@ -56,126 +141,103 @@ function deterministicUnitSeed(key: string): number {
 }
 
 /**
- * Computes a realistic, human-like fair market cap (in Lakhs) for a lot.
- * Uses deterministic per-(team, player) variance so bots never randomly spike
- * valuations upward across repeated 250ms ticks.
+ * Computes a realistic, market-bounded maximum valuation (in Lakhs) for a bot
+ * using the model-ready v2 formula, clamped strictly to [basePriceCr, maxAiBidCapCr].
  */
 export function computeBotMaxValuationLakhs(params: {
   team: RoomTeam;
   player: Player;
   purchases: PurchaseRecord[];
   settings: AuctionSettings;
+  activeBiddersCount?: number;
+  currentBidLakhs?: number;
   rng?: () => number;
 }): number {
   const { team, player, purchases, settings } = params;
   const profile = team.botProfile;
   if (!profile) return 0;
 
+  const limits = getFormatLimits(settings);
+  const { squadCount, overseasCount } = getTeamRestrictionCounts(team.id, purchases);
+  const slotsLeft = Math.max(1, limits.maxSquadSize - squadCount);
+
+  if (squadCount >= limits.maxSquadSize) return 0;
+  if (isPlayerOverseas(player) && overseasCount >= limits.maxOverseas) return 0;
+
+  const pricing = getPlayerPricingCr(player);
+  const roleCounts = getSquadRoleCounts(team.id, purchases);
+  const slotCounts = getSquadSlotCounts(team.id, purchases);
+  const slot = derivePrimarySquadSlot(player);
+  const lackingSlot = (slotCounts[slot] ?? 0) === 0;
+  const lackingRole = roleCounts[player.role] < 2;
+  const needMultiplier =
+    lackingSlot || lackingRole
+      ? pricing.needWeightWhenMissingRole
+      : pricing.needWeightWhenRoleFilled;
+
+  const remainingPurseCr = team.purseLakhs / 100;
+  const purseSafetyFactor = Math.min(1, remainingPurseCr / Math.max(1, slotsLeft * 1.5));
+
+  const activeBidders = params.activeBiddersCount ?? 0;
+  const rivalPressure = activeBidders >= pricing.expectedCompetingTeams ? 0.85 : 1.0;
+
+  const personality: BotPersonality = profile.personality;
+  const isRtmThreat =
+    player.rtmThreatFlag === 1 &&
+    player.rtmTeam &&
+    player.rtmTeam.toUpperCase() !== team.code.toUpperCase();
+
+  let rtmAdjustment = 1.0;
+  if (isRtmThreat) {
+    rtmAdjustment = personality === 'taklu_uncle' ? 1.05 : 0.92;
+  } else if (personality === 'taklu_uncle' && activeBidders >= 1) {
+    rtmAdjustment = 1.05;
+  }
+
   const teamRng =
     params.rng ??
-    (() => deterministicUnitSeed(`${team.id}:${player.id}:${profile.personality}`));
-  const u1 = teamRng();
-  const u2 = deterministicUnitSeed(`${player.id}:${team.id}:mood`);
+    (() => deterministicUnitSeed(`${team.id}:${player.id}:${personality}`));
+  const u = teamRng();
+  const noiseSpread = pricing.priceVolatilityFactor * 0.3;
+  const noise = 1 - noiseSpread + u * (noiseSpread * 2);
 
   const diffMult = DIFFICULTY_MULTIPLIER[profile.difficulty] ?? 1.0;
-  const roleCounts = getSquadRoleCounts(team.id, purchases);
-  const { squadCount } = getTeamRestrictionCounts(team.id, purchases);
-  const overseasCount = purchases.filter(
-    (p) => p.teamId === team.id && isPlayerOverseas(p.player),
-  ).length;
+  const rawMax =
+    pricing.fairMarketValueCr *
+    needMultiplier *
+    purseSafetyFactor *
+    rivalPressure *
+    rtmAdjustment *
+    noise *
+    diffMult;
 
-  // Hard IPL squad rule: max 8 overseas players
-  if (isPlayerOverseas(player) && overseasCount >= MAX_OVERSEAS_SQUAD) {
-    return 0;
+  let botMaxBidCr = Math.min(pricing.maxAiBidCapCr, Math.max(pricing.basePriceCr, rawMax));
+
+  // Floor protection: prevent marquee/high-rating lots from stalling far below min_expected_price_cr
+  const currentBidCr = (params.currentBidLakhs ?? 0) / 100;
+  if (
+    currentBidCr < pricing.minExpectedPriceCr &&
+    (lackingSlot || lackingRole || player.playerDemand === 'Very High (Marquee)') &&
+    remainingPurseCr >= pricing.minExpectedPriceCr + Math.max(0, slotsLeft - 1) * 0.5
+  ) {
+    botMaxBidCr = Math.max(
+      botMaxBidCr,
+      Math.min(pricing.maxAiBidCapCr, pricing.minExpectedPriceCr * 1.04),
+    );
   }
 
-  // Need factor calibrated cleanly to target squad balance
-  const targetByRole: Record<PlayerRole, number> = {
-    Batter: Math.min(5, Math.ceil(settings.maxSquadSize * 0.28)),
-    Bowler: Math.min(5, Math.ceil(settings.maxSquadSize * 0.28)),
-    'All-Rounder': Math.min(4, Math.ceil(settings.maxSquadSize * 0.18)),
-    Wicketkeeper: 2,
-  };
-  const roleNeed = Math.max(0, targetByRole[player.role] - roleCounts[player.role]);
-  const needBonus = roleNeed > 0 ? 1 + Math.min(3, roleNeed) * 0.08 : 0.65;
-
-  // Reserve purse cleanly for remaining minimum squad slots
-  const targetMinSquad = Math.min(settings.maxSquadSize, 13);
-  const remainingNeeded = Math.max(0, targetMinSquad - squadCount - 1);
-  const reserveLakhs = remainingNeeded * 45;
-  const safeSpendCap = Math.max(0, team.purseLakhs - reserveLakhs);
-
-  // Calibrated IPL fair market curve based on overallRating, fantasyPoints, fanPulse, and basePrice
-  const ovr = Math.max(55, Math.min(99, player.overallRating));
-  let baseFairLakhs = 40;
-  if (ovr >= 91) {
-    baseFairLakhs = 1150 + (ovr - 91) * 140; // ₹11.5 Cr - ₹22.7 Cr ceiling before multipliers
-  } else if (ovr >= 85) {
-    baseFairLakhs = 550 + (ovr - 85) * 95; // ₹5.5 Cr - ₹10.25 Cr
-  } else if (ovr >= 78) {
-    baseFairLakhs = 180 + (ovr - 78) * 50; // ₹1.8 Cr - ₹4.8 Cr
-  } else if (ovr >= 70) {
-    baseFairLakhs = 55 + (ovr - 70) * 15; // ₹55 L - ₹1.6 Cr
-  } else {
-    baseFairLakhs = 30 + Math.max(0, ovr - 60) * 4; // ₹30 L - ₹70 L
+  // Price Inflator (taklu_uncle) drops out fast once above fairMarketValueCr * 1.15
+  if (personality === 'taklu_uncle' && currentBidCr > pricing.fairMarketValueCr * 1.15) {
+    botMaxBidCr = Math.min(botMaxBidCr, pricing.fairMarketValueCr * 1.15);
   }
 
-  // Anchor smoothly with player base price & performance metrics
-  baseFairLakhs = Math.max(player.basePriceLakhs, Math.round(baseFairLakhs));
-  const fp = getPlayerFantasyPoints(player);
-  const fpFactor = Math.min(1.16, Math.max(0.86, fp / 1300));
-  const fanPulse = getPlayerFanPulse(player);
+  // Enforce Purse Reserve rule: remainingPurse >= (slotsLeft - 1) * 0.5 Cr
+  const purseReserveCr = Math.max(0, slotsLeft - 1) * 0.5;
+  const maxSpendableCr = Math.max(0, remainingPurseCr - purseReserveCr);
 
-  // Purse pacing: scale gently to starting purse format (₹60 Cr quick vs ₹90 Cr vs ₹120 Cr)
-  const formatScale = Math.min(1.15, Math.max(0.55, settings.startingPurseLakhs / 12000));
-  const purseHealthyFactor = Math.min(
-    1.1,
-    Math.max(0.45, team.purseLakhs / Math.max(1, team.startingPurseLakhs * 0.72)),
-  );
-
-  let valuation = baseFairLakhs * fpFactor * needBonus * formatScale * purseHealthyFactor;
-  const personality: BotPersonality = profile.personality;
-
-  if (personality === 'taklu_uncle') {
-    // Active marquee competitor who occasionally walks away if bidding drags too high
-    const spread = 0.88 + u1 * 0.28;
-    valuation *= spread * diffMult;
-    if (u2 < 0.22) {
-      valuation *= 0.72;
-    }
-  } else if (personality === 'panic_buyer') {
-    // Measured late-clock bidder with mild variance
-    const spread = 0.84 + u1 * 0.3;
-    valuation *= spread * diffMult;
-  } else if (personality === 'budget_miser') {
-    // Disciplined value hunter: refuses overpriced marquee wars, active on ₹30L-₹1Cr picks
-    if (player.basePriceLakhs >= 150) {
-      valuation = Math.min(valuation * 0.52, player.basePriceLakhs + 120);
-    } else if (player.basePriceLakhs <= 75) {
-      valuation = Math.min(260, player.basePriceLakhs * (1.8 + u1 * 1.1));
-    }
-    valuation = Math.min(valuation * diffMult, 650);
-  } else if (personality === 'fanboy') {
-    const isFavNat =
-      profile.favoriteNationality &&
-      player.country.toLowerCase() === profile.favoriteNationality.toLowerCase();
-    const isFavRole = profile.favoriteRole && player.role === profile.favoriteRole;
-    const isFavId = profile.favoritePlayerIds?.includes(player.id);
-    if (isFavId || (isFavNat && ovr >= 88) || fanPulse >= 95) {
-      valuation *= 1.18 + u1 * 0.14;
-    } else if (isFavRole || isFavNat || fanPulse >= 86) {
-      valuation *= 1.06 + u1 * 0.1;
-    } else {
-      valuation *= 0.84 + u1 * 0.12;
-    }
-    valuation *= diffMult;
-  }
-
-  // Soft realistic ceiling so ordinary players never inflate wildly and stars stay controlled
-  const realisticHardCap =
-    ovr >= 90 ? Math.round(2350 * formatScale) : ovr >= 82 ? Math.round(1350 * formatScale) : Math.round(600 * formatScale);
-
-  return Math.min(safeSpendCap, realisticHardCap, Math.round(valuation));
+  // Absolute ceiling protection: never above maxAiBidCapCr or spendable reserve cap
+  const finalCapCr = Math.min(pricing.maxAiBidCapCr, botMaxBidCr, maxSpendableCr);
+  return Math.max(0, Math.round(finalCapCr * 100));
 }
 
 export function decideBotBid(params: {
@@ -204,6 +266,19 @@ export function decideBotBid(params: {
   }
 
   const player = auctionState.currentPlayer;
+  const limits = getFormatLimits(settings);
+  const { squadCount, overseasCount } = getTeamRestrictionCounts(team.id, purchases);
+  const slotsLeft = Math.max(0, limits.maxSquadSize - squadCount);
+  const isOS = isPlayerOverseas(player);
+
+  // 1a. Squad & Overseas Limits
+  if (squadCount >= limits.maxSquadSize) {
+    return { shouldBid: false, reason: 'Squad size limit reached', dropoutTag: 'Budget Cap' };
+  }
+  if (isOS && overseasCount >= limits.maxOverseas) {
+    return { shouldBid: false, reason: 'Overseas squad cap reached', dropoutTag: 'Overseas Cap' };
+  }
+
   const hasHighestBidder = auctionState.highestBidderTeamId !== null;
   const step = hasHighestBidder
     ? getMinBidIncrementLakhs(auctionState.currentBidLakhs, player.basePriceLakhs)
@@ -212,7 +287,7 @@ export function decideBotBid(params: {
     ? auctionState.currentBidLakhs + step
     : player.basePriceLakhs;
 
-  // Validate against all hard auction rules & restrictions first
+  // Validate against hard auction rules first
   const validation = validateBid({
     team,
     player,
@@ -221,42 +296,161 @@ export function decideBotBid(params: {
     settings,
     purchases,
   });
-
   if (!validation.valid) {
-    return { shouldBid: false, reason: validation.reason };
+    const tag: AuctionDropoutTag = isOS && validation.reason?.toLowerCase().includes('overseas')
+      ? 'Overseas Cap'
+      : 'Budget Cap';
+    return { shouldBid: false, reason: validation.reason, dropoutTag: tag };
   }
 
-  const timeLeftMs = auctionState.deadlineAt - nowMs;
-  const personality = team.botProfile.personality;
+  const proposedBidCr = proposedBidLakhs / 100;
+  const currentBidCr = auctionState.currentBidLakhs / 100;
+  const remainingPurseCr = team.purseLakhs / 100;
+  const pricing = getPlayerPricingCr(player);
 
-  // Tactical late-clock counter: waits until final ~2.4 seconds before bidding
-  if (personality === 'panic_buyer') {
-    const panicWindowMs = Math.min(2400, settings.timerSeconds * 1000 * 0.45);
-    if (timeLeftMs > panicWindowMs && rng() < 0.88) {
-      return { shouldBid: false, reason: 'Waiting for late-clock window' };
+  // Absolute ceiling protection: never bid above player.maxAiBidCapCr
+  if (proposedBidCr > pricing.maxAiBidCapCr) {
+    return {
+      shouldBid: false,
+      reason: 'Exceeds max AI bid cap',
+      dropoutTag: 'Max Value Reached',
+    };
+  }
+
+  // 1b. Purse Reserve Rule: remainingPurse after bid must be >= (slotsLeft - 1) * 0.5 Cr
+  const reserveNeededCr = Math.max(0, slotsLeft - 1) * 0.5;
+  if (remainingPurseCr - proposedBidCr < reserveNeededCr) {
+    return {
+      shouldBid: false,
+      reason: 'Purse reserve rule triggered',
+      dropoutTag: 'Budget Cap',
+    };
+  }
+
+  const roleCounts = getSquadRoleCounts(team.id, purchases);
+  const slotCounts = getSquadSlotCounts(team.id, purchases);
+  const slot = derivePrimarySquadSlot(player);
+  const lackingSlot = (slotCounts[slot] ?? 0) === 0;
+  const lackingRole = roleCounts[player.role] < 2;
+  const hasCriticalGap = roleCounts.Wicketkeeper === 0 && player.role === 'Wicketkeeper'
+    || roleCounts['All-Rounder'] < 2 && player.role === 'All-Rounder';
+  const needMultiplier =
+    lackingSlot || lackingRole
+      ? pricing.needWeightWhenMissingRole
+      : pricing.needWeightWhenRoleFilled;
+
+  const personality = team.botProfile.personality;
+  const activeBidders = auctionState.distinctBiddersOnCurrentPlayer.length;
+  const isFormerTeamMatch =
+    Boolean(player.team2026OrLastPlayed) &&
+    player.team2026OrLastPlayed!.toUpperCase() === team.code.toUpperCase();
+  const isRtmThreat =
+    player.rtmThreatFlag === 1 &&
+    Boolean(player.rtmTeam) &&
+    player.rtmTeam!.toUpperCase() !== team.code.toUpperCase();
+
+  // Floor protection: keep bidding interest alive when below min_expected_price_cr
+  const underFloor = currentBidCr < pricing.minExpectedPriceCr;
+
+  // 1c. Interest Gate (deterministic per team+player unless custom rng provided)
+  const interestSeed =
+    params.rng !== undefined
+      ? rng()
+      : deterministicUnitSeed(`${team.id}:${player.id}:interest`);
+  const fanboyBoost = personality === 'fanboy' && isFormerTeamMatch ? 0.14 : 0;
+  const interestThreshold = Math.min(0.98, pricing.aiBaseInterestProb * needMultiplier + fanboyBoost);
+  if (!hasCriticalGap && !underFloor && interestSeed >= interestThreshold) {
+    return {
+      shouldBid: false,
+      reason: 'Low interest for current squad balance',
+      dropoutTag: !lackingSlot && !lackingRole ? 'Role Filled' : 'Max Value Reached',
+    };
+  }
+
+  // 1d. Rival Cap: sharply reduce entry probability once competing teams hit expected_competing_teams
+  if (activeBidders >= pricing.expectedCompetingTeams && !lackingSlot && !hasCriticalGap) {
+    const isAlreadyInvolved = auctionState.distinctBiddersOnCurrentPlayer.includes(team.id);
+    if (!isAlreadyInvolved && rng() < 0.82) {
+      return {
+        shouldBid: false,
+        reason: 'Competing team limit reached',
+        dropoutTag: isRtmThreat ? 'RTM Threat' : 'Max Value Reached',
+      };
     }
   }
 
-  const maxValuation = computeBotMaxValuationLakhs({
+  // 2. Dynamic Valuation & Guardrails
+  const botMaxLakhs = computeBotMaxValuationLakhs({
     team,
     player,
     purchases,
     settings,
+    activeBiddersCount: activeBidders,
+    currentBidLakhs: auctionState.currentBidLakhs,
   });
 
-  if (proposedBidLakhs > maxValuation) {
-    return { shouldBid: false, reason: 'Price exceeds team valuation cap' };
+  if (proposedBidLakhs > botMaxLakhs) {
+    const dropoutTag: AuctionDropoutTag = isRtmThreat
+      ? 'RTM Threat'
+      : !lackingSlot && !lackingRole
+        ? 'Role Filled'
+        : 'Max Value Reached';
+    return {
+      shouldBid: false,
+      reason: 'Price exceeds team valuation cap',
+      dropoutTag,
+    };
   }
 
-  // Human-like reaction cadence so tables don't robotically insta-counter on every tick
+  // Budget Miser only bids aggressively when valuePerCroreScore is high or bid < fairMarketValueCr
+  if (
+    personality === 'budget_miser' &&
+    currentBidCr >= pricing.fairMarketValueCr &&
+    pricing.valuePerCroreScore < 18 &&
+    !hasCriticalGap
+  ) {
+    return {
+      shouldBid: false,
+      reason: 'Budget miser skipping low-value lot',
+      dropoutTag: 'Max Value Reached',
+    };
+  }
+
+  const timeLeftMs = auctionState.deadlineAt - nowMs;
+
+  // Panic Buyer raises faster when slotsLeft <= 5 and a required primary slot is still empty
+  if (personality === 'panic_buyer') {
+    const urgentPanic = slotsLeft <= 5 && lackingSlot;
+    if (!urgentPanic) {
+      const panicWindowMs = Math.min(2600, settings.timerSeconds * 1000 * 0.45);
+      if (timeLeftMs > panicWindowMs && rng() < 0.78) {
+        return { shouldBid: false, reason: 'Waiting for late-clock window' };
+      }
+    }
+  }
+
+  // Price Inflator drops out fast once above fairMarketValueCr * 1.15
+  if (personality === 'taklu_uncle' && proposedBidCr > pricing.fairMarketValueCr * 1.15) {
+    return {
+      shouldBid: false,
+      reason: 'Price inflator exiting above 115% fair value',
+      dropoutTag: isRtmThreat ? 'RTM Threat' : 'Max Value Reached',
+    };
+  }
+
+  // Human-like reaction cadence
   const eagerness =
-    personality === 'taklu_uncle'
-      ? 0.52
-      : personality === 'panic_buyer'
-        ? 0.82
-        : personality === 'fanboy'
-          ? 0.56
-          : 0.44;
+    personality === 'panic_buyer' && slotsLeft <= 5 && lackingSlot
+      ? 0.92
+      : personality === 'taklu_uncle'
+        ? 0.62
+        : personality === 'fanboy' && isFormerTeamMatch
+          ? 0.74
+          : personality === 'budget_miser'
+            ? currentBidCr < pricing.fairMarketValueCr
+              ? 0.68
+              : 0.35
+            : 0.56;
 
   if (rng() > eagerness && timeLeftMs > 2200) {
     return { shouldBid: false, reason: 'Evaluating counter bid' };

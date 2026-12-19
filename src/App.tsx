@@ -242,7 +242,7 @@ export default function App() {
         try {
           await ensureAuthenticated();
           const created = await api.createRoom({
-            name: 'THE BIDDING ROOM',
+            name: 'AuctionHall',
             mode: 'solo',
             privacy: 'private',
             botCount: 9,

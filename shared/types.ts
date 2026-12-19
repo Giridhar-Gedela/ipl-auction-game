@@ -90,6 +90,32 @@ export interface Player {
   imageUrl?: string;
   previousTeamCode?: string;
   isSample?: boolean;
+  // Model-ready v2 identity & role fields
+  primarySquadSlot?: 'opener' | 'middle_order' | 'keeper' | 'all_rounder' | 'finisher' | 'bowler';
+  isIndian?: 0 | 1;
+  isOverseas?: 0 | 1;
+  playerDemand?: 'Very High (Marquee)' | 'High' | 'Medium' | 'Low' | string;
+  // Model-ready v2 pricing guardrails (in Crores)
+  basePriceCr?: number;
+  fairMarketValueCr?: number;
+  minExpectedPriceCr?: number;
+  maxAiBidCapCr?: number;
+  priceVolatilityFactor?: number;
+  valuePerCroreScore?: number;
+  // Model-ready v2 competition & squad needs
+  aiBaseInterestProb?: number;
+  expectedCompetingTeams?: number;
+  roleScarcityIndex?: number;
+  needWeightWhenMissingRole?: number;
+  needWeightWhenRoleFilled?: number;
+  rtmThreatFlag?: 0 | 1;
+  rtmUsed?: 'Yes' | 'No' | string;
+  rtmTeam?: string | null;
+  // Model-ready v2 history (empty numeric values kept strictly as null)
+  team2026OrLastPlayed?: string | null;
+  status20162026?: string | null;
+  avgAuctionPriceCrClean?: number | null;
+  latestPriceCr?: number | null;
 }
 
 export interface BotProfile {
@@ -230,6 +256,22 @@ export interface LocalAudioPreferences {
   selectedVoiceBot?: CommentarySpeakerId | 'auto';
 }
 
+export type AuctionDropoutTag =
+  | 'Role Filled'
+  | 'Budget Cap'
+  | 'Max Value Reached'
+  | 'RTM Threat'
+  | 'Overseas Cap';
+
+export interface AuctionDropoutEntry {
+  id: string;
+  playerId: string;
+  teamId: string;
+  teamCode: string;
+  tag: AuctionDropoutTag;
+  createdAt: number;
+}
+
 export interface AuctionState {
   status: AuctionStatus;
   phase: AuctionCallPhase;
@@ -249,6 +291,7 @@ export interface AuctionState {
   sequenceId: number;
   rtmPending?: RtmPendingState | null;
   tradeWindowDeadlineAt?: number | null;
+  dropoutFeed?: AuctionDropoutEntry[];
 }
 
 export interface RtmPendingState {
@@ -295,6 +338,19 @@ export interface RoomMember {
   joinedAt: number;
 }
 
+export interface RoomChatMessage {
+  id: string;
+  roomId: string;
+  userId: string;
+  senderName: string;
+  teamCode?: string | null;
+  teamColor?: string | null;
+  text?: string;
+  mediaType?: 'gif' | 'image';
+  mediaUrl?: string;
+  createdAt: number;
+}
+
 export interface AuctionRoom {
   id: string;
   code: string;
@@ -311,6 +367,7 @@ export interface AuctionRoom {
   bids: BidRecord[];
   purchases: PurchaseRecord[];
   commentary: CommentaryLine[];
+  chatMessages?: RoomChatMessage[];
   targetPlayerIdsByUser?: Record<string, string[]>;
   autoBidCapLakhsByUser?: Record<string, number | null>;
   lineupsByTeamId?: Record<string, TeamLineup>;

@@ -281,4 +281,12 @@ export const api = {
     apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/trade/close`, {
       method: 'POST',
     }),
+  sendChatMessage: (
+    code: string,
+    payload: { text?: string; mediaType?: 'gif' | 'image'; mediaUrl?: string },
+  ) =>
+    apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/chat`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 };

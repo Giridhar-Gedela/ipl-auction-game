@@ -269,18 +269,163 @@ export const SET_DISPLAY_ORDER: AuctionSetCode[] = [
 ];
 
 export const SET_LABELS: Record<AuctionSetCode, string> = {
-  M1: 'Set 1 · Marquee Players',
+  M1: 'Marquee Set 1',
   BA1: 'Set 2 · Specialist Batters',
   AL1: 'Set 3 · All-Rounders',
-  WK1: 'Set 4 · Wicketkeepers',
-  FA1: 'Set 5 · Fast Bowlers',
-  SP1: 'Set 6 · Spinners',
-  UBA: 'Set 7 · Emerging Batters',
-  UAL: 'Set 8 · Emerging All-Rounders',
-  UWK: 'Set 9 · Emerging Wicketkeepers',
-  UFA: 'Set 10 · Emerging Fast Bowlers',
-  USP: 'Set 11 · Emerging Spinners',
+  WK1: 'WK1',
+  FA1: 'FA1',
+  SP1: 'SP1',
+  UBA: 'UBA1',
+  UAL: 'Set 4 · Emerging All-Rounders',
+  UWK: 'Set 4 · Emerging Wicketkeepers',
+  UFA: 'Set 4 · Emerging Fast Bowlers',
+  USP: 'Set 4 · Emerging Spinners',
 };
+
+export type DisplayAuctionSetCode =
+  | 'MARQUEE_1'
+  | 'MARQUEE_2'
+  | 'SET_1'
+  | 'SET_2'
+  | 'SET_3'
+  | 'SET_4'
+  | 'WK1'
+  | 'FA1'
+  | 'SP1'
+  | 'UBA1';
+
+export const DISPLAY_SET_ORDER: DisplayAuctionSetCode[] = [
+  'MARQUEE_1',
+  'MARQUEE_2',
+  'SET_1',
+  'SET_2',
+  'SET_3',
+  'SET_4',
+  'WK1',
+  'FA1',
+  'SP1',
+  'UBA1',
+];
+
+export const DISPLAY_SET_LABELS: Record<DisplayAuctionSetCode, string> = {
+  MARQUEE_1: 'Marquee Set 1',
+  MARQUEE_2: 'Marquee Set 2',
+  SET_1: 'Set 1',
+  SET_2: 'Set 2',
+  SET_3: 'Set 3',
+  SET_4: 'Set 4',
+  WK1: 'WK1',
+  FA1: 'FA1',
+  SP1: 'SP1',
+  UBA1: 'UBA1',
+};
+
+const KNOWN_FA1_NAMES = new Set([
+  'akash deep',
+  'anrich nortje',
+  'avesh khan',
+  'deepak chahar',
+  'jaydev unadkat',
+  'matheesha pathirana',
+  'trent boult',
+  'tushar deshpande',
+]);
+
+const KNOWN_SP1_NAMES = new Set([
+  'allah ghazanfar',
+  'allah mohammad ghazanfar',
+  'arab gul',
+  'maheesh theekshana',
+  'mujeeb ur rahman',
+]);
+
+const KNOWN_WK1_NAMES = new Set([
+  'connor esterhuizen',
+  'kusal mendis',
+  'rahul tripathi',
+  'shai hope',
+]);
+
+const KNOWN_UBA1_NAMES = new Set([
+  'himmat singh',
+  'mahipal lomror',
+  'nitish rana',
+  'pukhraj mann',
+  'sahil parakh',
+  'shahrukh khan',
+]);
+
+/**
+ * Classifies every player into the authentic IPL Auction Set format:
+ * Marquee Set 1, Marquee Set 2, Set 1 (1.00–1.50 Cr), Set 2 (75 L),
+ * Set 3 (50 L), Set 4 (30–40 L), WK1, FA1, SP1, UBA1.
+ */
+export function getDisplaySetCode(player: Player): DisplayAuctionSetCode {
+  const lowerName = player.name.trim().toLowerCase();
+
+  if (KNOWN_WK1_NAMES.has(lowerName)) return 'WK1';
+  if (KNOWN_FA1_NAMES.has(lowerName)) return 'FA1';
+  if (KNOWN_SP1_NAMES.has(lowerName)) return 'SP1';
+  if (KNOWN_UBA1_NAMES.has(lowerName)) return 'UBA1';
+
+  const base = player.basePriceLakhs ?? 30;
+  const ovr = player.overallRating ?? 75;
+  const isUncappedCode = Boolean(
+    player.setCode && ['UBA', 'UAL', 'UWK', 'UFA', 'USP'].includes(player.setCode),
+  );
+
+  // Marquee Set 1: flagship 2.00 Cr superstars (~52 players)
+  if (player.setCode === 'M1' || (base >= 200 && ovr >= 91)) {
+    return 'MARQUEE_1';
+  }
+
+  // Marquee Set 2: remaining 2.00 Cr marquee tier
+  if (base >= 200) {
+    return 'MARQUEE_2';
+  }
+
+  // Specialist role sets for capped keepers/pacers/spinners in 1.00–1.50 Cr or unplaced roles
+  if (!isUncappedCode && player.role === 'Wicketkeeper' && base >= 75 && ovr <= 85) {
+    return 'WK1';
+  }
+  if (
+    !isUncappedCode &&
+    player.role === 'Bowler' &&
+    player.bowlingDiscipline === 'Spin' &&
+    base >= 75 &&
+    ovr <= 85
+  ) {
+    return 'SP1';
+  }
+  if (
+    !isUncappedCode &&
+    player.role === 'Bowler' &&
+    player.bowlingDiscipline === 'Pace' &&
+    base >= 100 &&
+    ovr <= 84
+  ) {
+    return 'FA1';
+  }
+
+  // Base-price tiers matching screenshot format
+  if (base >= 100) return 'SET_1';
+  if (base >= 75) return 'SET_2';
+  if (base >= 50) return 'SET_3';
+
+  // Uncapped batters bucket vs Set 4 general tier
+  if (player.role === 'Batter' && (isUncappedCode || base <= 40)) {
+    return 'UBA1';
+  }
+  return 'SET_4';
+}
+
+export function formatShortBasePrice(lakhs: number): string {
+  const safe = Math.max(0, Math.round(lakhs));
+  if (safe >= 100) {
+    return `${(safe / 100).toFixed(2)} Cr`;
+  }
+  return `${safe} L`;
+}
 
 export function formatLakhs(lakhs: number): string {
   const safe = Math.max(0, Math.round(lakhs));
@@ -292,7 +437,9 @@ export function formatLakhs(lakhs: number): string {
   return `₹${safe} L`;
 }
 
-export function isPlayerOverseas(player: Pick<Player, 'country'>): boolean {
+export function isPlayerOverseas(player: Pick<Player, 'country' | 'isOverseas'>): boolean {
+  if (player.isOverseas === 1) return true;
+  if (player.isOverseas === 0) return false;
   return player.country.trim().toLowerCase() !== 'india';
 }
 
@@ -446,6 +593,18 @@ export function getPlayerFantasyPoints(player: Player): number {
   return Math.round(player.overallRating * 16);
 }
 
+/** Normalize raw fantasy points (roughly 200–2650 in dataset) to a crisp 0–100 display score. */
+export function getPlayerFantasyScore100(playerOrRaw: Player | number): number {
+  const raw =
+    typeof playerOrRaw === 'number' ? playerOrRaw : getPlayerFantasyPoints(playerOrRaw);
+  const clamped = Math.max(0, Math.min(2650, raw));
+  return Math.max(1, Math.min(100, Math.round((clamped / 2650) * 100)));
+}
+
+export function formatFantasyScore100(playerOrRaw: Player | number): string {
+  return `${getPlayerFantasyScore100(playerOrRaw)}/100`;
+}
+
 export function getPlayerFanPulse(player: Player): number {
   if (typeof player.fanPulse === 'number' && Number.isFinite(player.fanPulse)) {
     return Math.min(100, Math.max(0, Math.round(player.fanPulse)));
@@ -516,40 +675,14 @@ export function buildNonRepeatingAuctionSequence(
   const rand = rng ?? cryptoFallbackRng;
   const blocked = new Set(previousHashes.filter(Boolean));
 
-  const cappedCodes = new Set(['M1', 'BA1', 'AL1', 'WK1', 'FA1', 'SP1']);
-  const marqueeTier: Player[] = [];
-  const cappedPool: Player[] = [];
-  const uncappedPool: Player[] = [];
-
-  for (const p of players) {
-    if (p.setCode === 'M1' || p.overallRating >= 93) {
-      marqueeTier.push(p);
-    } else if (p.setCode && cappedCodes.has(p.setCode)) {
-      cappedPool.push(p);
-    } else if ((p.setOrder ?? 99) <= 6) {
-      cappedPool.push(p);
-    } else {
-      uncappedPool.push(p);
-    }
+  const buckets = new Map<DisplayAuctionSetCode, Player[]>();
+  for (const code of DISPLAY_SET_ORDER) {
+    buckets.set(code, []);
   }
 
-  // Promote a few top-rated players across each role into marquee pool if it's small
-  if (marqueeTier.length < 18 && cappedPool.length > 0) {
-    const roles: PlayerRole[] = ['Batter', 'Bowler', 'All-Rounder', 'Wicketkeeper'];
-    for (const role of roles) {
-      const topRole = cappedPool
-        .filter((p) => p.role === role)
-        .sort((a, b) => b.overallRating - a.overallRating);
-      const countInMarquee = marqueeTier.filter((p) => p.role === role).length;
-      const need = Math.max(0, 4 - countInMarquee);
-      for (const pick of topRole.slice(0, need)) {
-        const idx = cappedPool.indexOf(pick);
-        if (idx >= 0) {
-          cappedPool.splice(idx, 1);
-          marqueeTier.push(pick);
-        }
-      }
-    }
+  for (const p of players) {
+    const code = getDisplaySetCode(p);
+    buckets.get(code)!.push(p);
   }
 
   // Partition a pool into role buckets, shuffle each, and interleave cleanly for mixed IPL sets
@@ -566,7 +699,6 @@ export function buildNonRepeatingAuctionSequence(
     for (const role of Object.keys(byRole) as PlayerRole[]) {
       fisherYatesInPlace(byRole[role], rand);
     }
-    // Build waves of ~12 mixed players across all roles, then shuffle each wave internally
     const mixed: Player[] = [];
     const roleOrder: PlayerRole[] = ['Batter', 'Bowler', 'All-Rounder', 'Wicketkeeper'];
     while (
@@ -592,10 +724,16 @@ export function buildNonRepeatingAuctionSequence(
   let hash = '';
 
   for (let attempt = 0; attempt < 12; attempt++) {
-    const marqueeShuffled = fisherYatesInPlace([...marqueeTier], rand);
-    const cappedMixed = interleaveRolesMixed(cappedPool);
-    const uncappedMixed = interleaveRolesMixed(uncappedPool);
-    const candidate = [...marqueeShuffled, ...cappedMixed, ...uncappedMixed];
+    const candidate: Player[] = [];
+    for (const code of DISPLAY_SET_ORDER) {
+      const pool = buckets.get(code) ?? [];
+      if (pool.length === 0) continue;
+      if (code === 'MARQUEE_1' || code === 'MARQUEE_2' || code.startsWith('SET_')) {
+        candidate.push(...interleaveRolesMixed([...pool]));
+      } else {
+        candidate.push(...fisherYatesInPlace([...pool], rand));
+      }
+    }
     hash = computeSequenceHash(candidate);
     ordered = candidate;
     if (!blocked.has(hash)) break;

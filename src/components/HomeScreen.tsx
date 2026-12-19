@@ -87,7 +87,7 @@ export function HomeScreen({
   function handleCreateAction() {
     const validName = requireValidOwnerName();
     if (!validName) return;
-    void onCreateMultiplayer(validName, roomName.trim() || 'The Bidding Room', privacy);
+    void onCreateMultiplayer(validName, roomName.trim() || 'AuctionHall', privacy);
   }
 
   function handleJoinAction(code: string) {
@@ -100,7 +100,7 @@ export function HomeScreen({
     <div className="min-h-screen bg-[#09090B] text-[#FAFAFA] flex flex-col">
       {/* Minimal Single-Row Header */}
       <header className="border-b border-white/[0.08] bg-[#09090B]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-4 sm:gap-8">
           <BrandLogo />
 
           <div className="flex items-center gap-2.5 shrink-0">
@@ -127,23 +127,33 @@ export function HomeScreen({
 
       {/* Editorial 2-Column Hero */}
       <section className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-5 lg:py-6">
-        <div className="grid grid-cols-12 gap-4 sm:gap-6 lg:gap-8 items-start sm:items-center">
-          <div className="col-span-7 sm:col-span-8 space-y-3 sm:space-y-4">
-            <p className="text-[11px] sm:text-xs font-semibold tracking-[0.12em] text-[#D4AF37]">
-              10 Franchises · ₹120 Cr Purse
-            </p>
-
-            <h1 className="font-display text-3xl sm:text-5xl lg:text-[3.5rem] font-extrabold tracking-[-0.03em] text-[#FAFAFA] leading-[1.03] text-balance">
-              THE BIDDING ROOM
-            </h1>
+        <div className="grid grid-cols-12 gap-4 sm:gap-6 lg:gap-8 items-center">
+          <div className="col-span-8 sm:col-span-8 space-y-3 sm:space-y-4 min-w-0">
+            <h1 className="sr-only">AuctionHall</h1>
+            <div
+              aria-hidden="true"
+              className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3.5 gap-y-1 leading-none"
+            >
+              <span className="relative inline-block overflow-hidden h-[42px] sm:h-[62px] lg:h-[74px] w-[152px] sm:w-[224px] lg:w-[268px] shrink-0 select-none">
+                <img
+                  src="/assets/aistudio/image_d9b7ba49.png"
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  className="w-full h-[126%] object-cover object-[50%_76%] mix-blend-lighten brightness-[1.08] contrast-[1.15]"
+                />
+              </span>
+              <span className="font-display text-[2.3rem] sm:text-[3.4rem] lg:text-[4rem] font-extrabold tracking-[-0.04em] text-[#FAFAFA] leading-none">
+                HALL
+              </span>
+            </div>
 
             <p className="text-xs sm:text-base text-[#A1A1AA] max-w-lg leading-relaxed">
               Outbid friends or rival franchise owners in a live 10-team auction. Configure match rules, rivals, and squads inside the room.
             </p>
           </div>
 
-          <div className="col-span-5 sm:col-span-4 flex justify-end">
-            <div className="relative h-[165px] sm:h-[225px] lg:h-[260px] aspect-[459/600] max-w-full overflow-hidden rounded-2xl bg-[#09090B] select-none">
+          <div className="col-span-4 sm:col-span-4 flex justify-end">
+            <div className="relative h-[132px] sm:h-[225px] lg:h-[260px] aspect-[459/600] max-w-full overflow-hidden rounded-2xl bg-[#09090B] select-none">
               <img
                 src="/assets/aistudio/WhatsApp_Image_2026-12-17_at_8.25.15_PM_e5a95c20.jpeg"
                 alt="Gold chess king outmaneuvering silver king representing auction strategy"
@@ -172,8 +182,8 @@ export function HomeScreen({
       </section>
 
       {/* Modern Unified Room Launcher */}
-      <main className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pb-12 flex-1">
-        <section className="rounded-2xl bg-[#111114] border border-white/[0.08] p-6 sm:p-8 space-y-6">
+      <main className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pb-10 sm:pb-12 flex-1">
+        <section className="rounded-2xl bg-[#111114] border border-white/[0.08] p-4 sm:p-8 space-y-5 sm:space-y-6">
           {errorMsg && (
             <div
               role="alert"
@@ -240,7 +250,7 @@ export function HomeScreen({
                     role="tab"
                     aria-selected={active}
                     onClick={() => setMode(tab.id)}
-                    className={`min-h-[40px] px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                    className={`min-h-[44px] sm:min-h-[40px] px-2.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-colors ${
                       active
                         ? 'bg-[#F5F2EB] text-[#09090B]'
                         : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
@@ -263,13 +273,6 @@ export function HomeScreen({
                 <p className="text-sm text-[#A1A1AA] leading-relaxed">
                   Pick your franchise in the lobby, choose an auction format, and battle for 300 IPL players on a live clock.
                 </p>
-                <div className="flex flex-wrap items-center gap-2 text-xs font-mono-tabular text-[#D4AF37] pt-1">
-                  <span>10 Franchises</span>
-                  <span aria-hidden="true" className="text-[#A1A1AA]">·</span>
-                  <span>₹120 Cr Purse</span>
-                  <span aria-hidden="true" className="text-[#A1A1AA]">·</span>
-                  <span>Real IPL Valuations</span>
-                </div>
               </div>
 
               <button
@@ -423,7 +426,7 @@ export function HomeScreen({
 
       {/* Quiet Footer */}
       <footer className="border-t border-white/[0.08] px-4 sm:px-8 py-5 text-center text-xs text-[#A1A1AA]">
-        THE BIDDING ROOM · Every crore counts when the gavel falls.
+        AuctionHall · Every crore counts when the gavel falls.
       </footer>
     </div>
   );

@@ -2,17 +2,24 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import {
   ArrowLeft,
+  BarChart3,
+  Briefcase,
   Check,
   Copy,
   Database,
   Flag,
+  Gavel,
   Maximize2,
+  MessageSquare,
   Minimize2,
+  MoreVertical,
   Pause,
   Play,
   RotateCcw,
   Settings,
+  ShieldCheck,
   Trophy,
+  Users,
   Volume2,
   VolumeX,
   X,
@@ -28,12 +35,12 @@ import {
   AUCTION_FORMAT_PRESETS,
   computeTeamStrength,
   formatFanPulseOutOf10,
+  formatFantasyScore100,
   formatLakhs,
   getFormatLimits,
   getMinBidIncrementLakhs,
   getNextSteppedBidLakhs,
   getPlayerFanPulse,
-  getPlayerFantasyPoints,
   getTeamRestrictionCounts,
   isPlayerOverseas,
 } from '../game/rules';
@@ -43,7 +50,8 @@ import { soundEngine, type SoundCueType } from '../utils/soundEngine';
 import { OverseasFlightIcon, RoleIcon } from './RoleIcon';
 import { TeamCrest } from './TeamCrest';
 import { AuctionStageCard } from './AuctionStageCard';
-import { AuctionWorkbench } from './AuctionWorkbench';
+import { AuctionStatsModal } from './AuctionStatsModal';
+import { AuctionWorkbench, type WorkbenchTab } from './AuctionWorkbench';
 
 interface AuctionArenaProps {
   room: AuctionRoom;
@@ -74,7 +82,10 @@ export function AuctionArena({
   const [busyBid, setBusyBid] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [inspectedTeamId, setInspectedTeamId] = useState<string | null>(null);
-  const [mobileTab, setMobileTab] = useState<'stage' | 'workbench'>('stage');
+  const [mobileView, setMobileView] = useState<'stage' | WorkbenchTab>('stage');
+  const [workbenchTab, setWorkbenchTab] = useState<WorkbenchTab>('feed');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
   const [confirmRestart, setConfirmRestart] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const lastCelebratedSeq = useRef<number>(0);
@@ -289,15 +300,15 @@ export function AuctionArena({
 
   return (
     <div className="min-h-screen bg-[#09090B] text-[#FAFAFA] flex flex-col">
-      {/* BROADCAST TOP BAR */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#09090B]/95 px-3 sm:px-6 py-2.5 flex items-center justify-between gap-4">
-        {/* Left: Exit + Room Code + Live Lot Readout */}
-        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+      {/* RESPONSIVE TOP BAR — ZERO OVERLAP ON MOBILE OR MONITORS */}
+      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#09090B]/95 backdrop-blur-sm px-2.5 sm:px-5 py-2 flex items-center justify-between gap-2">
+        {/* Left: Exit + Room Code + Desktop Live Readout */}
+        <div className="flex items-center gap-2 min-w-0 shrink-0">
           <button
             type="button"
             onClick={onLeaveRoom}
             aria-label="Exit arena"
-            className="p-2 rounded-lg bg-[#111114] border border-white/[0.08] text-[#A1A1AA] hover:text-[#FAFAFA] shrink-0 transition-colors"
+            className="w-9 h-9 rounded-lg bg-[#111114] border border-white/[0.08] text-[#A1A1AA] hover:text-[#FAFAFA] flex items-center justify-center shrink-0 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
@@ -306,9 +317,9 @@ export function AuctionArena({
             type="button"
             onClick={copyRoomCode}
             title="Copy room invite link"
-            className="px-2.5 py-1.5 rounded-lg bg-[#111114] border border-white/[0.08] hover:border-[#D4AF37]/50 font-mono-tabular text-xs text-[#FAFAFA] flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+            className="h-9 px-2.5 rounded-lg bg-[#111114] border border-white/[0.08] hover:border-[#D4AF37]/50 font-mono-tabular text-xs text-[#FAFAFA] flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
           >
-            <span className="text-[#A1A1AA]">Room</span>
+            <span className="hidden sm:inline text-[#A1A1AA]">Room</span>
             <span className="font-bold text-[#D4AF37]">{room.code}</span>
             {copiedCode ? (
               <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -317,7 +328,7 @@ export function AuctionArena({
             )}
           </button>
 
-          <div className="hidden sm:flex items-center gap-2 text-xs font-mono-tabular whitespace-nowrap">
+          <div className="hidden lg:flex items-center gap-2 text-xs font-mono-tabular whitespace-nowrap ml-1">
             <span
               className={`px-2 py-0.5 rounded font-semibold ${
                 state.status === 'paused'
@@ -328,14 +339,172 @@ export function AuctionArena({
               {state.status === 'paused' ? 'Paused' : 'Live'}
             </span>
             <span className="text-[#A1A1AA]">
-              {formatLabel} · Lot {Math.min(state.currentPlayerIndex + 1, room.players.length)} of{' '}
-              {room.players.length} · {room.purchases.length} sold
+              {formatLabel} · Lot {Math.min(state.currentPlayerIndex + 1, room.players.length)}/{room.players.length} · {room.purchases.length} sold
             </span>
           </div>
         </div>
 
-        {/* Right: Single-Line Host & Utility Controls */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 overflow-x-auto">
+        {/* Right (Mobile < lg): Clean Essential Icons + More Menu — NEVER overlaps Room Code */}
+        <div className="flex lg:hidden items-center gap-1.5 shrink-0 relative">
+          <button
+            type="button"
+            onClick={() => setStatsOpen(true)}
+            aria-label="Open auction stats and sets"
+            className="w-9 h-9 rounded-lg bg-[#111114] border border-white/[0.08] text-[#D4AF37] flex items-center justify-center shrink-0"
+          >
+            <BarChart3 className="w-4 h-4" />
+          </button>
+
+          {isHost && (
+            state.status === 'live' ? (
+              <button
+                type="button"
+                onClick={() => api.pauseAuction(room.code).then((r) => onRoomUpdate(r.room))}
+                aria-label="Pause auction"
+                className="w-9 h-9 rounded-lg bg-[#111114] border border-white/[0.08] text-[#FAFAFA] flex items-center justify-center shrink-0"
+              >
+                <Pause className="w-4 h-4" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => api.resumeAuction(room.code).then((r) => onRoomUpdate(r.room))}
+                aria-label="Resume auction"
+                className="w-9 h-9 rounded-lg bg-[#F5F2EB] text-[#09090B] flex items-center justify-center shrink-0"
+              >
+                <Play className="w-4 h-4 fill-current" />
+              </button>
+            )
+          )}
+
+          <button
+            type="button"
+            onClick={onToggleMute}
+            aria-label={audioPrefs.muteAll ? 'Unmute sounds' : 'Mute sounds'}
+            className="w-9 h-9 rounded-lg bg-[#111114] border border-white/[0.08] text-[#FAFAFA] flex items-center justify-center shrink-0"
+          >
+            {audioPrefs.muteAll ? (
+              <VolumeX className="w-4 h-4 text-rose-400" />
+            ) : (
+              <Volume2 className="w-4 h-4 text-[#D4AF37]" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            aria-label="More auction actions"
+            className="w-9 h-9 rounded-lg bg-[#111114] border border-white/[0.08] text-[#A1A1AA] hover:text-[#FAFAFA] flex items-center justify-center shrink-0"
+          >
+            <MoreVertical className="w-4 h-4" />
+          </button>
+
+          {mobileMenuOpen && (
+            <>
+              <div
+                className="fixed inset-0 z-40"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setConfirmRestart(false);
+                }}
+              />
+              <div className="absolute right-0 top-11 z-50 w-48 rounded-xl bg-[#141418] border border-white/[0.12] p-1.5 shadow-2xl space-y-1 text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setStatsOpen(true);
+                  }}
+                  className="w-full px-3 py-2 rounded-lg hover:bg-white/[0.06] text-left text-[#FAFAFA] flex items-center gap-2"
+                >
+                  <BarChart3 className="w-3.5 h-3.5 text-[#D4AF37]" />
+                  Auction Stats &amp; Sets
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenDatabase();
+                  }}
+                  className="w-full px-3 py-2 rounded-lg hover:bg-white/[0.06] text-left text-[#FAFAFA] flex items-center gap-2"
+                >
+                  <Database className="w-3.5 h-3.5 text-[#A1A1AA]" />
+                  Player Database
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenSettings();
+                  }}
+                  className="w-full px-3 py-2 rounded-lg hover:bg-white/[0.06] text-left text-[#FAFAFA] flex items-center gap-2"
+                >
+                  <Settings className="w-3.5 h-3.5 text-[#A1A1AA]" />
+                  Audio Settings
+                </button>
+                {isHost && (
+                  <>
+                    <div className="border-t border-white/[0.08] my-1" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        api.finishAuction(room.code).then((r) => onRoomUpdate(r.room));
+                      }}
+                      className="w-full px-3 py-2 rounded-lg hover:bg-rose-950/60 text-left text-rose-200 flex items-center gap-2 font-semibold"
+                    >
+                      <Trophy className="w-3.5 h-3.5" />
+                      Trade / End Auction
+                    </button>
+                    {!confirmRestart ? (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmRestart(true)}
+                        className="w-full px-3 py-2 rounded-lg hover:bg-white/[0.06] text-left text-zinc-300 flex items-center gap-2"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        Restart Auction
+                      </button>
+                    ) : (
+                      <div className="flex items-center gap-1 px-1.5 py-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmRestart(false);
+                            setMobileMenuOpen(false);
+                            api.restartAuction(room.code).then((r) => onRoomUpdate(r.room));
+                          }}
+                          className="flex-1 py-1.5 rounded-lg bg-rose-600 text-white font-semibold"
+                        >
+                          Confirm Reset
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmRestart(false)}
+                          className="px-2 py-1.5 rounded-lg bg-zinc-800 text-zinc-300"
+                        >
+                          No
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Right (Desktop lg+): Full Single-Line Broadcast Controls */}
+        <div className="hidden lg:flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setStatsOpen(true)}
+            className="h-9 px-3 rounded-lg bg-[#111114] hover:bg-[#1B1B20] border border-[#D4AF37]/35 text-xs font-semibold text-[#F2D578] whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors"
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+            Sets &amp; Stats
+          </button>
+
           {isHost && (
             <>
               {state.status === 'live' ? (
@@ -346,7 +515,7 @@ export function AuctionArena({
                   className="h-9 px-3 rounded-lg bg-[#111114] hover:bg-[#1B1B20] border border-white/[0.08] text-xs font-semibold text-[#FAFAFA] whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors"
                 >
                   <Pause className="w-3.5 h-3.5" />
-                  <span className="hidden md:inline">Pause</span>
+                  Pause
                 </button>
               ) : (
                 <button
@@ -356,7 +525,7 @@ export function AuctionArena({
                   className="h-9 px-3 rounded-lg bg-[#F5F2EB] hover:bg-white text-xs font-bold text-[#09090B] whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors"
                 >
                   <Play className="w-3.5 h-3.5 fill-current" />
-                  <span className="hidden md:inline">Resume</span>
+                  Resume
                 </button>
               )}
 
@@ -367,7 +536,7 @@ export function AuctionArena({
                 className="h-9 px-3 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/35 text-xs font-semibold text-rose-200 whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors"
               >
                 <Trophy className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Trade / End</span>
+                Trade / End
               </button>
 
               {!confirmRestart ? (
@@ -375,7 +544,7 @@ export function AuctionArena({
                   type="button"
                   onClick={() => setConfirmRestart(true)}
                   aria-label="Restart auction"
-                  className="h-9 px-2.5 rounded-lg bg-[#111114] hover:bg-[#1B1B20] border border-white/[0.08] text-[#A1A1AA] hover:text-[#FAFAFA] shrink-0 flex items-center gap-1 text-xs transition-colors"
+                  className="h-9 px-2.5 rounded-lg bg-[#111114] hover:bg-[#1B1B20] border border-white/[0.08] text-[#A1A1AA] hover:text-[#FAFAFA] shrink-0 flex items-center transition-colors"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                 </button>
@@ -406,11 +575,11 @@ export function AuctionArena({
           <button
             type="button"
             onClick={onOpenDatabase}
-            aria-label="Open player database"
-            className="h-9 px-2.5 rounded-lg bg-[#111114] border border-white/[0.08] text-[#A1A1AA] hover:text-[#FAFAFA] shrink-0 flex items-center gap-1.5 text-xs font-medium whitespace-nowrap transition-colors"
+            aria-label="Open player pool database"
+            title="Player Pool"
+            className="h-9 w-9 rounded-lg bg-[#111114] border border-white/[0.08] text-[#A1A1AA] hover:text-[#FAFAFA] shrink-0 flex items-center justify-center transition-colors"
           >
             <Database className="w-3.5 h-3.5" />
-            <span className="hidden xl:inline">Pool</span>
           </button>
 
           <button
@@ -424,8 +593,8 @@ export function AuctionArena({
             ) : (
               <Volume2 className="w-3.5 h-3.5 text-[#D4AF37]" />
             )}
-            <span className="hidden lg:inline">
-              {audioPrefs.muteAll ? 'Sound: Off' : 'Sound: On'}
+            <span className="hidden xl:inline">
+              {audioPrefs.muteAll ? 'Off' : 'On'}
             </span>
           </button>
 
@@ -442,43 +611,84 @@ export function AuctionArena({
             type="button"
             onClick={toggleFullscreen}
             aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-            className="hidden sm:flex h-9 px-2.5 rounded-lg bg-[#111114] border border-white/[0.08] text-[#A1A1AA] hover:text-[#FAFAFA] shrink-0 items-center transition-colors"
+            className="h-9 px-2.5 rounded-lg bg-[#111114] border border-white/[0.08] text-[#A1A1AA] hover:text-[#FAFAFA] shrink-0 flex items-center transition-colors"
           >
             {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
           </button>
         </div>
       </header>
 
-      {/* Mobile Tab Switcher */}
-      <div className="lg:hidden grid grid-cols-2 border-b border-white/[0.08] bg-[#09090B] text-xs font-semibold">
-        <button
-          type="button"
-          onClick={() => setMobileTab('stage')}
-          className={`py-2.5 ${
-            mobileTab === 'stage' ? 'text-[#D4AF37] border-b-2 border-[#D4AF37]' : 'text-[#A1A1AA]'
-          }`}
-        >
-          Auction Stage
-        </button>
-        <button
-          type="button"
-          onClick={() => setMobileTab('workbench')}
-          className={`py-2.5 ${
-            mobileTab === 'workbench'
-              ? 'text-[#D4AF37] border-b-2 border-[#D4AF37]'
-              : 'text-[#A1A1AA]'
-          }`}
-        >
-          Feed · Teams · Targets
-        </button>
+      {/* Mobile Compact Icon View Switcher */}
+      <div className="lg:hidden grid grid-cols-5 border-b border-white/[0.08] bg-[#0B0B0F] text-[11px] font-semibold">
+        {(
+          [
+            { id: 'stage', label: 'Stage', icon: Gavel },
+            { id: 'feed', label: 'Feed', icon: MessageSquare },
+            { id: 'my_squad', label: 'Squad', icon: Briefcase },
+            { id: 'teams', label: 'Teams', icon: Users },
+            { id: 'weakness', label: 'Balance', icon: ShieldCheck },
+          ] as const
+        ).map((item) => {
+          const active = mobileView === item.id;
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setMobileView(item.id);
+                if (item.id !== 'stage') {
+                  setWorkbenchTab(item.id);
+                }
+              }}
+              className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 border-b-2 transition-colors ${
+                active
+                  ? 'text-[#E2C15A] border-[#D4AF37]'
+                  : 'text-[#A1A1AA] border-transparent'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
       </div>
 
+      {/* Compact Mobile Live Lot Mini-Bar when browsing Feed / Chat / Squad / Pool */}
+      {mobileView !== 'stage' && player && myTeam && (
+        <div className="lg:hidden border-b border-white/[0.08] bg-[#111114] px-3 py-2 flex items-center justify-between gap-2.5">
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-bold text-[#FAFAFA] truncate">{player.name}</div>
+            <div className="text-[11px] font-mono-tabular text-[#A1A1AA] truncate">
+              {hasCurrentBid ? formatLakhs(state.currentBidLakhs) : `Base ${formatLakhs(player.basePriceLakhs)}`}
+              {state.highestBidderTeamCode ? ` · ${state.highestBidderTeamCode}` : ''}
+              {' · '}
+              <span className="text-emerald-400">{formatLakhs(myTeam.purseLakhs)}</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={bidButtonDisabled}
+            onClick={() => submitBid(nextSteppedBid)}
+            className="min-h-[38px] px-3.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-[#09090B] text-xs font-extrabold font-mono-tabular whitespace-nowrap shrink-0"
+          >
+            {state.highestBidderTeamId === myTeam.id
+              ? 'LEADING'
+              : `BID ${formatLakhs(nextSteppedBid)}`}
+          </button>
+        </div>
+      )}
+
       {/* MAIN 2-COLUMN BROADCAST ARENA */}
-      <main className="flex-1 max-w-[1520px] w-full mx-auto p-3 sm:p-5 grid lg:grid-cols-12 gap-4 lg:gap-5 pb-20 lg:pb-6 items-start">
-        {/* LEFT COLUMN: VISUAL STAGE + NEXT TICKER + BIDDING CONSOLE */}
+      <main
+        className={`flex-1 max-w-[1520px] w-full mx-auto p-3 sm:p-5 grid lg:grid-cols-12 gap-4 lg:gap-5 items-start ${
+          mobileView === 'stage' ? 'pb-20 lg:pb-6' : 'pb-4 lg:pb-6'
+        }`}
+      >
+        {/* LEFT COLUMN: VISUAL STAGE + BIDDING CONSOLE */}
         <section
           className={`lg:col-span-7 min-w-0 flex flex-col gap-3.5 ${
-            mobileTab === 'stage' ? 'flex' : 'hidden lg:flex'
+            mobileView === 'stage' ? 'flex' : 'hidden lg:flex'
           }`}
         >
           <AuctionStageCard
@@ -492,8 +702,86 @@ export function AuctionArena({
             onToggleStar={handleToggleTarget}
           />
 
-          {/* BIDDING CONSOLE */}
-          <div className="rounded-2xl bg-[#111114] border border-white/[0.08] p-4 sm:p-5 space-y-3.5">
+          {/* Mobile Bid Error Banner (also shown inside desktop console on lg+) */}
+          {bidError && (
+            <div
+              role="alert"
+              className="lg:hidden rounded-xl bg-rose-950/75 border border-rose-500/40 px-3 py-2 text-xs text-rose-200 flex items-center justify-between gap-2"
+            >
+              <span>{bidError}</span>
+              <button type="button" onClick={() => setBidError(null)} aria-label="Dismiss error" className="shrink-0">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {/* COMPACT MOBILE PURSE & TELEMETRY STRIP (replaces bulky duplicate bidding box on mobile) */}
+          {myTeam && (
+            <div className="lg:hidden rounded-xl bg-[#111114] border border-white/[0.08] px-3 py-2 flex items-center gap-2.5">
+              <TeamCrest code={myTeam.code} color={myTeam.primaryColor} size={28} />
+              <div className="grid grid-cols-4 gap-1.5 flex-1 min-w-0 text-[10px]">
+                <div>
+                  <div className="text-[#A1A1AA]">Purse</div>
+                  <div className="font-mono-tabular font-bold text-emerald-400 truncate">
+                    {formatLakhs(myTeam.purseLakhs)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[#A1A1AA]">Squad</div>
+                  <div className="font-mono-tabular font-bold text-[#FAFAFA]">
+                    {myCounts?.squadCount ?? 0}/{formatLimits.maxSquadSize}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[#A1A1AA]">OS</div>
+                  <div className="font-mono-tabular font-bold text-[#FAFAFA]">
+                    {myOverseasCount}/{formatLimits.maxOverseas}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[#A1A1AA]">RTM</div>
+                  <div className="font-mono-tabular font-bold text-[#E2C15A]">
+                    {myTeam.rtmRemaining ?? formatLimits.rtmCards}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Mobile RTM Decision Banner (kept visible when eligible!) */}
+          {isMyRtmEligible && state.rtmPending && (
+            <div className="lg:hidden rounded-xl bg-[#D4AF37]/15 border border-[#D4AF37] p-3 flex flex-col gap-2.5">
+              <div className="text-xs">
+                <div className="font-bold text-[#F5E199]">
+                  Former Franchise RTM ({state.rtmPending.formerTeamCode ?? myTeam?.code})
+                </div>
+                <div className="text-[#FAFAFA] mt-0.5">
+                  Match <span className="font-mono-tabular font-bold">{formatLakhs(state.rtmPending.amountLakhs)}</span> for {player?.name}?
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={busyBid}
+                  onClick={() => handleRtmDecision(true)}
+                  className="min-h-[40px] px-3 rounded-lg bg-[#D4AF37] text-[#09090B] text-xs font-bold"
+                >
+                  Use RTM
+                </button>
+                <button
+                  type="button"
+                  disabled={busyBid}
+                  onClick={() => handleRtmDecision(false)}
+                  className="min-h-[40px] px-3 rounded-lg bg-[#09090B] border border-white/[0.15] text-xs font-semibold text-zinc-200"
+                >
+                  Skip
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* DESKTOP BIDDING CONSOLE (hidden on mobile where sticky bottom BID bar handles bidding cleanly) */}
+          <div className="hidden lg:block rounded-2xl bg-[#111114] border border-white/[0.08] p-4 sm:p-5 space-y-3.5">
             {bidError && (
               <div
                 role="alert"
@@ -627,10 +915,10 @@ export function AuctionArena({
           </div>
         </section>
 
-        {/* RIGHT COLUMN: 5-TAB STRATEGY WORKBENCH */}
+        {/* RIGHT COLUMN: STICKY 5-TAB STRATEGY & CHAT WORKBENCH */}
         <div
-          className={`lg:col-span-5 min-w-0 ${
-            mobileTab === 'workbench' ? 'block' : 'hidden lg:block'
+          className={`lg:col-span-5 min-w-0 lg:sticky lg:top-[68px] ${
+            mobileView !== 'stage' ? 'block' : 'hidden lg:block'
           }`}
         >
           <AuctionWorkbench
@@ -638,23 +926,28 @@ export function AuctionArena({
             myTeam={myTeam}
             userId={user.id}
             isHost={isHost}
-            onOpenSettings={onOpenSettings}
+            activeTab={workbenchTab}
+            onTabChange={(next) => {
+              setWorkbenchTab(next);
+              if (mobileView !== 'stage') {
+                setMobileView(next);
+              }
+            }}
+            onRoomUpdate={onRoomUpdate}
             onInspectTeam={(tid) => setInspectedTeamId(tid)}
-            onToggleTarget={handleToggleTarget}
-            onSaveAutoBidCap={handleSaveAutoBidCap}
             onUpdateLineup={handleUpdateLineup}
           />
         </div>
       </main>
 
-      {/* SLIM STICKY MOBILE BID BAR */}
-      {myTeam && (
+      {/* SLIM STICKY MOBILE BID BAR (only on Stage view so Feed chat composer never collides) */}
+      {myTeam && mobileView === 'stage' && (
         <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#09090B]/95 border-t border-white/[0.1] px-3 py-2 flex items-center gap-2">
           <button
             type="button"
             disabled={bidButtonDisabled}
             onClick={() => submitBid(nextSteppedBid)}
-            className="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-[#F5F2EB] disabled:opacity-40 text-[#09090B] font-extrabold text-sm font-mono-tabular whitespace-nowrap"
+            className="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-[#09090B] font-extrabold text-sm font-mono-tabular whitespace-nowrap"
           >
             {state.highestBidderTeamId === myTeam.id
               ? `Leading (${formatLakhs(state.currentBidLakhs)})`
@@ -697,8 +990,8 @@ export function AuctionArena({
                     {inspectedTeam.name}
                   </h3>
                   <p className="text-xs text-[#A1A1AA] font-mono-tabular">
-                    Purse Left: {formatLakhs(inspectedTeam.purseLakhs)} ·{' '}
-                    {inspectedStrength.totalFantasyPoints.toLocaleString()} FP · Pulse{' '}
+                    Purse Left: {formatLakhs(inspectedTeam.purseLakhs)} · Avg FP{' '}
+                    {formatFantasyScore100(inspectedStrength.avgFantasyPoints)} · Pulse{' '}
                     {formatFanPulseOutOf10(inspectedStrength.avgFanPulse)}/10
                   </p>
                 </div>
@@ -733,7 +1026,7 @@ export function AuctionArena({
                         <RoleIcon role={pur.player.role} size={14} />
                         <span>{pur.player.role}</span>
                         <span aria-hidden="true">·</span>
-                        <span>{getPlayerFantasyPoints(pur.player).toLocaleString()} FP</span>
+                        <span>{formatFantasyScore100(pur.player)} FP</span>
                         <span aria-hidden="true">·</span>
                         <span>Pulse {formatFanPulseOutOf10(getPlayerFanPulse(pur.player))}/10</span>
                       </p>
@@ -748,6 +1041,12 @@ export function AuctionArena({
           </div>
         </div>
       )}
+      {/* AUCTION STATS & SET FORMAT MODAL */}
+      <AuctionStatsModal
+        isOpen={statsOpen}
+        onClose={() => setStatsOpen(false)}
+        room={room}
+      />
     </div>
   );
 }

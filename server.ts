@@ -472,6 +472,20 @@ async function startServer() {
     }
   });
 
+  app.post('/api/rooms/:code/chat', requireAuth, rateLimit(90), (req, res) => {
+    try {
+      const { text, mediaType, mediaUrl } = req.body ?? {};
+      const room = auctionManager.addChatMessage(String(req.params.code), req.user!, {
+        text: typeof text === 'string' ? text : undefined,
+        mediaType: mediaType === 'gif' || mediaType === 'image' ? mediaType : undefined,
+        mediaUrl: typeof mediaUrl === 'string' ? mediaUrl : undefined,
+      });
+      return res.json({ room, serverNow: Date.now() });
+    } catch (err) {
+      return res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
   app.post('/api/rooms/:code/bid', requireAuth, rateLimit(180), (req, res) => {
     try {
       const { teamId, amountLakhs } = req.body ?? {};

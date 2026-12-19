@@ -32,7 +32,9 @@ function isLegacyPlayerPool(players: Player[] | undefined | null): boolean {
       p.isSample === true ||
       !p.setCode ||
       typeof p.fantasyPoints !== 'number' ||
-      typeof p.fanPulse !== 'number',
+      typeof p.fanPulse !== 'number' ||
+      typeof p.fairMarketValueCr !== 'number' ||
+      typeof p.maxAiBidCapCr !== 'number',
   );
 }
 

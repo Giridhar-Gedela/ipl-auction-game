@@ -7,6 +7,7 @@ import {
   AUCTION_FORMAT_PRESETS,
   CSV_TEMPLATE,
   DEFAULT_AUCTION_SETTINGS,
+  DISPLAY_SET_ORDER,
   SET_DISPLAY_ORDER,
   buildNonRepeatingAuctionSequence,
   computeFinalAwards,
@@ -14,6 +15,7 @@ import {
   computeTeamWeakness,
   exportPlayersCsv,
   formatLakhs,
+  getDisplaySetCode,
   getFormatLimits,
   getMinBidIncrementLakhs,
   getNextSteppedBidLakhs,
@@ -26,7 +28,7 @@ import {
   validateDraftPick,
   validateTradeSwap,
 } from './rules';
-import { decideBotBid } from './botEngine';
+import { computeBotMaxValuationLakhs, decideBotBid } from './botEngine';
 import {
   CommentaryEngine,
   countTotalUniqueDialogues,
@@ -289,8 +291,9 @@ test('AI valuation engine respects tactical styles: value desk rejects ₹10 Cr 
   };
 
   const star = SAMPLE_PLAYERS[0];
+  const aboveFairLakhs = Math.round(((star.fairMarketValueCr ?? 15) * 1.1) * 100);
   const state = createLiveState(star);
-  state.currentBidLakhs = 1000; // ₹10 Cr
+  state.currentBidLakhs = aboveFairLakhs;
   state.highestBidderTeamId = teams[2].id;
 
   const miserDecision = decideBotBid({
@@ -303,7 +306,8 @@ test('AI valuation engine respects tactical styles: value desk rejects ₹10 Cr 
   });
   assert.equal(miserDecision.shouldBid, false);
 
-  // Tactical late-clock table holds back early in timer when rng < 0.88
+  state.currentBidLakhs = 1000; // ₹10 Cr for late-clock check
+  // Tactical late-clock table holds back early in timer when rng < 0.78
   const panicEarly = decideBotBid({
     team: teams[1],
     auctionState: state,
@@ -540,7 +544,7 @@ test('Centralized team logo map resolves all 10 IPL franchises to local WebP ass
 test('IPL 2018-2026 CSV dataset covers all 300 players, official auction sets, realistic base prices, Fantasy Points, Fan Pulse & portraits', () => {
   assert.equal(SAMPLE_PLAYERS.length, 300);
 
-  const allowedBasePrices = new Set([30, 50, 75, 100, 150, 200]);
+  const allowedBasePrices = new Set([30, 40, 50, 75, 100, 125, 150, 200]);
   const countsBySet = new Map<string, number>();
 
   for (const player of SAMPLE_PLAYERS) {
@@ -579,6 +583,27 @@ test('Non-repeating mixed IPL auction sequence combines marquee roles and never 
   const secondRun = buildNonRepeatingAuctionSequence(SAMPLE_PLAYERS, [firstRun.sequenceHash]);
   assert.equal(secondRun.players.length, 300);
   assert.notEqual(secondRun.sequenceHash, firstRun.sequenceHash);
+});
+
+test('Display auction sets cover all 10 IPL buckets and drive marquee-first auction sequence', () => {
+  const counts = new Map<string, number>();
+  for (const player of SAMPLE_PLAYERS) {
+    const bucket = getDisplaySetCode(player);
+    assert.ok(DISPLAY_SET_ORDER.includes(bucket), `Unexpected display set ${bucket} for ${player.name}`);
+    counts.set(bucket, (counts.get(bucket) ?? 0) + 1);
+  }
+  for (const bucket of DISPLAY_SET_ORDER) {
+    assert.ok((counts.get(bucket) ?? 0) > 0, `Expected players in display set ${bucket}`);
+  }
+  const totalAssigned = Array.from(counts.values()).reduce((sum, n) => sum + n, 0);
+  assert.equal(totalAssigned, 300);
+
+  const run = buildNonRepeatingAuctionSequence(SAMPLE_PLAYERS, []);
+  const marquee1Count = counts.get('MARQUEE_1') ?? 0;
+  assert.ok(
+    run.players.slice(0, marquee1Count).every((p) => getDisplaySetCode(p) === 'MARQUEE_1'),
+    'Expected auction sequence to begin with Marquee Set 1 players',
+  );
 });
 
 test('Host stats visibility lock permits lobby edits and blocks changes once auction starts', () => {
@@ -767,7 +792,7 @@ test('Target bookmarking, hidden owner names, stepped bids, disabled skip/fast-f
           amountLakhs: activePlayer.basePriceLakhs + 123,
           actorUserId: host.id,
         }),
-      /Custom bids are disabled/i,
+      /Next valid bid/i,
     );
 
     // Valid stepped opening bid succeeds
@@ -1103,3 +1128,212 @@ test('Former-team RTM mapping locks stars to their authentic franchise and trade
   assert.equal(thirdPartnerBlocked.valid, false);
   assert.match(thirdPartnerBlocked.reason ?? '', /2 different teams/i);
 });
+
+test('Model-ready v2 dataset preserves 300 players, numeric Crores guardrails, null empty history, and RTM team', () => {
+  assert.equal(SAMPLE_PLAYERS.length, 300);
+  let nullHistoryCount = 0;
+  for (const p of SAMPLE_PLAYERS) {
+    assert.equal(typeof p.basePriceCr, 'number');
+    assert.equal(typeof p.fairMarketValueCr, 'number');
+    assert.equal(typeof p.minExpectedPriceCr, 'number');
+    assert.equal(typeof p.maxAiBidCapCr, 'number');
+    assert.ok(p.basePriceCr! > 0);
+    assert.ok(p.fairMarketValueCr! >= p.basePriceCr!);
+    assert.ok(p.minExpectedPriceCr! >= p.basePriceCr!);
+    assert.ok(p.maxAiBidCapCr! >= p.minExpectedPriceCr!);
+    assert.ok(p.isIndian === 0 || p.isIndian === 1);
+    assert.ok(p.isOverseas === 0 || p.isOverseas === 1);
+    assert.equal(p.isIndian! + p.isOverseas!, 1);
+    if (p.latestPriceCr === null) nullHistoryCount += 1;
+    assert.ok(p.latestPriceCr === null || typeof p.latestPriceCr === 'number');
+    assert.ok(p.avgAuctionPriceCrClean === null || typeof p.avgAuctionPriceCrClean === 'number');
+  }
+  assert.ok(nullHistoryCount > 0, 'Expected blank latest_price_cr rows to stay null, not 0');
+
+  const arshdeep = SAMPLE_PLAYERS.find((p) => p.name === 'Arshdeep Singh')!;
+  assert.equal(arshdeep.rtmUsed, 'Yes');
+  assert.equal(arshdeep.rtmTeam, 'PBKS');
+  assert.equal(arshdeep.rtmThreatFlag, 1);
+  assert.equal(getPlayerFormerTeamCode(arshdeep), 'PBKS');
+});
+
+test('Bot engine v2 enforces ceiling protection, purse reserve rule, overseas cap, and dropout tags', () => {
+  const teams = createInitialTeams(12000);
+  const bot = teams[1];
+  bot.ownerType = 'bot';
+  bot.botProfile = {
+    personality: 'taklu_uncle',
+    difficulty: 'hard',
+    thinkingDelayMs: 900,
+  };
+
+  const kohli = SAMPLE_PLAYERS.find((p) => p.name === 'Virat Kohli')!;
+  const arshdeep = SAMPLE_PLAYERS.find((p) => p.name === 'Arshdeep Singh')!;
+  const osPlayers = SAMPLE_PLAYERS.filter((p) => p.isOverseas === 1);
+
+  // Ceiling protection: valuation never exceeds maxAiBidCapCr (even for Price Inflator on hard difficulty)
+  const valLakhs = computeBotMaxValuationLakhs({
+    team: bot,
+    player: kohli,
+    purchases: [],
+    settings: DEFAULT_AUCTION_SETTINGS,
+    activeBiddersCount: 2,
+    currentBidLakhs: 1000,
+  });
+  assert.ok(valLakhs <= Math.round(kohli.maxAiBidCapCr! * 100));
+
+  // Refuses to bid above maxAiBidCapCr and emits Max Value Reached tag
+  const baseState: AuctionState = {
+    status: 'live',
+    phase: 'bidding',
+    currentPlayerIndex: 0,
+    currentPlayer: kohli,
+    currentBidLakhs: Math.round(kohli.maxAiBidCapCr! * 100),
+    highestBidderTeamId: teams[0].id,
+    highestBidderTeamCode: teams[0].code,
+    highestBidderName: 'Human',
+    bidCountOnCurrentPlayer: 10,
+    distinctBiddersOnCurrentPlayer: [teams[0].id],
+    phaseStartedAt: Date.now() - 1000,
+    deadlineAt: Date.now() + 8000,
+    remainingMsWhenPaused: null,
+    unsoldPlayerIds: [],
+    lastEventMessage: null,
+    sequenceId: 1,
+  };
+  const capped = decideBotBid({
+    team: bot,
+    auctionState: baseState,
+    settings: DEFAULT_AUCTION_SETTINGS,
+    purchases: [],
+    rng: () => 0.1,
+  });
+  assert.equal(capped.shouldBid, false);
+  assert.equal(capped.dropoutTag, 'Max Value Reached');
+
+  // Purse reserve rule blocks bid when remaining purse would dip below (slotsLeft - 1) * 0.5 Cr
+  const poorBot = { ...bot, purseLakhs: 1200 }; // 12 Cr left, 25 slots -> needs 12 Cr reserve for 24 slots
+  const lowPurse = decideBotBid({
+    team: poorBot,
+    auctionState: {
+      ...baseState,
+      currentPlayer: arshdeep,
+      currentBidLakhs: 200,
+    },
+    settings: DEFAULT_AUCTION_SETTINGS,
+    purchases: [],
+    rng: () => 0.1,
+  });
+  assert.equal(lowPurse.shouldBid, false);
+  assert.equal(lowPurse.dropoutTag, 'Budget Cap');
+
+  // Overseas cap emits Overseas Cap tag
+  const fullOsPurchases: PurchaseRecord[] = osPlayers.slice(0, 8).map((p, idx) => ({
+    id: `os_${idx}`,
+    roomId: 'r',
+    playerId: p.id,
+    player: p,
+    teamId: bot.id,
+    teamCode: bot.code,
+    teamName: bot.name,
+    priceLakhs: 100,
+    isBot: true,
+    purchasedAt: idx,
+  }));
+  const osBlocked = decideBotBid({
+    team: bot,
+    auctionState: {
+      ...baseState,
+      currentPlayer: osPlayers[8],
+      currentBidLakhs: 100,
+    },
+    settings: DEFAULT_AUCTION_SETTINGS,
+    purchases: fullOsPurchases,
+    rng: () => 0.1,
+  });
+  assert.equal(osBlocked.shouldBid, false);
+  assert.equal(osBlocked.dropoutTag, 'Overseas Cap');
+});
+
+test('Host purse lock, fresh reshuffle on startAuction, and safe room chat media validation', () => {
+  const host = { id: 'test_hall_host', username: 'HallHost', isGuest: true };
+  const room = auctionManager.createRoom({
+    user: host,
+    name: 'AuctionHall Test',
+    mode: 'solo',
+    privacy: 'private',
+    botCount: 9,
+  });
+
+  try {
+    // 1. Host cannot override startingPurseLakhs away from format preset
+    const afterMegaOverride = auctionManager.updateSettings(room.code, host.id, {
+      auctionFormat: 'mega',
+      startingPurseLakhs: 15000,
+    });
+    assert.equal(afterMegaOverride.settings.startingPurseLakhs, 12000);
+
+    const afterXiSwitch = auctionManager.updateSettings(room.code, host.id, {
+      auctionFormat: 'playing_xi',
+      startingPurseLakhs: 6000,
+    });
+    assert.equal(afterXiSwitch.settings.startingPurseLakhs, 9000);
+
+    const after16Switch = auctionManager.updateSettings(room.code, host.id, {
+      auctionFormat: 'squad_16',
+      startingPurseLakhs: 15000,
+    });
+    assert.equal(after16Switch.settings.startingPurseLakhs, 10000);
+
+    // 2. startAuction reshuffles player order away from initial lobby order
+    const preStartOrder = room.players.slice(0, 12).map((p) => p.id).join(',');
+    const preStartHash = room.sequenceHash;
+    auctionManager.startAuction(room.code, host.id);
+    const postStartOrder = room.players.slice(0, 12).map((p) => p.id).join(',');
+    assert.notEqual(
+      room.sequenceHash,
+      preStartHash,
+      'Expected sequenceHash to rotate on startAuction',
+    );
+    assert.notEqual(
+      postStartOrder,
+      preStartOrder,
+      'Expected opening draw sequence to reshuffle on startAuction',
+    );
+
+    // 3. Chat accepts text, emojis, HTTPS media URLs, and safe base64 GIFs
+    auctionManager.addChatMessage(room.code, host, { text: 'Let the bidding war begin! 🔥🔨' });
+    auctionManager.addChatMessage(room.code, host, {
+      mediaType: 'gif',
+      mediaUrl: 'https://media.example.com/gavel.gif',
+    });
+    const tinyGif = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    const afterChat = auctionManager.addChatMessage(room.code, host, {
+      text: 'SOLD!',
+      mediaType: 'gif',
+      mediaUrl: tinyGif,
+    });
+    assert.equal(afterChat.chatMessages?.length, 3);
+    assert.equal(afterChat.chatMessages?.[2].mediaType, 'gif');
+
+    // Reject empty messages, javascript: URLs, and SVG data URLs
+    assert.throws(() => auctionManager.addChatMessage(room.code, host, { text: '   ' }));
+    assert.throws(() =>
+      auctionManager.addChatMessage(room.code, host, {
+        mediaType: 'gif',
+        mediaUrl: 'javascript:alert(1)',
+      }),
+    );
+    assert.throws(() =>
+      auctionManager.addChatMessage(room.code, host, {
+        mediaType: 'image',
+        mediaUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+      }),
+    );
+  } finally {
+    const rooms = store.getRooms();
+    const idx = rooms.findIndex((r) => r.id === room.id);
+    if (idx >= 0) rooms.splice(idx, 1);
+  }
+});
+

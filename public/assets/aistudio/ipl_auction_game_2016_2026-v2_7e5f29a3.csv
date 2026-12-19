@@ -1,0 +1,301 @@
+player name,country,role,batting style,bowling-style,baseprice,auction_price_latest,team_2026_or_last_played,rtm_used,rtm_team,status_2016_2026,price_2016,price_2017,price_2018,price_2019,price_2020,price_2021,price_2022,price_2023,price_2024,price_2025,price_2026,avg_auction_price,avg_auction_price_cr,player_demand,position,t20_matches,t20_runs,t20_bat_avg,t20_strike_rate,t20_wickets,t20_economy,rating
+Virat Kohli,India,Batter,Right-hand,Right-arm,2 Cr,21.00 Cr,RCB,No,,Retained (2026),,,,,,,,,,21.00 Cr,21.00 Cr,21.00 Cr,21.0,Very High (Marquee),Opener,399,12886,41.4,134.2,9,8.2,97
+Rohit Sharma,India,Batter,Right-hand,Right-arm,2 Cr,16.30 Cr,MI,No,,Retained (2026),,,,,,,,,,16.30 Cr,16.30 Cr,16.30 Cr,16.3,Very High (Marquee),Opener,448,11830,30.9,134.8,29,7.8,97
+MS Dhoni,India,Wicket-keeper,Right-hand,Right-arm,2 Cr,4.00 Cr,CSK,No,,Retained (2026),,,,,,,,,,4.00 Cr,4.00 Cr,4.00 Cr,4.0,Very High (Marquee),Lower-order,391,7432,38.0,135.9,0,0.0,97
+Jasprit Bumrah,India,Bowler,Right-hand,Right-arm,2 Cr,18.00 Cr,MI,No,,Retained (2026),,,,,,,,,,18.00 Cr,18.00 Cr,18.00 Cr,18.0,Very High (Marquee),Lower-order,233,120,9.2,72.0,295,6.95,93
+Hardik Pandya,India,All-rounder,Right-hand,Right-arm,2 Cr,16.35 Cr,MI,No,,Retained (2026),,,,,,,,,,16.35 Cr,16.35 Cr,16.35 Cr,16.35,Very High (Marquee),Middle-order,275,5120,29.8,146.5,178,8.25,90
+Ravindra Jadeja,India,All-rounder,Left-hand,Left-arm,2 Cr,18.00 Cr,RR,No,,Traded (2026),,,,,,,,,,18.00 Cr,14.00 Cr,16.00 Cr,16.0,Very High (Marquee),Lower-order,330,3680,25.6,128.4,224,7.55,91
+Suryakumar Yadav,India,Batter,Right-hand,Right-arm,2 Cr,16.35 Cr,MI,No,,Auctioned (2018) | Retained (2026),,,3.20 Cr,,,,,,,16.35 Cr,16.35 Cr,11.97 Cr,11.97,Very High (Marquee),Middle-order,300,7850,34.5,152.3,6,8.5,97
+Rishabh Pant,India,Wicket-keeper,Left-hand,,2 Cr,27.00 Cr,LSG,No,,Auctioned (2016) | Retained (2026),1.90 Cr,,,,,,,,,27.00 Cr,27.00 Cr,18.63 Cr,18.63,Very High (Marquee),Middle-order,201,5100,32.1,146.8,0,0.0,92
+KL Rahul,India,Wicket-keeper,Right-hand,,2 Cr,14.00 Cr,DC,No,,Auctioned (2018) | Retained (2026),,,11.00 Cr,,,,,,,14.00 Cr,14.00 Cr,13.00 Cr,13.0,Very High (Marquee),Opener,225,7580,42.1,136.4,0,0.0,97
+Shreyas Iyer,India,Batter,Right-hand,Right-arm,2 Cr,26.75 Cr,PBKS,No,,Retained (2026),,,,,,,,,,26.75 Cr,26.75 Cr,26.75 Cr,26.75,Very High (Marquee),Middle-order,220,5850,33.4,133.5,2,8.8,92
+Shubman Gill,India,Batter,Right-hand,Right-arm,2 Cr,16.50 Cr,GT,No,,Auctioned (2018) | Retained (2026),,,1.80 Cr,,,,,,,16.50 Cr,16.50 Cr,11.60 Cr,11.6,High,Opener,150,4520,36.8,136.2,0,0.0,91
+Sanju Samson,India,Wicket-keeper,Right-hand,,2 Cr,18.00 Cr,CSK,No,,"Auctioned (2016,2018) | Traded (2026)",4.20 Cr,,8.00 Cr,,,,,,,18.00 Cr,18.00 Cr,12.05 Cr,12.05,Very High (Marquee),Opener,285,7050,29.8,137.1,0,0.0,94
+Yashasvi Jaiswal,India,Batter,Left-hand,Right-arm,2 Cr,18.00 Cr,RR,No,,Auctioned (2020) | Retained (2026),,,,,2.40 Cr,,,,,18.00 Cr,18.00 Cr,12.80 Cr,12.8,Very High (Marquee),Opener,105,3280,34.5,151.4,1,8.0,89
+Ruturaj Gaikwad,India,Batter,Right-hand,Right-arm,2 Cr,18.00 Cr,CSK,No,,Auctioned (2019) | Retained (2026),,,,20 L,,,,,,18.00 Cr,18.00 Cr,12.07 Cr,12.07,Very High (Marquee),Opener,135,4450,39.2,138.6,0,0.0,92
+Rinku Singh,India,Batter,Left-hand,Right-arm,2 Cr,13.00 Cr,KKR,No,,"Auctioned (2017,2018) | Retained (2026)",,10 L,80 L,,,,,,,13.00 Cr,13.00 Cr,6.72 Cr,6.72,High,Lower-order,140,2950,33.8,149.2,2,8.4,89
+Tilak Varma,India,Batter,Left-hand,Right-arm,2 Cr,8.00 Cr,MI,No,,Retained (2026),,,,,,,,,,8.00 Cr,8.00 Cr,8.00 Cr,8.0,High,Middle-order,95,2850,41.2,144.8,5,7.9,91
+Axar Patel,India,All-rounder,Left-hand,Left-arm,2 Cr,16.50 Cr,DC,No,,Retained (2026),,,,,,,,,,16.50 Cr,16.50 Cr,16.50 Cr,16.5,Very High (Marquee),Lower-order,255,2840,21.8,131.5,232,7.05,92
+Kuldeep Yadav,India,Bowler,Left-hand,Left-arm,2 Cr,13.25 Cr,DC,No,,Retained (2026),,,,,,,,,,13.25 Cr,13.25 Cr,13.25 Cr,13.25,Very High (Marquee),Lower-order,155,310,12.4,88.0,198,7.45,83
+Arshdeep Singh,India,Bowler,Left-hand,Left-arm,2 Cr,18.00 Cr,PBKS,Yes,PBKS,Auctioned (2019) | Retained (2026),,,,20 L,,,,,,18.00 Cr,18.00 Cr,12.07 Cr,12.07,Very High (Marquee),Lower-order,145,150,8.5,92.0,195,8.35,75
+Mohammed Shami,India,Bowler,Right-hand,Right-arm,2 Cr,10.00 Cr,LSG,No,,Traded (2026),,,,,,,,,,10.00 Cr,10.00 Cr,10.00 Cr,10.0,High,Lower-order,175,180,8.0,95.0,212,8.2,77
+Mohammed Siraj,India,Bowler,Right-hand,Right-arm,2 Cr,12.25 Cr,GT,No,,"Auctioned (2017,2018) | Retained (2026)",,2.60 Cr,2.60 Cr,,,,,,,12.25 Cr,12.25 Cr,7.42 Cr,7.42,High,Lower-order,140,160,7.8,86.0,168,8.45,72
+Yuzvendra Chahal,India,Bowler,Right-hand,Right-arm,2 Cr,18.00 Cr,PBKS,No,,Retained (2026),,,,,,,,,,18.00 Cr,18.00 Cr,18.00 Cr,18.0,Very High (Marquee),Lower-order,308,110,6.5,65.0,358,7.7,91
+Ravichandran Ashwin,India,All-rounder,Right-hand,Right-arm,2 Cr,9.75 Cr,CSK,No,,Auctioned (2018),,,7.60 Cr,,,,,,,9.75 Cr,,8.68 Cr,8.68,High,Lower-order,325,1250,14.5,114.2,310,7.08,90
+Bhuvneshwar Kumar,India,Bowler,Right-hand,Right-arm,2 Cr,10.75 Cr,RCB,No,,Retained (2026),,,,,,,,,,10.75 Cr,10.75 Cr,10.75 Cr,10.75,Very High (Marquee),Lower-order,285,420,9.8,96.5,305,7.28,92
+Ishan Kishan,India,Wicket-keeper,Left-hand,,2 Cr,11.25 Cr,SRH,No,,"Auctioned (2016,2018) | Retained (2026)",35 L,,6.20 Cr,,,,,,,11.25 Cr,11.25 Cr,7.26 Cr,7.26,High,Opener,190,4850,28.9,135.8,0,0.0,89
+Venkatesh Iyer,India,All-rounder,Left-hand,Right-arm,2 Cr,7.00 Cr,RCB,No,,Auctioned (2021) | Released (2026),,,,,,20 L,,,,7.00 Cr,7.00 Cr,4.73 Cr,4.73,Medium,Opener,115,2850,32.1,137.4,34,8.6,79
+Krunal Pandya,India,All-rounder,Left-hand,Left-arm,2 Cr,5.75 Cr,RCB,No,,"Auctioned (2016,2018) | Retained (2026)",2.00 Cr,,8.80 Cr,,,,,,,5.75 Cr,5.75 Cr,5.58 Cr,5.58,High,Lower-order,195,2680,23.4,133.2,145,7.32,87
+Devdutt Padikkal,India,Batter,Left-hand,Right-arm,2 Cr,20 L,RCB,No,,Auctioned (2019) | Retained (2026),,,,20 L,,,,,,20 L,20 L,20 L,0.2,Medium,Opener,130,3052,26.4,140.9,9,7.66,85
+Ravi Bishnoi,India,Bowler,Right-hand,Right-arm,2 Cr,7.20 Cr,RR,No,,Auctioned (2020) | Released (2026),,,,,2.00 Cr,,,,,7.20 Cr,7.20 Cr,5.47 Cr,5.47,Medium,Lower-order,135,120,7.5,85.0,152,7.48,79
+Shivam Dube,India,All-rounder,Left-hand,Right-arm,2 Cr,12.00 Cr,CSK,No,,"Auctioned (2019,2021) | Retained (2026)",,,,5.00 Cr,,4.40 Cr,,,,12.00 Cr,12.00 Cr,8.35 Cr,8.35,High,Middle-order,145,2980,29.5,147.8,48,8.7,80
+Abhishek Sharma,India,All-rounder,Left-hand,Left-arm,2 Cr,14.00 Cr,SRH,No,,Auctioned (2018) | Retained (2026),,,55 L,,,,,,,14.00 Cr,14.00 Cr,9.52 Cr,9.52,High,Opener,125,3150,28.2,158.4,38,7.85,84
+Nitish Kumar Reddy,India,All-rounder,Right-hand,Right-arm,2 Cr,6.00 Cr,SRH,No,,Retained (2026),,,,,,,,,,6.00 Cr,6.00 Cr,6.00 Cr,6.0,High,Middle-order,45,720,24.5,138.0,18,8.9,73
+Varun Chakravarthy,India,Bowler,Right-hand,Right-arm,2 Cr,12.00 Cr,KKR,No,,Retained (2026),,,,,,,,,,12.00 Cr,12.00 Cr,12.00 Cr,12.0,Very High (Marquee),Lower-order,105,85,6.2,70.0,138,7.22,80
+Harshit Rana,India,Bowler,Right-hand,Right-arm,2 Cr,4.00 Cr,KKR,No,,Retained (2026),,,,,,,,,,4.00 Cr,4.00 Cr,4.00 Cr,4.0,Medium,Lower-order,45,65,8.0,105.0,62,8.65,64
+Mayank Yadav,India,Bowler,Right-hand,Right-arm,2 Cr,11.00 Cr,LSG,No,,Retained (2026),,,,,,,,,,11.00 Cr,11.00 Cr,11.00 Cr,11.0,High,Lower-order,183,234,11.3,108.8,192,7.6,81
+Sai Sudharsan,India,Batter,Left-hand,Right-arm,2 Cr,8.50 Cr,GT,No,,Retained (2026),,,,,,,,,,8.50 Cr,8.50 Cr,8.50 Cr,8.5,High,Opener,50,1780,44.5,137.5,0,0.0,89
+Dhruv Jurel,India,Wicket-keeper,Right-hand,,2 Cr,14.00 Cr,RR,No,,Retained (2026),,,,,,,,,,14.00 Cr,14.00 Cr,14.00 Cr,14.0,Very High (Marquee),Lower-order,237,6352,30.3,138.2,0,0.0,92
+Riyan Parag,India,All-rounder,Right-hand,Right-arm,2 Cr,14.00 Cr,RR,No,,Auctioned (2019) | Retained (2026),,,,20 L,,,,,,14.00 Cr,14.00 Cr,9.40 Cr,9.4,High,Middle-order,185,2089,20.0,137.3,162,8.05,83
+Rajat Patidar,India,Batter,Right-hand,Right-arm,2 Cr,11.00 Cr,RCB,No,,Auctioned (2021) | Retained (2026),,,,,,20 L,,,,11.00 Cr,11.00 Cr,7.40 Cr,7.4,High,Middle-order,173,4834,29.6,129.8,5,8.82,88
+Prabhsimran Singh,India,Wicket-keeper,Right-hand,,40 Lakh,4.00 Cr,PBKS,No,,"Auctioned (2019,2020) | Retained (2026)",,,,4.80 Cr,55 L,,,,,4.00 Cr,4.00 Cr,3.34 Cr,3.34,Medium,Opener,64,1007,21.6,128.9,0,0.0,78
+Shashank Singh,India,Batter,Right-hand,Right-arm,30 Lakh,5.50 Cr,PBKS,No,,"Auctioned (2017,2019) | Retained (2026)",,10 L,,30 L,,,,,,5.50 Cr,5.50 Cr,2.85 Cr,2.85,Medium,Lower-order,46,1176,27.1,132.8,1,8.05,80
+Deepak Chahar,India,Bowler,Right-hand,Right-arm,2 Cr,9.25 Cr,MI,No,,"Auctioned (2016,2018) | Retained (2026)",10 L,,80 L,,,,,,,9.25 Cr,9.25 Cr,4.85 Cr,4.85,Medium,Lower-order,145,180,10.5,118.0,165,7.78,78
+T Natarajan,India,Bowler,Left-hand,Left-arm,2 Cr,10.75 Cr,DC,No,,"Auctioned (2017,2018) | Retained (2026)",,3.00 Cr,40 L,,,,,,,10.75 Cr,10.75 Cr,6.22 Cr,6.22,High,Lower-order,95,35,5.5,70.0,115,8.55,68
+Khaleel Ahmed,India,Bowler,Right-hand,Left-arm,2 Cr,4.80 Cr,CSK,No,,Retained (2026),,,,,,,,,,4.80 Cr,4.80 Cr,4.80 Cr,4.8,Medium,Lower-order,105,45,6.0,80.0,132,8.52,69
+Shardul Thakur,India,All-rounder,Right-hand,Right-arm,2 Cr,,MI,No,,Traded (2026),,,,,,,,,,2.00 Cr,2.00 Cr,2.00 Cr,2.0,High,Lower-order,228,2935,22.2,128.5,168,7.44,87
+Avesh Khan,India,Bowler,Right-hand,Right-arm,2 Cr,9.75 Cr,LSG,No,,Auctioned (2018) | Retained (2026),,,70 L,,,,,,,9.75 Cr,9.75 Cr,6.73 Cr,6.73,High,Lower-order,164,464,10.7,93.8,191,7.49,82
+Washington Sundar,India,All-rounder,Left-hand,Right-arm,2 Cr,3.20 Cr,GT,No,,Retained (2026),,,,,,,,,,3.20 Cr,3.20 Cr,3.20 Cr,3.2,High,Lower-order,212,3292,25.2,133.3,174,7.31,89
+Harshal Patel,India,Bowler,Right-hand,Right-arm,2 Cr,8.00 Cr,SRH,No,,Auctioned (2018) | Retained (2026),,,20 L,,,,,,,8.00 Cr,8.00 Cr,5.40 Cr,5.4,Medium,Lower-order,195,480,12.2,122.0,242,8.38,78
+Jitesh Sharma,India,Wicket-keeper,Right-hand,,1 Cr,11.00 Cr,RCB,No,,Auctioned (2016) | Retained (2026),10 L,,,,,,,,,11.00 Cr,11.00 Cr,7.37 Cr,7.37,High,Lower-order,145,2862,22.5,122.3,0,0.0,81
+Rahul Tripathi,India,Batter,Right-hand,Right-arm,75 Lakh,75 L,KKR,No,,"Auctioned (2018,2020)",,,3.40 Cr,,60 L,,,,,75 L,,1.58 Cr,1.58,Medium,Middle-order,95,2223,27.8,135.3,7,8.47,83
+Prithvi Shaw,India,Batter,Right-hand,Right-arm,75 Lakh,75 L,DC,No,,Auctioned (2018),,,1.20 Cr,,,,,,,75 L,,97 L,0.97,Low,Opener,47,880,22.2,132.9,1,8.46,78
+Deepak Hooda,India,All-rounder,Right-hand,Right-arm,75 Lakh,1.70 Cr,CSK,No,,"Auctioned (2016,2018,2020)",4.20 Cr,,3.60 Cr,,50 L,,,,,1.70 Cr,,2.50 Cr,2.5,Medium,Middle-order,50,770,22.7,133.4,33,7.15,80
+Sarfaraz Khan,India,Batter,Right-hand,Right-arm,75 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Medium,Middle-order,94,1977,25.3,123.2,11,7.9,80
+Navdeep Saini,India,Bowler,Right-hand,Right-arm,75 Lakh,3.00 Cr,RCB,No,,"Auctioned (2017,2018)",,10 L,3.00 Cr,,,,,,,3.00 Cr,,2.03 Cr,2.03,Medium,Lower-order,100,164,6.4,87.1,114,8.09,72
+Akash Deep,India,Bowler,Right-hand,Right-arm,1 Cr,8.00 Cr,LSG,No,,Released (2026),,,,,,,,,,8.00 Cr,8.00 Cr,8.00 Cr,8.0,High,Lower-order,117,326,10.7,92.5,108,7.01,81
+Rahul Chahar,India,Bowler,Right-hand,Right-arm,1 Cr,3.20 Cr,SRH,No,,"Auctioned (2017,2018) | Released (2026)",,10 L,1.90 Cr,,,,,,,3.20 Cr,3.20 Cr,2.10 Cr,2.1,Medium,Lower-order,141,284,6.6,106.1,130,7.92,75
+Tushar Deshpande,India,Bowler,Left-hand,Right-arm,1 Cr,6.50 Cr,RR,No,,Auctioned (2020) | Retained (2026),,,,,20 L,,,,,6.50 Cr,6.50 Cr,4.40 Cr,4.4,Medium,Lower-order,154,283,10.9,94.2,151,8.17,74
+Mukesh Kumar,India,Bowler,Right-hand,Right-arm,2 Cr,8.00 Cr,DC,Yes,DC,Retained (2026),,,,,,,,,,8.00 Cr,8.00 Cr,8.00 Cr,8.0,High,Lower-order,138,173,8.5,78.8,177,8.63,71
+Yash Dayal,India,Bowler,Right-hand,Left-arm,50 Lakh,5.00 Cr,RCB,No,,Retained (2026),,,,,,,,,,5.00 Cr,5.00 Cr,5.00 Cr,5.0,Medium,Lower-order,55,25,5.5,75.0,62,8.95,62
+Mahipal Lomror,India,All-rounder,Left-hand,Left-arm,50 Lakh,1.70 Cr,GT,No,,"Auctioned (2016,2018) | Released (2026)",10 L,,20 L,,,,,,,1.70 Cr,1.70 Cr,93 L,0.93,Low,Lower-order,77,1094,19.5,143.1,64,7.77,79
+Nehal Wadhera,India,Batter,Left-hand,Right-arm,30 Lakh,4.20 Cr,PBKS,No,,Retained (2026),,,,,,,,,,4.20 Cr,4.20 Cr,4.20 Cr,4.2,Medium,Middle-order,54,1165,23.2,119.2,1,7.84,77
+Vaibhav Sooryavanshi,India,Batter,Left-hand,Left-arm,30 Lakh,,,No,,Retained (2026),,,,,,,,,,,,,,Low,Opener,41,759,23.6,129.4,5,8.79,78
+Ayush Badoni,India,Batter,Right-hand,Right-arm,30 Lakh,4.00 Cr,LSG,No,,Retained (2026),,,,,,,,,,4.00 Cr,4.00 Cr,4.00 Cr,4.0,Medium,Lower-order,62,1487,27.4,126.2,1,8.6,80
+Abishek Porel,India,Wicket-keeper,Left-hand,,40 Lakh,4.00 Cr,DC,No,,Retained (2026),,,,,,,,,,4.00 Cr,4.00 Cr,4.00 Cr,4.0,Medium,Opener,48,716,20.5,127.8,0,0.0,76
+Shikhar Dhawan,India,Batter,Left-hand,Right-arm,2 Cr,8.25 Cr,PBKS,No,,Auctioned (2018),,,5.20 Cr,,,,,,,8.25 Cr,,6.72 Cr,6.72,Very High (Marquee),Opener,329,9797,33.0,125.4,4,8.5,97
+Dinesh Karthik,India,Wicket-keeper,Right-hand,Right-arm,2 Cr,5.50 Cr,RCB,No,,"Auctioned (2016,2018)",2.30 Cr,,7.40 Cr,,,,,,,5.50 Cr,,5.07 Cr,5.07,Very High (Marquee),Lower-order,401,7407,26.8,136.9,0,0.0,93
+Wriddhiman Saha,India,Wicket-keeper,Right-hand,,1 Cr,1.90 Cr,GT,No,,"Auctioned (2018,2019)",,,5.00 Cr,1.20 Cr,,,,,,1.90 Cr,,2.70 Cr,2.7,Medium,Opener,90,1586,23.8,125.3,0,0.0,79
+Ajinkya Rahane,India,Batter,Right-hand,Right-arm,1.5 Cr,1.50 Cr,KKR,No,,Auctioned (2018) | Retained (2026),,,4.00 Cr,,,,,,,1.50 Cr,1.50 Cr,2.33 Cr,2.33,Medium,Opener,116,2950,27.2,123.9,11,8.09,83
+Manish Pandey,India,Batter,Right-hand,Right-arm,75 Lakh,75 L,KKR,No,,Auctioned (2018) | Retained (2026),,,11.00 Cr,,,,,,,75 L,75 L,4.17 Cr,4.17,Medium,Middle-order,82,2061,26.7,119.1,5,8.83,81
+Mayank Agarwal,India,Batter,Right-hand,,1 Cr,1.00 Cr,PBKS,No,,Auctioned (2018),,,1.00 Cr,,,,,,,1.00 Cr,,1.00 Cr,1.0,Medium,Opener,115,2175,22.3,130.7,5,8.47,81
+Pat Cummins,Australia,Bowler,Right-hand,Right-arm,2 Cr,18.00 Cr,SRH,No,,"Auctioned (2018,2020) | Retained (2026)",,,5.40 Cr,,15.50 Cr,,,,,18.00 Cr,18.00 Cr,14.22 Cr,14.22,Very High (Marquee),Lower-order,155,1050,14.8,132.5,178,8.15,76
+Travis Head,Australia,Batter,Left-hand,Right-arm,2 Cr,14.00 Cr,SRH,No,,Auctioned (2016) | Retained (2026),50 L,,,,,,,,,14.00 Cr,14.00 Cr,9.50 Cr,9.5,High,Opener,135,3680,31.2,152.8,22,8.4,89
+Mitchell Starc,Australia,Bowler,Left-hand,Left-arm,2 Cr,11.75 Cr,DC,No,,Auctioned (2018) | Retained (2026),,,9.40 Cr,,,,,,,11.75 Cr,11.75 Cr,10.97 Cr,10.97,High,Lower-order,145,450,11.2,102.0,205,7.85,79
+Josh Hazlewood,Australia,Bowler,Left-hand,Right-arm,2 Cr,12.50 Cr,RCB,No,,Auctioned (2020) | Retained (2026),,,,,2.00 Cr,,,,,12.50 Cr,12.50 Cr,9.00 Cr,9.0,High,Lower-order,115,95,8.5,78.0,148,7.35,80
+Glenn Maxwell,Australia,All-rounder,Right-hand,Right-arm,2 Cr,4.20 Cr,PBKS,No,,"Auctioned (2018,2020,2021) | Released (2026)",,,9.00 Cr,,10.75 Cr,14.25 Cr,,,,4.20 Cr,4.20 Cr,8.48 Cr,8.48,Very High (Marquee),Middle-order,445,9950,27.6,154.2,165,7.85,95
+Mitchell Marsh,Australia,All-rounder,Right-hand,Right-arm,2 Cr,3.40 Cr,LSG,No,,"Auctioned (2016,2020) | Retained (2026)",4.80 Cr,,,,2.00 Cr,,,,,3.40 Cr,3.40 Cr,3.40 Cr,3.4,Medium,Middle-order,180,4150,28.8,136.4,88,8.3,83
+Marcus Stoinis,Australia,All-rounder,Right-hand,Right-arm,2 Cr,11.00 Cr,PBKS,No,,"Auctioned (2016,2018,2020) | Retained (2026)",55 L,,6.20 Cr,,4.80 Cr,,,,,11.00 Cr,11.00 Cr,6.71 Cr,6.71,High,Middle-order,290,6120,29.4,138.2,128,8.55,87
+David Warner,Australia,Batter,Left-hand,Right-arm,2 Cr,6.25 Cr,DC,No,,Retained/Sold (Pre-2026),,,,,,,,,,6.25 Cr,,6.25 Cr,6.25,Very High (Marquee),Opener,390,12550,36.9,140.4,1,9.0,97
+Cameron Green,Australia,All-rounder,Right-hand,Right-arm,2 Cr,25.20 Cr,KKR,No,,Retained/Sold (Pre-2026),,,,,,,,,,25.20 Cr,,25.20 Cr,25.2,Very High (Marquee),Middle-order,75,1480,28.5,143.2,48,8.45,78
+Jake Fraser-McGurk,Australia,Batter,Right-hand,Right-arm,2 Cr,9.00 Cr,DC,Yes,DC,Released (2026),,,,,,,,,,9.00 Cr,9.00 Cr,9.00 Cr,9.0,High,Opener,232,5056,26.7,127.9,6,8.25,88
+Steve Smith,Australia,Batter,Right-hand,Right-arm,2 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Medium,Middle-order,182,3754,22.2,140.2,6,8.44,85
+Tim David,Australia,Batter,Right-hand,Right-arm,2 Cr,3.00 Cr,RCB,No,,Retained (2026),,,,,,,,,,3.00 Cr,3.00 Cr,3.00 Cr,3.0,Very High (Marquee),Lower-order,245,4850,30.8,160.2,12,8.9,93
+Adam Zampa,Australia,Bowler,Right-hand,Right-arm,2 Cr,2.40 Cr,SRH,No,,Auctioned (2016) | Released (2026),30 L,,,,,,,,,2.40 Cr,2.40 Cr,1.70 Cr,1.7,High,Lower-order,265,290,9.5,92.0,325,7.42,91
+Spencer Johnson,Australia,Bowler,Left-hand,Left-arm,1.5 Cr,2.80 Cr,KKR,No,,Retained/Sold (Pre-2026),,,,,,,,,,2.80 Cr,,2.80 Cr,2.8,Medium,Lower-order,86,139,6.8,103.9,98,8.36,69
+Nathan Ellis,Australia,Bowler,Right-hand,Right-arm,1.25 Cr,,,No,,Retained (2026),,,,,,,,,,,,,,Low,Lower-order,154,231,6.8,114.4,133,8.03,74
+Matthew Short,Australia,All-rounder,Right-hand,Right-arm,1.5 Cr,1.50 Cr,CSK,No,,Retained/Sold (Pre-2026),,,,,,,,,,1.50 Cr,,1.50 Cr,1.5,Low,Opener,140,2153,20.9,141.8,94,8.53,79
+Riley Meredith,Australia,Bowler,Right-hand,Right-arm,1.5 Cr,8.00 Cr,PBKS,No,,Auctioned (2021),,,,,,8.00 Cr,,,,8.00 Cr,,8.00 Cr,8.0,High,Lower-order,128,391,9.6,86.0,118,7.05,81
+Jhye Richardson,Australia,Bowler,Right-hand,Right-arm,1.5 Cr,14.00 Cr,PBKS,No,,Auctioned (2021),,,,,,14.00 Cr,,,,14.00 Cr,,14.00 Cr,14.0,Very High (Marquee),Lower-order,99,293,9.0,117.7,117,8.67,67
+Jos Buttler,England,Wicket-keeper,Right-hand,,2 Cr,15.75 Cr,GT,No,,"Auctioned (2016,2018) | Retained (2026)",3.80 Cr,,4.40 Cr,,,,,,,15.75 Cr,15.75 Cr,9.93 Cr,9.93,Very High (Marquee),Opener,335,9850,35.4,145.2,0,0.0,97
+Ben Stokes,England,All-rounder,Left-hand,Right-arm,2 Cr,16.25 Cr,CSK,No,,Retained/Sold (Pre-2026),,,,,,,,,,16.25 Cr,,16.25 Cr,16.25,Very High (Marquee),Middle-order,165,3250,25.8,132.4,92,8.35,81
+Liam Livingstone,England,All-rounder,Right-hand,Right-arm,2 Cr,13.00 Cr,SRH,No,,"Auctioned (2019,2021)",,,,50 L,,75 L,,,,13.00 Cr,,4.75 Cr,4.75,High,Middle-order,275,6450,28.2,146.5,112,8.1,89
+Jofra Archer,England,Bowler,Right-hand,Right-arm,2 Cr,12.50 Cr,RR,No,,Auctioned (2018) | Retained (2026),,,7.20 Cr,,,,,,,12.50 Cr,12.50 Cr,10.73 Cr,10.73,High,Lower-order,150,620,13.5,125.0,195,7.75,80
+Phil Salt,England,Wicket-keeper,Right-hand,,2 Cr,11.50 Cr,RCB,No,,Retained (2026),,,,,,,,,,11.50 Cr,11.50 Cr,11.50 Cr,11.5,Very High (Marquee),Opener,240,6120,27.8,154.8,0,0.0,93
+Sam Curran,England,All-rounder,Left-hand,Left-arm,2 Cr,2.40 Cr,RR,No,,"Auctioned (2019,2020) | Traded (2026)",,,,7.20 Cr,5.50 Cr,,,,,2.40 Cr,2.40 Cr,4.38 Cr,4.38,High,Middle-order,255,3780,24.2,134.8,248,8.45,87
+Harry Brook,England,Batter,Right-hand,Right-arm,2 Cr,6.25 Cr,DC,No,,Retained/Sold (Pre-2026),,,,,,,,,,6.25 Cr,,6.25 Cr,6.25,High,Middle-order,140,3420,32.5,148.2,4,8.8,89
+Jonny Bairstow,England,Wicket-keeper,Right-hand,,1 Cr,2.20 Cr,SRH,No,,Auctioned (2019),,,,2.20 Cr,,,,,,2.20 Cr,,2.20 Cr,2.2,High,Opener,215,5120,30.4,139.2,0,0.0,91
+Moeen Ali,England,All-rounder,Left-hand,Right-arm,2 Cr,2.00 Cr,KKR,No,,"Auctioned (2018,2021)",,,1.70 Cr,,,7.00 Cr,,,,2.00 Cr,,3.57 Cr,3.57,Very High (Marquee),Middle-order,365,6950,24.8,141.5,235,7.65,94
+Will Jacks,England,All-rounder,Right-hand,Right-arm,2 Cr,5.25 Cr,MI,No,,Retained (2026),,,,,,,,,,5.25 Cr,5.25 Cr,5.25 Cr,5.25,High,Opener,185,4850,29.2,158.4,58,7.75,87
+Gus Atkinson,England,Bowler,Right-hand,Right-arm,2 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Medium,Lower-order,146,393,9.6,88.6,167,7.61,79
+Ben Duckett,England,Batter,Left-hand,,2 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,High,Opener,227,4171,22.9,138.4,0,0.0,86
+Mark Wood,England,Bowler,Right-hand,Right-arm,2 Cr,1.50 Cr,CSK,No,,Auctioned (2018),,,1.50 Cr,,,,,,,1.50 Cr,,1.50 Cr,1.5,High,Lower-order,232,656,7.7,80.3,213,7.24,86
+Tymal Mills,England,Bowler,Right-hand,Left-arm,2 Cr,,,No,,Auctioned (2017),,12.00 Cr,,,,,,,,,,12.00 Cr,12.0,Very High (Marquee),Lower-order,164,275,12.1,83.4,196,8.75,72
+Dan Lawrence,England,All-rounder,Right-hand,Right-arm,2 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,High,Middle-order,191,2377,22.5,127.5,122,7.3,86
+Heinrich Klaasen,South Africa,Wicket-keeper,Right-hand,Right-arm,2 Cr,23.00 Cr,SRH,No,,Auctioned (2019) | Retained (2026),,,,50 L,,,,,,23.00 Cr,23.00 Cr,15.50 Cr,15.5,Very High (Marquee),Middle-order,215,4850,34.2,152.8,0,0.0,93
+Tristan Stubbs,South Africa,Wicket-keeper,Right-hand,Right-arm,2 Cr,10.00 Cr,DC,No,,Retained (2026),,,,,,,,,,10.00 Cr,10.00 Cr,10.00 Cr,10.0,High,Middle-order,105,2350,31.8,154.2,14,8.4,87
+Kagiso Rabada,South Africa,Bowler,Left-hand,Right-arm,2 Cr,10.75 Cr,GT,No,,"Auctioned (2017,2018) | Retained (2026)",,5.00 Cr,4.20 Cr,,,,,,,10.75 Cr,10.75 Cr,7.67 Cr,7.67,High,Lower-order,215,480,10.5,108.0,278,8.05,83
+David Miller,South Africa,Batter,Left-hand,Right-arm,2 Cr,2.00 Cr,DC,No,,"Auctioned (2018,2020) | Released (2026)",,,3.00 Cr,,75 L,,,,,2.00 Cr,2.00 Cr,1.94 Cr,1.94,Very High (Marquee),Middle-order,495,10650,34.8,139.2,0,0.0,97
+Anrich Nortje,South Africa,Bowler,Right-hand,Right-arm,2 Cr,2.00 Cr,LSG,No,,Auctioned (2019),,,,20 L,,,,,,2.00 Cr,,1.10 Cr,1.1,Low,Lower-order,125,110,7.8,95.0,158,8.12,74
+Faf du Plessis,South Africa,Batter,Right-hand,Right-arm,2 Cr,2.00 Cr,DC,No,,Auctioned (2018) | Released (2026),,,1.60 Cr,,,,,,,2.00 Cr,2.00 Cr,1.87 Cr,1.87,Very High (Marquee),Opener,395,10850,32.4,135.8,4,8.5,97
+Quinton de Kock,South Africa,Wicket-keeper,Left-hand,,1 Cr,3.60 Cr,KKR,No,,Auctioned (2018),,,2.80 Cr,,,,,,,3.60 Cr,,3.20 Cr,3.2,Very High (Marquee),Opener,365,10450,32.1,138.4,0,0.0,97
+Aiden Markram,South Africa,Batter,Right-hand,Right-arm,2 Cr,2.00 Cr,LSG,No,,Retained (2026),,,,,,,,,,2.00 Cr,2.00 Cr,2.00 Cr,2.0,High,Middle-order,165,3950,30.8,132.5,48,7.65,88
+Marco Jansen,South Africa,All-rounder,Right-hand,Left-arm,1.25 Cr,7.00 Cr,PBKS,No,,Auctioned (2021) | Retained (2026),,,,,,20 L,,,,7.00 Cr,7.00 Cr,4.73 Cr,4.73,Medium,Middle-order,95,780,17.5,131.2,112,8.25,77
+Gerald Coetzee,South Africa,Bowler,Right-hand,Right-arm,1.25 Cr,2.40 Cr,GT,No,,Released (2026),,,,,,,,,,2.40 Cr,2.40 Cr,2.40 Cr,2.4,Medium,Lower-order,76,192,6.9,96.8,84,7.35,76
+Dewald Brevis,South Africa,Batter,Right-hand,Right-arm,75 Lakh,,,No,,Retained (2026),,,,,,,,,,,,,,Medium,Middle-order,89,2301,28.8,133.9,9,7.71,83
+Tabraiz Shamsi,South Africa,Bowler,Right-hand,Left-arm,1 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Lower-order,86,142,12.5,92.1,92,8.23,69
+Wiaan Mulder,South Africa,All-rounder,Right-hand,Right-arm,1 Cr,,,No,,Released (2026),,,,,,,,,,,,,,Low,Middle-order,101,1128,20.1,144.0,77,8.05,79
+Nicholas Pooran,West Indies,Wicket-keeper,Left-hand,Right-arm,2 Cr,21.00 Cr,LSG,No,,Retained (2026),,,,,,,,,,21.00 Cr,21.00 Cr,21.00 Cr,21.0,Very High (Marquee),Middle-order,365,8150,28.4,150.2,0,0.0,96
+Andre Russell,West Indies,All-rounder,Right-hand,Right-arm,2 Cr,12.00 Cr,KKR,No,,Released (2026),,,,,,,,,,12.00 Cr,12.00 Cr,12.00 Cr,12.0,Very High (Marquee),Lower-order,525,8850,27.1,169.4,465,8.75,97
+Sunil Narine,West Indies,All-rounder,Left-hand,Right-arm,2 Cr,12.00 Cr,KKR,No,,Retained (2026),,,,,,,,,,12.00 Cr,12.00 Cr,12.00 Cr,12.0,Very High (Marquee),Opener,525,4250,16.8,149.2,565,6.12,97
+Shimron Hetmyer,West Indies,Batter,Left-hand,,2 Cr,11.00 Cr,RR,No,,"Auctioned (2019,2020) | Retained (2026)",,,,4.20 Cr,7.75 Cr,,,,,11.00 Cr,11.00 Cr,8.49 Cr,8.49,High,Middle-order,245,4680,26.8,139.5,0,0.0,89
+Rovman Powell,West Indies,Batter,Right-hand,Right-arm,1.5 Cr,1.50 Cr,KKR,No,,Auctioned (2017) | Retained (2026),,30 L,,,,,,,,1.50 Cr,1.50 Cr,1.10 Cr,1.1,Medium,Middle-order,156,2926,22.5,123.2,0,0.0,82
+Alzarri Joseph,West Indies,Bowler,Right-hand,Right-arm,2 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Medium,Lower-order,235,650,10.2,115.1,249,8.39,79
+Romario Shepherd,West Indies,All-rounder,Right-hand,Right-arm,1.5 Cr,,,No,,Retained (2026),,,,,,,,,,,,,,Medium,Lower-order,146,1991,18.6,141.7,93,7.9,81
+Shamar Joseph,West Indies,Bowler,Left-hand,Right-arm,75 Lakh,75 L,LSG,Yes,LSG,Released (2026),,,,,,,,,,75 L,75 L,75 L,0.75,Low,Lower-order,46,107,10.2,112.3,47,7.74,70
+Kyle Mayers,West Indies,All-rounder,Left-hand,Right-arm,1.25 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Medium,Opener,153,2332,23.3,142.6,99,7.45,85
+Roston Chase,West Indies,All-rounder,Right-hand,Right-arm,1.25 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Medium,Middle-order,111,1542,24.2,141.4,64,7.99,80
+Trent Boult,New Zealand,Bowler,Right-hand,Left-arm,2 Cr,12.50 Cr,MI,No,,"Auctioned (2017,2018) | Retained (2026)",,5.00 Cr,2.20 Cr,,,,,,,12.50 Cr,12.50 Cr,8.05 Cr,8.05,High,Lower-order,240,220,8.2,92.0,278,7.85,85
+Devon Conway,New Zealand,Wicket-keeper,Left-hand,Right-arm,2 Cr,6.25 Cr,CSK,No,,Retained/Sold (Pre-2026),,,,,,,,,,6.25 Cr,,6.25 Cr,6.25,Very High (Marquee),Opener,195,5980,41.2,130.5,0,0.0,95
+Rachin Ravindra,New Zealand,All-rounder,Left-hand,Left-arm,1.5 Cr,4.00 Cr,CSK,Yes,CSK,Retained/Sold (Pre-2026),,,,,,,,,,4.00 Cr,,4.00 Cr,4.0,Medium,Opener,65,1350,26.8,134.5,32,7.65,80
+Kane Williamson,New Zealand,Batter,Right-hand,Right-arm,2 Cr,2.00 Cr,GT,No,,Auctioned (2018),,,3.00 Cr,,,,,,,2.00 Cr,,2.50 Cr,2.5,Very High (Marquee),Middle-order,275,6950,32.1,121.8,22,7.9,93
+Lockie Ferguson,New Zealand,Bowler,Right-hand,Right-arm,2 Cr,2.00 Cr,PBKS,No,,"Auctioned (2017,2019) | Retained (2026)",,50 L,,1.60 Cr,,,,,,2.00 Cr,2.00 Cr,1.52 Cr,1.52,Medium,Lower-order,185,160,7.5,98.0,215,7.82,81
+Mitchell Santner,New Zealand,All-rounder,Left-hand,Left-arm,2 Cr,50 L,CSK,No,,Auctioned (2018),,,50 L,,,,,,,50 L,,50 L,0.5,High,Lower-order,210,1850,19.2,121.5,208,6.95,88
+Daryl Mitchell,New Zealand,All-rounder,Right-hand,Right-arm,2 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Medium,Middle-order,195,4150,29.5,134.2,42,8.4,82
+Glenn Phillips,New Zealand,All-rounder,Right-hand,Right-arm,2 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,High,Middle-order,255,6120,31.8,142.8,62,7.45,90
+Matt Henry,New Zealand,Bowler,Right-hand,Right-arm,1.5 Cr,,,No,,Auctioned (2017),,50 L,,,,,,,,,,50 L,0.5,Medium,Lower-order,105,138,11.8,88.3,132,7.28,80
+Finn Allen,New Zealand,Wicket-keeper,Right-hand,,1 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Opener,87,1506,23.3,125.5,0,0.0,79
+Rashid Khan,Afghanistan,Bowler,Right-hand,Right-arm,2 Cr,18.00 Cr,GT,No,,Retained (2026),,,,,,,,,,18.00 Cr,18.00 Cr,18.00 Cr,18.0,Very High (Marquee),Lower-order,455,2450,14.2,146.5,625,6.52,97
+Noor Ahmad,Afghanistan,Bowler,Right-hand,Left-arm,2 Cr,10.00 Cr,CSK,No,,Retained (2026),,,,,,,,,,10.00 Cr,10.00 Cr,10.00 Cr,10.0,High,Lower-order,115,120,7.5,95.0,138,7.25,80
+Rahmanullah Gurbaz,Afghanistan,Wicket-keeper,Right-hand,,1.5 Cr,2.00 Cr,KKR,No,,Retained/Sold (Pre-2026),,,,,,,,,,2.00 Cr,,2.00 Cr,2.0,High,Opener,195,4680,26.5,147.8,0,0.0,89
+Fazalhaq Farooqi,Afghanistan,Bowler,Right-hand,Left-arm,1 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Lower-order,120,134,6.4,82.5,133,8.27,72
+Azmatullah Omarzai,Afghanistan,All-rounder,Right-hand,Right-arm,1.5 Cr,,,No,,Retained (2026),,,,,,,,,,,,,,Low,Middle-order,76,1068,21.1,129.7,68,8.38,76
+Mohammad Nabi,Afghanistan,All-rounder,Right-hand,Right-arm,1.5 Cr,1.00 Cr,SRH,No,,"Auctioned (2017,2018)",,30 L,1.00 Cr,,,,,,,1.00 Cr,,77 L,0.77,Medium,Lower-order,120,1399,19.2,127.7,93,7.72,80
+Matheesha Pathirana,Sri Lanka,Bowler,Right-hand,Right-arm,2 Cr,18.00 Cr,KKR,No,,Released (2026),,,,,,,,,,18.00 Cr,18.00 Cr,18.00 Cr,18.0,Very High (Marquee),Lower-order,75,40,5.0,75.0,108,7.85,73
+Wanindu Hasaranga,Sri Lanka,All-rounder,Right-hand,Right-arm,2 Cr,5.25 Cr,RR,No,,Retained/Sold (Pre-2026),,,,,,,,,,5.25 Cr,,5.25 Cr,5.25,Very High (Marquee),Lower-order,205,2150,18.5,134.2,285,6.92,92
+Maheesh Theekshana,Sri Lanka,Bowler,Right-hand,Right-arm,2 Cr,4.40 Cr,RR,No,,Retained/Sold (Pre-2026),,,,,,,,,,4.40 Cr,,4.40 Cr,4.4,High,Lower-order,165,280,10.2,92.0,185,6.85,87
+Nuwan Thushara,Sri Lanka,Bowler,Right-hand,Right-arm,75 Lakh,,,No,,Retained (2026),,,,,,,,,,,,,,Low,Lower-order,47,101,6.3,91.1,42,8.63,63
+Eshan Malinga,Sri Lanka,Bowler,Right-hand,Right-arm,30 Lakh,,,No,,Retained (2026),,,,,,,,,,,,,,Low,Lower-order,23,65,12.5,79.3,28,8.97,62
+Mustafizur Rahman,Bangladesh,Bowler,Left-hand,Left-arm,2 Cr,9.20 Cr,KKR,No,,"Auctioned (2016,2018,2021)",1.40 Cr,,2.20 Cr,,,1.00 Cr,,,,9.20 Cr,,3.45 Cr,3.45,Very High (Marquee),Lower-order,275,180,7.2,85.0,335,7.38,92
+Shakib Al Hasan,Bangladesh,All-rounder,Left-hand,Left-arm,1 Cr,3.20 Cr,KKR,No,,"Auctioned (2018,2021)",,,2.00 Cr,,,3.20 Cr,,,,3.20 Cr,,2.80 Cr,2.8,Very High (Marquee),Lower-order,445,7450,21.8,124.2,492,6.82,97
+Nahid Rana,Bangladesh,Bowler,Right-hand,Right-arm,75 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Lower-order,48,115,11.6,108.5,57,7.28,75
+Gautam Gambhir,India,Batter,Left-hand,,2 Cr,2.80 Cr,DC,No,,Auctioned (2018),,,2.80 Cr,,,,,,,2.80 Cr,,2.80 Cr,2.8,High,Opener,251,6402,28.9,121.8,0,0.0,90
+Yuvraj Singh,India,All-rounder,Left-hand,Left-arm,1 Cr,1.00 Cr,MI,No,,"Auctioned (2016,2018,2019)",7.00 Cr,,2.00 Cr,1.00 Cr,,,,,,1.00 Cr,,2.75 Cr,2.75,High,Middle-order,231,4857,25.4,128.9,80,7.38,87
+Suresh Raina,India,All-rounder,Left-hand,Right-arm,2 Cr,11.00 Cr,CSK,No,,Retained/Sold (Pre-2026),,,,,,,,,,11.00 Cr,,11.00 Cr,11.0,Very High (Marquee),Middle-order,336,8654,32.2,137.4,54,7.25,93
+Harbhajan Singh,India,Bowler,Right-hand,Right-arm,2 Cr,2.00 Cr,KKR,No,,"Auctioned (2018,2021)",,,2.00 Cr,,,2.00 Cr,,,,2.00 Cr,,2.00 Cr,2.0,High,Lower-order,268,1365,12.8,124.5,235,6.88,91
+Ambati Rayudu,India,Batter,Right-hand,Right-arm,2 Cr,6.75 Cr,CSK,No,,Auctioned (2018),,,2.20 Cr,,,,,,,6.75 Cr,,4.47 Cr,4.47,High,Middle-order,281,6028,27.6,127.8,0,0.0,90
+Murali Vijay,India,Batter,Right-hand,Right-arm,2 Cr,2.00 Cr,CSK,No,,Auctioned (2018),,,2.00 Cr,,,,,,,2.00 Cr,,2.00 Cr,2.0,High,Opener,219,5000,27.1,140.9,6,8.15,89
+Robin Uthappa,India,Wicket-keeper,Right-hand,Right-arm,2 Cr,2.00 Cr,CSK,No,,"Auctioned (2018,2020)",,,6.40 Cr,,3.00 Cr,,,,,2.00 Cr,,3.80 Cr,3.8,Very High (Marquee),Opener,291,7272,28.0,133.4,0,0.0,93
+Yusuf Pathan,India,All-rounder,Right-hand,Right-arm,1 Cr,1.90 Cr,SRH,No,,Auctioned (2018),,,1.90 Cr,,,,,,,1.90 Cr,,1.90 Cr,1.9,Medium,Lower-order,133,1746,19.9,125.4,95,7.45,82
+Amit Mishra,India,Bowler,Right-hand,Right-arm,1 Cr,4.00 Cr,DC,No,,"Auctioned (2016,2018)",10 L,,4.00 Cr,,,,,,,4.00 Cr,,2.70 Cr,2.7,High,Lower-order,259,640,10.5,92.0,285,7.18,91
+Piyush Chawla,India,Bowler,Left-hand,Right-arm,1 Cr,2.40 Cr,MI,No,,"Auctioned (2018,2020,2021)",,,4.20 Cr,,6.75 Cr,2.40 Cr,,,,2.40 Cr,,3.94 Cr,3.94,High,Lower-order,298,1020,11.8,112.0,319,7.55,91
+Umesh Yadav,India,Bowler,Right-hand,Right-arm,2 Cr,1.00 Cr,DC,No,,"Auctioned (2018,2021)",,,4.20 Cr,,,1.00 Cr,,,,1.00 Cr,,2.07 Cr,2.07,Medium,Lower-order,189,250,8.5,98.0,192,8.42,75
+Ishant Sharma,India,Bowler,Right-hand,Right-arm,1.5 Cr,1.10 Cr,DC,No,,"Auctioned (2016,2019) | Retained (2026)",3.80 Cr,,,1.10 Cr,,,,,,1.10 Cr,1.10 Cr,1.77 Cr,1.77,Low,Lower-order,165,95,7.2,82.0,138,8.15,74
+Parthiv Patel,India,Wicket-keeper,Left-hand,,1 Cr,1.70 Cr,RCB,No,,Auctioned (2018),,,1.70 Cr,,,,,,,1.70 Cr,,1.70 Cr,1.7,Medium,Opener,129,2442,24.1,130.1,0,0.0,82
+Kedar Jadhav,India,All-rounder,Right-hand,Right-arm,2 Cr,2.00 Cr,SRH,No,,"Auctioned (2018,2021)",,,7.80 Cr,,,2.00 Cr,,,,2.00 Cr,,3.93 Cr,3.93,Medium,Middle-order,172,3197,24.2,131.1,157,7.82,85
+Stuart Binny,India,All-rounder,Right-hand,Right-arm,50 Lakh,50 L,RR,No,,"Auctioned (2016,2018)",2.00 Cr,,50 L,,,,,,,50 L,,1.00 Cr,1.0,Low,Middle-order,69,1033,20.1,133.0,55,8.31,75
+Dhawal Kulkarni,India,Bowler,Right-hand,Right-arm,75 Lakh,75 L,RR,No,,"Auctioned (2016,2018)",2.00 Cr,,75 L,,,,,,,75 L,,1.17 Cr,1.17,Low,Lower-order,80,209,10.4,87.4,75,8.36,67
+Mohit Sharma,India,Bowler,Right-hand,Right-arm,50 Lakh,2.20 Cr,DC,No,,"Auctioned (2016,2018,2019,2020) | Released (2026)",6.50 Cr,,2.40 Cr,5.00 Cr,50 L,,,,,2.20 Cr,2.20 Cr,3.13 Cr,3.13,Medium,Lower-order,79,185,12.0,80.7,70,8.42,66
+Vinay Kumar,India,Bowler,Right-hand,Right-arm,1 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Lower-order,124,385,12.6,80.9,150,8.1,74
+Sandeep Sharma,India,Bowler,Right-hand,Right-arm,1 Cr,4.00 Cr,RR,No,,Auctioned (2018) | Retained (2026),,,3.00 Cr,,,,,,,4.00 Cr,4.00 Cr,3.67 Cr,3.67,Medium,Lower-order,180,110,8.0,85.0,198,7.65,81
+Siddarth Kaul,India,Bowler,Right-hand,Right-arm,1 Cr,3.80 Cr,SRH,No,,Auctioned (2018),,,3.80 Cr,,,,,,,3.80 Cr,,3.80 Cr,3.8,Medium,Lower-order,82,252,11.5,109.2,79,8.09,70
+Jaydev Unadkat,India,Bowler,Right-hand,Left-arm,1 Cr,3.00 Cr,RR,No,,"Auctioned (2016,2017,2018,2019,2020) | Retained (2026)",1.60 Cr,30 L,11.50 Cr,8.40 Cr,3.00 Cr,,,,,3.00 Cr,3.00 Cr,4.40 Cr,4.4,Medium,Lower-order,185,290,10.2,105.0,215,8.1,79
+Naman Ojha,India,Wicket-keeper,Right-hand,,75 Lakh,1.40 Cr,DC,No,,Auctioned (2018),,,1.40 Cr,,,,,,,1.40 Cr,,1.40 Cr,1.4,Low,Middle-order,48,1039,26.0,124.2,0,0.0,79
+Manoj Tiwary,India,Batter,Right-hand,Right-arm,50 Lakh,1.00 Cr,PBKS,No,,"Auctioned (2017,2018)",,50 L,1.00 Cr,,,,,,,1.00 Cr,,83 L,0.83,Medium,Middle-order,51,1159,26.6,128.5,8,8.86,80
+Karun Nair,India,Batter,Right-hand,Right-arm,50 Lakh,50 L,DC,No,,"Auctioned (2016,2018,2021) | Retained (2026)",4.00 Cr,,5.60 Cr,,,50 L,,,,50 L,50 L,2.22 Cr,2.22,Medium,Middle-order,94,2270,25.8,131.4,10,7.7,82
+Shreevats Goswami,India,Wicket-keeper,Left-hand,,30 Lakh,1.00 Cr,SRH,No,,Auctioned (2018),,,1.00 Cr,,,,,,,1.00 Cr,,1.00 Cr,1.0,Low,Opener,24,397,20.6,132.9,0,0.0,76
+Pawan Negi,India,All-rounder,Left-hand,Left-arm,50 Lakh,50 L,KKR,No,,"Auctioned (2016,2017,2018,2021)",8.50 Cr,1.00 Cr,1.00 Cr,,,50 L,,,,50 L,,2.30 Cr,2.3,Medium,Lower-order,104,1809,23.0,128.3,88,7.51,82
+Barinder Sran,India,Bowler,Left-hand,Left-arm,50 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Lower-order,95,127,8.5,88.5,87,8.82,64
+Pragyan Ojha,India,Bowler,Left-hand,Left-arm,50 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Lower-order,81,179,8.7,106.4,102,8.52,67
+Shane Watson,Australia,All-rounder,Right-hand,Right-arm,2 Cr,4.00 Cr,CSK,No,,"Auctioned (2016,2018)",9.50 Cr,,4.00 Cr,,,,,,,4.00 Cr,,5.83 Cr,5.83,Very High (Marquee),Opener,343,8821,29.8,138.4,216,7.92,95
+Chris Lynn,Australia,Batter,Right-hand,Right-arm,2 Cr,2.00 Cr,MI,No,,"Auctioned (2018,2020)",,,9.60 Cr,,2.00 Cr,,,,,2.00 Cr,,4.53 Cr,4.53,High,Opener,172,4366,26.8,130.3,0,0.0,86
+Aaron Finch,Australia,Batter,Right-hand,Left-arm,2 Cr,4.40 Cr,RCB,No,,"Auctioned (2016,2018,2020)",1.00 Cr,,6.20 Cr,,4.40 Cr,,,,,4.40 Cr,,4.00 Cr,4.0,Very High (Marquee),Opener,387,11458,33.9,138.3,12,8.3,97
+Shaun Marsh,Australia,Batter,Left-hand,,1.5 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,High,Opener,136,3854,30.8,122.7,10,7.71,86
+Andrew Tye,Australia,Bowler,Right-hand,Right-arm,1.5 Cr,1.00 Cr,RR,No,,"Auctioned (2016,2018,2020)",50 L,,7.20 Cr,,1.00 Cr,,,,,1.00 Cr,,2.42 Cr,2.42,Medium,Lower-order,129,132,10.1,104.5,136,8.54,70
+Mitchell Johnson,Australia,Bowler,Left-hand,Left-arm,2 Cr,2.00 Cr,KKR,No,,"Auctioned (2017,2018)",,2.00 Cr,2.00 Cr,,,,,,,2.00 Cr,,2.00 Cr,2.0,Medium,Lower-order,171,284,9.2,94.0,216,8.38,76
+Mitchell McClenaghan,New Zealand,Bowler,Left-hand,Left-arm,1 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Lower-order,100,293,6.8,117.9,97,8.57,67
+D'Arcy Short,Australia,All-rounder,Left-hand,Left-arm,1.5 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Opener,78,1440,26.4,137.9,45,8.45,77
+Nathan Coulter-Nile,Australia,Bowler,Right-hand,Right-arm,2 Cr,5.00 Cr,MI,No,,"Auctioned (2017,2018,2020,2021)",,3.50 Cr,2.20 Cr,,8.00 Cr,5.00 Cr,,,,5.00 Cr,,4.74 Cr,4.74,Medium,Lower-order,132,173,6.2,85.4,158,7.28,81
+Ben Cutting,Australia,All-rounder,Right-hand,Right-arm,1.5 Cr,75 L,KKR,No,,"Auctioned (2016,2018,2021)",50 L,,2.20 Cr,,,75 L,,,,75 L,,1.05 Cr,1.05,Low,Lower-order,76,980,23.4,123.0,43,8.01,77
+Dan Christian,Australia,All-rounder,Right-hand,Right-arm,1.5 Cr,4.80 Cr,RCB,No,,Auctioned (2021),,,,,,4.80 Cr,,,,4.80 Cr,,4.80 Cr,4.8,Medium,Lower-order,152,2787,24.6,127.8,87,8.3,80
+AB de Villiers,South Africa,Wicket-keeper,Right-hand,Right-arm,2 Cr,11.00 Cr,RCB,No,,Retained/Sold (Pre-2026),,,,,,,,,,11.00 Cr,,11.00 Cr,11.0,Very High (Marquee),Middle-order,340,9424,37.2,150.1,0,0.0,97
+Imran Tahir,South Africa,Bowler,Right-hand,Right-arm,1 Cr,1.00 Cr,CSK,No,,Auctioned (2018),,,1.00 Cr,,,,,,,1.00 Cr,,1.00 Cr,1.0,Very High (Marquee),Lower-order,415,290,8.2,95.0,525,6.95,97
+Dale Steyn,South Africa,Bowler,Right-hand,Right-arm,2 Cr,2.00 Cr,RCB,No,,"Auctioned (2016,2020)",2.30 Cr,,,,2.00 Cr,,,,,2.00 Cr,,2.10 Cr,2.1,High,Lower-order,228,280,9.0,102.0,263,6.95,91
+Chris Morris,South Africa,All-rounder,Right-hand,Right-arm,2 Cr,16.25 Cr,RR,No,,Retained/Sold (Pre-2026),,,,,,,,,,16.25 Cr,,16.25 Cr,16.25,Very High (Marquee),Lower-order,236,4364,24.9,140.8,133,7.4,89
+JP Duminy,South Africa,All-rounder,Left-hand,Right-arm,1 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Middle-order,153,2063,18.7,134.1,122,8.38,79
+Hashim Amla,South Africa,Batter,Right-hand,Right-arm,1.5 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Medium,Opener,113,2607,28.7,124.4,1,8.71,83
+Chris Gayle,West Indies,Batter,Left-hand,Right-arm,2 Cr,2.00 Cr,RCB,No,,Retained/Sold (Pre-2026),,,,,,,,,,2.00 Cr,,2.00 Cr,2.0,Very High (Marquee),Opener,463,14562,36.2,144.8,83,7.55,97
+Kieron Pollard,West Indies,All-rounder,Right-hand,Right-arm,2 Cr,5.40 Cr,MI,No,,Auctioned (2018),,,5.40 Cr,,,,,,,5.40 Cr,,5.40 Cr,5.4,Very High (Marquee),Middle-order,685,13350,31.4,150.6,326,8.2,97
+Dwayne Bravo,West Indies,All-rounder,Right-hand,Right-arm,2 Cr,4.40 Cr,CSK,No,,Auctioned (2018),,,6.40 Cr,,,,,,,4.40 Cr,,5.40 Cr,5.4,Very High (Marquee),Middle-order,582,6970,22.8,125.9,631,8.26,93
+Evin Lewis,West Indies,Batter,Left-hand,,1.5 Cr,3.80 Cr,MI,No,,Auctioned (2018),,,3.80 Cr,,,,,,,3.80 Cr,,3.80 Cr,3.8,Medium,Opener,119,2857,27.5,121.4,11,7.57,83
+Carlos Brathwaite,West Indies,All-rounder,Right-hand,Right-arm,1 Cr,5.00 Cr,KKR,No,,"Auctioned (2016,2018,2019)",4.20 Cr,,2.00 Cr,5.00 Cr,,,,,,5.00 Cr,,4.05 Cr,4.05,Medium,Lower-order,93,1264,23.8,126.2,57,8.57,75
+Samuel Badree,West Indies,Bowler,Right-hand,Right-arm,1 Cr,,,No,,Auctioned (2016),50 L,,,,,,,,,,,50 L,0.5,Medium,Lower-order,150,360,9.2,108.7,166,7.24,82
+Alex Hales,England,Batter,Right-hand,Right-arm,1.5 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Medium,Opener,96,2093,24.5,132.7,11,8.6,81
+Jason Roy,England,Batter,Right-hand,Right-arm,1.5 Cr,1.50 Cr,DC,No,,"Auctioned (2017,2018,2020)",,1.00 Cr,1.50 Cr,,1.50 Cr,,,,,1.50 Cr,,1.38 Cr,1.38,Medium,Opener,112,2140,23.0,131.2,11,8.31,81
+Liam Plunkett,England,Bowler,Right-hand,Right-arm,1.5 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Lower-order,85,141,6.9,87.0,88,8.13,70
+Tom Curran,England,All-rounder,Right-hand,Right-arm,1.5 Cr,5.25 Cr,DC,No,,"Auctioned (2020,2021)",,,,,1.00 Cr,5.25 Cr,,,,5.25 Cr,,3.83 Cr,3.83,Medium,Lower-order,85,1270,23.2,131.9,54,7.98,78
+Chris Woakes,England,All-rounder,Right-hand,Right-arm,2 Cr,1.50 Cr,DC,No,,"Auctioned (2017,2018,2020)",,4.20 Cr,7.40 Cr,,1.50 Cr,,,,,1.50 Cr,,3.65 Cr,3.65,Medium,Lower-order,192,2315,18.3,134.0,122,7.96,82
+Sam Billings,England,Wicket-keeper,Right-hand,,1 Cr,2.00 Cr,DC,No,,"Auctioned (2016,2018,2021)",30 L,,1.00 Cr,,,2.00 Cr,,,,2.00 Cr,,1.32 Cr,1.32,Medium,Middle-order,101,2239,26.1,137.4,0,0.0,83
+Joe Denly,England,All-rounder,Right-hand,Right-arm,1 Cr,1.00 Cr,KKR,No,,Auctioned (2019),,,,1.00 Cr,,,,,,1.00 Cr,,1.00 Cr,1.0,Medium,Middle-order,124,1710,20.4,140.8,89,8.04,80
+Brendon McCullum,New Zealand,Wicket-keeper,Right-hand,Right-arm,2 Cr,3.60 Cr,RCB,No,,Auctioned (2018),,,3.60 Cr,,,,,,,3.60 Cr,,3.60 Cr,3.6,Very High (Marquee),Opener,370,9922,29.9,136.5,0,0.0,97
+Corey Anderson,New Zealand,All-rounder,Left-hand,Left-arm,2 Cr,,,No,,Auctioned (2017),,1.00 Cr,,,,,,,,,,1.00 Cr,1.0,Medium,Middle-order,198,3019,21.2,136.3,179,8.48,83
+Colin Munro,New Zealand,All-rounder,Left-hand,Right-arm,1.5 Cr,1.90 Cr,DC,No,,"Auctioned (2016,2018)",30 L,,1.90 Cr,,,,,,,1.90 Cr,,1.37 Cr,1.37,Medium,Opener,147,2030,22.2,141.0,130,7.84,83
+Colin de Grandhomme,New Zealand,All-rounder,Right-hand,Right-arm,1.5 Cr,2.20 Cr,RCB,No,,Auctioned (2018),,,2.20 Cr,,,,,,,2.20 Cr,,2.20 Cr,2.2,Medium,Middle-order,117,1618,18.6,123.8,66,7.52,80
+Tim Southee,New Zealand,Bowler,Right-hand,Right-arm,1.5 Cr,1.00 Cr,RCB,No,,"Auctioned (2016,2018)",2.50 Cr,,1.00 Cr,,,,,,,1.00 Cr,,1.50 Cr,1.5,Low,Lower-order,123,323,7.2,88.5,105,8.55,68
+Martin Guptill,New Zealand,Batter,Right-hand,Right-arm,1 Cr,1.00 Cr,SRH,No,,"Auctioned (2017,2019)",,50 L,,1.00 Cr,,,,,,1.00 Cr,,83 L,0.83,Medium,Opener,103,2404,29.9,128.2,2,7.7,84
+Lasith Malinga,Sri Lanka,Bowler,Right-hand,Right-arm,2 Cr,2.00 Cr,MI,No,,Auctioned (2019),,,,2.00 Cr,,,,,,2.00 Cr,,2.00 Cr,2.0,Very High (Marquee),Lower-order,295,135,6.8,85.0,390,7.07,96
+Mujeeb Ur Rahman,Afghanistan,Bowler,Right-hand,Right-arm,1.5 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Lower-order,126,401,8.6,116.2,150,7.56,79
+Sandeep Lamichhane,Nepal,Bowler,Right-hand,Right-arm,50 Lakh,20 L,DC,No,,Auctioned (2018),,,20 L,,,,,,,20 L,,20 L,0.2,Low,Lower-order,95,228,10.9,91.7,81,7.42,75
+KS Bharat,India,Wicket-keeper,Right-hand,,50 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Medium,Middle-order,89,1682,25.1,124.0,0,0.0,80
+Hanuma Vihari,India,Batter,Right-hand,Right-arm,50 Lakh,2.00 Cr,DC,No,,Auctioned (2019),,,,2.00 Cr,,,,,,2.00 Cr,,2.00 Cr,2.0,Medium,Middle-order,72,2022,30.6,130.5,10,9.18,83
+Ricky Bhui,India,Wicket-keeper,Right-hand,Right-arm,30 Lakh,20 L,SRH,No,,Auctioned (2018),,,20 L,,,,,,,20 L,,20 L,0.2,Low,Middle-order,51,900,24.0,127.3,0,0.0,78
+Shaik Rasheed,India,Batter,Right-hand,Right-arm,30 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Opener,25,586,27.8,126.3,11,7.81,79
+Tanmay Agarwal,India,Batter,Left-hand,Right-arm,30 Lakh,20 L,SRH,No,,"Auctioned (2017,2018)",,10 L,20 L,,,,,,,20 L,,17 L,0.17,Low,Opener,25,581,29.2,118.1,2,8.33,79
+Rahul Buddhi,India,Batter,Left-hand,Right-arm,30 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Middle-order,33,662,26.2,127.5,3,8.93,79
+CV Milind,India,Bowler,Left-hand,Left-arm,30 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Lower-order,30,74,10.5,102.9,35,7.18,74
+Shahrukh Khan,India,Batter,Right-hand,Right-arm,40 Lakh,4.00 Cr,GT,No,,Auctioned (2021) | Retained (2026),,,,,,5.25 Cr,,,,4.00 Cr,4.00 Cr,4.42 Cr,4.42,Medium,Lower-order,85,1450,23.5,142.8,4,8.6,81
+Vijay Shankar,India,All-rounder,Right-hand,Right-arm,50 Lakh,1.20 Cr,CSK,No,,"Auctioned (2016,2018)",35 L,,3.20 Cr,,,,,,,1.20 Cr,,1.58 Cr,1.58,Low,Middle-order,145,2580,26.8,129.5,42,8.55,78
+Sai Kishore,India,Bowler,Left-hand,Left-arm,75 Lakh,2.00 Cr,GT,Yes,GT,Retained (2026),,,,,,,,,,2.00 Cr,2.00 Cr,2.00 Cr,2.0,Medium,Lower-order,68,180,12.5,112.0,78,6.95,79
+Narayan Jagadeesan,India,Wicket-keeper,Right-hand,,30 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Opener,55,1212,24.8,126.2,0,0.0,79
+Murugan Ashwin,India,Bowler,Right-hand,Right-arm,30 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Lower-order,37,106,9.4,108.1,39,8.84,62
+Baba Indrajith,India,Wicket-keeper,Right-hand,Right-arm,30 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Middle-order,33,749,27.7,126.2,0,0.0,79
+Krishnappa Gowtham,India,All-rounder,Right-hand,Right-arm,50 Lakh,9.25 Cr,CSK,No,,"Auctioned (2017,2018,2021)",,2.00 Cr,6.20 Cr,,,9.25 Cr,,,,9.25 Cr,,6.67 Cr,6.67,High,Lower-order,83,1161,21.8,123.0,76,8.05,77
+Shreyas Gopal,India,Bowler,Right-hand,Right-arm,30 Lakh,20 L,RR,No,,Auctioned (2018) | Retained (2026),,,20 L,,,,,,,20 L,20 L,20 L,0.2,Low,Lower-order,38,40,8.4,83.2,48,7.94,68
+Vyshak Vijaykumar,India,Bowler,Right-hand,Right-arm,30 Lakh,1.80 Cr,PBKS,No,,Retained (2026),,,,,,,,,,1.80 Cr,1.80 Cr,1.80 Cr,1.8,Low,Lower-order,27,27,8.2,100.7,26,8.43,63
+Vidwath Kaverappa,India,Bowler,Right-hand,Right-arm,30 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Lower-order,45,92,12.9,101.7,53,8.82,62
+Abhinav Manohar,India,Batter,Right-hand,Right-arm,30 Lakh,3.20 Cr,SRH,No,,Released (2026),,,,,,,,,,3.20 Cr,3.20 Cr,3.20 Cr,3.2,Medium,Middle-order,50,1246,27.5,137.5,5,7.69,81
+Sachin Baby,India,Batter,Left-hand,Right-arm,30 Lakh,20 L,RCB,No,,"Auctioned (2016,2018,2021) | Released (2026)",10 L,,20 L,,,20 L,,,,20 L,20 L,18 L,0.18,Medium,Middle-order,63,1496,27.6,126.4,11,9.15,81
+Vishnu Vinod,India,Wicket-keeper,Right-hand,,30 Lakh,95 L,PBKS,No,,Auctioned (2021) | Retained (2026),,,,,,20 L,,,,95 L,95 L,70 L,0.7,Medium,Middle-order,52,1307,29.0,125.1,0,0.0,81
+Basil Thampi,India,Bowler,Right-hand,Right-arm,30 Lakh,95 L,SRH,No,,"Auctioned (2017,2018)",,85 L,95 L,,,,,,,95 L,,92 L,0.92,Low,Lower-order,68,74,8.4,80.3,81,8.02,70
+Mohammed Azharuddeen,India,Wicket-keeper,Right-hand,,30 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Medium,Opener,56,1486,29.0,128.9,0,0.0,81
+KM Asif,India,Bowler,Right-hand,Right-arm,30 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Lower-order,30,66,11.6,78.6,36,8.86,62
+Tanush Kotian,India,All-rounder,Right-hand,Right-arm,30 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Lower-order,39,592,23.9,119.9,22,7.26,79
+Shams Mulani,India,All-rounder,Left-hand,Left-arm,30 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Lower-order,66,1137,23.0,136.9,55,8.3,77
+Atharva Taide,India,Batter,Left-hand,Left-arm,30 Lakh,30 L,SRH,No,,Released (2026),,,,,,,,,,30 L,30 L,30 L,0.3,Low,Opener,53,977,21.1,122.1,2,7.51,77
+Darshan Nalkande,India,Bowler,Right-hand,Right-arm,30 Lakh,30 L,PBKS,No,,Auctioned (2019) | Released (2026),,,,30 L,,,,,,30 L,30 L,30 L,0.3,Low,Lower-order,62,66,9.6,104.1,63,8.81,63
+Suyash Prabhudessai,India,Batter,Right-hand,Right-arm,30 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Middle-order,49,919,22.9,135.1,8,8.95,79
+Chetan Sakariya,India,Bowler,Left-hand,Left-arm,50 Lakh,1.20 Cr,RR,No,,Auctioned (2021),,,,,,1.20 Cr,,,,1.20 Cr,,1.20 Cr,1.2,Low,Lower-order,103,165,10.1,92.1,128,7.38,78
+Sheldon Jackson,India,Wicket-keeper,Right-hand,,30 Lakh,20 L,KKR,No,,Auctioned (2021),,,,,,20 L,,,,20 L,,20 L,0.2,Low,Middle-order,33,584,20.5,126.3,0,0.0,76
+Urvil Patel,India,Wicket-keeper,Right-hand,,30 Lakh,,,No,,Retained (2026),,,,,,,,,,,,,,Medium,Opener,40,933,29.1,125.3,0,0.0,80
+Arzan Nagwaswalla,India,Bowler,Right-hand,Left-arm,30 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Lower-order,59,188,7.0,99.7,68,8.22,68
+Atit Sheth,India,All-rounder,Right-hand,Right-arm,30 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Lower-order,21,301,24.7,130.5,14,7.2,79
+Lalit Yadav,India,All-rounder,Right-hand,Right-arm,30 Lakh,20 L,DC,No,,Auctioned (2020),,,,,20 L,,,,,20 L,,20 L,0.2,Low,Lower-order,38,462,18.6,119.4,30,7.61,76
+Suyash Sharma,India,Bowler,Right-hand,Right-arm,30 Lakh,2.60 Cr,RCB,No,,Retained (2026),,,,,,,,,,2.60 Cr,2.60 Cr,2.60 Cr,2.6,Medium,Lower-order,41,89,12.7,107.3,40,8.81,62
+Himmat Singh,India,Batter,Right-hand,Right-arm,30 Lakh,65 L,RCB,No,,Auctioned (2019) | Retained (2026),,,,65 L,,,,,,65 L,65 L,65 L,0.65,Low,Middle-order,39,832,22.9,124.0,3,8.76,77
+Yash Dhull,India,Batter,Right-hand,Right-arm,30 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Opener,45,954,26.2,130.9,10,8.05,79
+Mandeep Singh,India,Batter,Right-hand,Right-arm,50 Lakh,1.40 Cr,RCB,No,,Auctioned (2018),,,1.40 Cr,,,,,,,1.40 Cr,,1.40 Cr,1.4,Low,Middle-order,60,1093,22.6,137.3,0,0.0,79
+Harpreet Brar,India,All-rounder,Left-hand,Left-arm,30 Lakh,1.50 Cr,PBKS,No,,Auctioned (2019) | Retained (2026),,,,20 L,,,,,,1.50 Cr,1.50 Cr,1.07 Cr,1.07,Low,Lower-order,47,721,23.6,137.1,34,8.59,74
+Ramandeep Singh,India,All-rounder,Right-hand,Right-arm,30 Lakh,4.00 Cr,KKR,No,,Retained (2026),,,,,,,,,,4.00 Cr,4.00 Cr,4.00 Cr,4.0,Medium,Lower-order,48,835,23.8,139.8,29,7.94,77
+Gurkeerat Singh Mann,India,All-rounder,Right-hand,Right-arm,50 Lakh,50 L,RCB,No,,"Auctioned (2018,2019)",,,75 L,50 L,,,,,,50 L,,58 L,0.58,Low,Middle-order,88,1226,18.1,135.8,66,7.75,79
+Anmolpreet Singh,India,Batter,Right-hand,Right-arm,30 Lakh,80 L,MI,No,,Auctioned (2019),,,,80 L,,,,,,80 L,,80 L,0.8,Low,Opener,25,562,29.7,119.3,0,0.0,79
+Rahul Tewatia,India,All-rounder,Left-hand,Right-arm,75 Lakh,4.00 Cr,GT,No,,"Auctioned (2017,2018) | Retained (2026)",,25 L,3.00 Cr,,,,,,,4.00 Cr,4.00 Cr,2.81 Cr,2.81,Medium,Lower-order,145,1950,24.5,135.8,78,7.75,82
+Nishant Sindhu,India,All-rounder,Left-hand,Left-arm,30 Lakh,30 L,GT,No,,Retained (2026),,,,,,,,,,30 L,30 L,30 L,0.3,Low,Middle-order,20,234,17.5,129.5,13,7.18,77
+Sumit Kumar,India,All-rounder,Right-hand,Right-arm,30 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Lower-order,30,302,17.9,127.9,24,7.41,77
+Anshul Kamboj,India,Bowler,Right-hand,Right-arm,30 Lakh,,,No,,Retained (2026),,,,,,,,,,,,,,Low,Lower-order,68,68,8.8,92.9,61,8.74,63
+Nitish Rana,India,All-rounder,Left-hand,Right-arm,1.5 Cr,4.20 Cr,DC,No,,Auctioned (2018) | Traded (2026),,,3.40 Cr,,,,,,,4.20 Cr,4.20 Cr,3.93 Cr,3.93,Medium,Middle-order,185,4450,27.8,135.4,34,8.15,82
+Sameer Rizvi,India,Batter,Right-hand,Right-arm,30 Lakh,95 L,DC,No,,Retained (2026),,,,,,,,,,95 L,95 L,95 L,0.95,Low,Middle-order,33,579,20.7,127.9,0,0.0,76
+Shivam Mavi,India,Bowler,Right-hand,Right-arm,75 Lakh,3.00 Cr,KKR,No,,Auctioned (2018),,,3.00 Cr,,,,,,,3.00 Cr,,3.00 Cr,3.0,Medium,Lower-order,66,188,9.0,108.6,63,7.64,72
+Priyam Garg,India,Batter,Right-hand,Right-arm,30 Lakh,1.90 Cr,SRH,No,,Auctioned (2020),,,,,1.90 Cr,,,,,1.90 Cr,,1.90 Cr,1.9,Low,Middle-order,49,982,25.2,131.6,2,8.06,79
+Upendra Yadav,India,Wicket-keeper,Right-hand,,30 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Middle-order,30,522,20.2,128.8,0,0.0,76
+Josh Inglis,Australia,Wicket-keeper,Right-hand,,2 Cr,8.60 Cr,LSG,No,,Released (2026),,,,,,,,,,8.60 Cr,8.60 Cr,8.60 Cr,8.6,High,Middle-order,231,3885,22.5,125.0,0,0.0,84
+Ashton Agar,Australia,All-rounder,Left-hand,Left-arm,1.5 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Lower-order,76,749,17.7,126.6,45,8.03,75
+Xavier Bartlett,Australia,Bowler,Right-hand,Right-arm,75 Lakh,,,No,,Retained (2026),,,,,,,,,,,,,,Medium,Lower-order,104,239,7.7,99.5,128,7.03,81
+Sean Abbott,Australia,Bowler,Right-hand,Right-arm,2 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Medium,Lower-order,153,413,10.3,82.0,188,7.38,83
+Aaron Hardie,Australia,All-rounder,Right-hand,Right-arm,1.25 Cr,,,No,,Released (2026),,,,,,,,,,,,,,Medium,Lower-order,147,2602,25.7,132.9,138,7.64,85
+Jason Behrendorff,Australia,Bowler,Right-hand,Left-arm,1.5 Cr,1.50 Cr,MI,No,,Auctioned (2018),,,1.50 Cr,,,,,,,1.50 Cr,,1.50 Cr,1.5,Low,Lower-order,137,318,8.2,109.4,129,7.76,76
+Adil Rashid,England,Bowler,Right-hand,Right-arm,2 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,High,Lower-order,217,231,8.2,78.4,218,6.94,89
+Reece Topley,England,Bowler,Right-hand,Left-arm,75 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Lower-order,90,236,11.1,105.4,89,8.74,65
+Chris Jordan,England,Bowler,Right-hand,Right-arm,1.5 Cr,3.00 Cr,PBKS,No,,"Auctioned (2017,2018,2020)",,50 L,1.00 Cr,,3.00 Cr,,,,,3.00 Cr,,1.88 Cr,1.88,Low,Lower-order,89,117,10.2,80.4,103,7.29,78
+Dawid Malan,England,Batter,Left-hand,Right-arm,1.5 Cr,1.50 Cr,PBKS,No,,Auctioned (2021),,,,,,1.50 Cr,,,,1.50 Cr,,1.50 Cr,1.5,Medium,Opener,142,3337,31.2,120.3,6,9.19,85
+Jacob Bethell,England,All-rounder,Left-hand,Left-arm,1.25 Cr,,,No,,Retained (2026),,,,,,,,,,,,,,Medium,Middle-order,124,1744,18.7,143.4,94,8.03,80
+Brydon Carse,England,All-rounder,Right-hand,Right-arm,1 Cr,,,No,,Retained (2026),,,,,,,,,,,,,,Low,Lower-order,124,1703,20.0,123.3,82,8.1,78
+Lungi Ngidi,South Africa,Bowler,Right-hand,Right-arm,1 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Medium,Lower-order,158,238,6.1,100.6,196,7.45,82
+Keshav Maharaj,South Africa,Bowler,Right-hand,Left-arm,75 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Lower-order,99,185,10.3,98.8,114,8.42,69
+Rassie van der Dussen,South Africa,Batter,Right-hand,Right-arm,1.5 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,High,Middle-order,139,3349,28.9,141.5,6,8.37,87
+Ryan Rickelton,South Africa,Wicket-keeper,Left-hand,,1 Cr,1.00 Cr,MI,No,,Retained (2026),,,,,,,,,,1.00 Cr,1.00 Cr,1.00 Cr,1.0,High,Opener,155,3516,28.3,133.4,0,0.0,86
+Donovan Ferreira,South Africa,Wicket-keeper,Right-hand,Right-arm,75 Lakh,,RR,No,,Traded (2026),,,,,,,,,,1.00 Cr,1.00 Cr,1.00 Cr,1.0,Low,Middle-order,45,755,21.0,139.6,0,0.0,78
+Kwena Maphaka,South Africa,Bowler,Left-hand,Left-arm,75 Lakh,,,No,,Retained (2026),,,,,,,,,,,,,,Low,Lower-order,55,76,7.0,116.3,51,8.68,63
+Sherfane Rutherford,West Indies,Batter,Left-hand,Right-arm,1.5 Cr,2.00 Cr,MI,No,,Auctioned (2019) | Traded (2026),,,,2.00 Cr,,,,,,2.00 Cr,2.60 Cr,2.20 Cr,2.2,Medium,Middle-order,133,3412,30.4,124.8,10,8.99,85
+Jason Holder,West Indies,All-rounder,Right-hand,Right-arm,2 Cr,7.00 Cr,GT,No,,Auctioned (2016),70 L,,,,,,,,,7.00 Cr,,3.85 Cr,3.85,Medium,Lower-order,208,3207,21.4,136.4,175,8.27,84
+Obed McCoy,West Indies,Bowler,Left-hand,Left-arm,1 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Medium,Lower-order,155,450,6.7,113.9,187,7.15,84
+Akeal Hosein,West Indies,Bowler,Left-hand,Left-arm,1.5 Cr,2.00 Cr,CSK,No,,Retained/Sold (Pre-2026),,,,,,,,,,2.00 Cr,,2.00 Cr,2.0,Medium,Lower-order,123,129,7.4,107.0,158,7.69,78
+James Neesham,New Zealand,All-rounder,Left-hand,Right-arm,1.5 Cr,50 L,MI,No,,"Auctioned (2020,2021)",,,,,50 L,50 L,,,,50 L,,50 L,0.5,Medium,Middle-order,143,2264,25.4,131.5,113,7.97,82
+Adam Milne,New Zealand,Bowler,Right-hand,Right-arm,2 Cr,3.20 Cr,MI,No,,Auctioned (2021),,,,,,3.20 Cr,,,,3.20 Cr,,3.20 Cr,3.2,High,Lower-order,206,629,8.9,100.9,218,7.27,86
+Kyle Jamieson,New Zealand,Bowler,Right-hand,Right-arm,2 Cr,15.00 Cr,RCB,No,,Auctioned (2021),,,,,,15.00 Cr,,,,15.00 Cr,,15.00 Cr,15.0,Very High (Marquee),Lower-order,160,217,8.8,80.6,185,7.55,81
+Will O'Rourke,New Zealand,Bowler,Right-hand,Right-arm,1.5 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Lower-order,107,130,12.7,85.5,127,8.65,68
+Naveen-ul-Haq,Afghanistan,Bowler,Right-hand,Right-arm,2 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Medium,Lower-order,161,345,7.4,83.0,170,7.39,82
+Allah Ghazanfar,Afghanistan,Bowler,Right-hand,Right-arm,75 Lakh,4.80 Cr,MI,No,,Retained/Sold (Pre-2026),,,,,,,,,,4.80 Cr,,4.80 Cr,4.8,Medium,Lower-order,63,195,6.3,95.7,72,7.97,70
+Gulbadin Naib,Afghanistan,All-rounder,Right-hand,Right-arm,1 Cr,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Lower-order,150,2155,19.8,129.1,135,8.45,79
+Bhanuka Rajapaksa,Sri Lanka,Batter,Left-hand,Right-arm,75 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Medium,Middle-order,52,1491,30.5,139.6,7,7.73,83
+Dushmantha Chameera,Sri Lanka,Bowler,Right-hand,Right-arm,75 Lakh,50 L,RR,No,,Auctioned (2018) | Retained (2026),,,50 L,,,,,,,50 L,50 L,50 L,0.5,Low,Lower-order,49,59,8.1,98.8,60,8.21,67
+Litton Das,Bangladesh,Wicket-keeper,Right-hand,,75 Lakh,,,No,,Unsold / Inactive,,,,,,,,,,,,,,Low,Opener,71,1158,21.7,125.9,0,0.0,78

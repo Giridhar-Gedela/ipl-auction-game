@@ -14,6 +14,7 @@ import type {
   Player,
   PlayMode,
   PurchaseRecord,
+  RoomChatMessage,
   RoomMode,
   RoomPrivacy,
   TeamLineup,
@@ -575,10 +576,9 @@ export class AuctionManager {
           : (room.settings.tradeWindowMinutes ?? 5),
     };
     const nextPreset = AUCTION_FORMAT_PRESETS[nextFormat];
+    // Purse is strictly locked to the selected game format and cannot be overridden by host
+    merged.startingPurseLakhs = nextPreset.startingPurseLakhs;
     if (formatChanged) {
-      if (partial.startingPurseLakhs === undefined) {
-        merged.startingPurseLakhs = nextPreset.startingPurseLakhs;
-      }
       if (partial.maxSquadSize === undefined) {
         merged.maxSquadSize = nextPreset.maxSquadSize;
       }
@@ -695,6 +695,15 @@ export class AuctionManager {
     }
 
     room.trades = [];
+    // Always re-randomize lot pop sequence freshly on every new game start
+    const blocked = [
+      ...store.getRecentSequenceHashes(),
+      ...(room.sequenceHash ? [room.sequenceHash] : []),
+    ];
+    const reshuffled = buildNonRepeatingAuctionSequence(room.players, blocked);
+    room.players = reshuffled.players;
+    room.sequenceHash = reshuffled.sequenceHash;
+    store.recordSequenceHash(reshuffled.sequenceHash);
 
     if (limits.playMode === 'draft') {
       const orderTeamIds = room.teams.map((t) => t.id);
@@ -878,6 +887,7 @@ export class AuctionManager {
       lastEventMessage: 'Auction restarted with fresh set sequence by Host!',
       sequenceId: room.auctionState.sequenceId + 1,
       rtmPending: null,
+      dropoutFeed: [],
     };
 
     this.appendCommentary(room, 'AUCTION_START', {
@@ -1425,6 +1435,72 @@ export class AuctionManager {
     throw new Error('Fast forward is disabled during live auctions.');
   }
 
+  public addChatMessage(
+    roomCode: string,
+    user: AuthUser,
+    payload: {
+      text?: string;
+      mediaType?: 'gif' | 'image';
+      mediaUrl?: string;
+    },
+  ): AuctionRoom {
+    const room = store.getRoomByCode(roomCode);
+    if (!room) throw new Error('Room not found.');
+
+    const cleanText = typeof payload.text === 'string' ? payload.text.trim().slice(0, 500) : '';
+    let mediaUrl: string | undefined;
+    let mediaType: 'gif' | 'image' | undefined;
+
+    if (typeof payload.mediaUrl === 'string' && payload.mediaUrl.trim()) {
+      const candidate = payload.mediaUrl.trim();
+      const isSafeDataImage =
+        /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(candidate) &&
+        candidate.length <= 950_000;
+      let isSafeHttps = false;
+      if (candidate.length <= 2048) {
+        try {
+          const parsed = new URL(candidate);
+          isSafeHttps = parsed.protocol === 'https:';
+        } catch {
+          isSafeHttps = false;
+        }
+      }
+      if (!isSafeDataImage && !isSafeHttps) {
+        throw new Error('Only HTTPS links or PNG, JPG, WebP, and GIF images are allowed.');
+      }
+      mediaUrl = candidate;
+      mediaType =
+        payload.mediaType === 'gif' ||
+        candidate.startsWith('data:image/gif') ||
+        /\.gif(\?|$)/i.test(candidate)
+          ? 'gif'
+          : 'image';
+    }
+
+    if (!cleanText && !mediaUrl) {
+      throw new Error('Enter a message or attach an emoji, GIF, or image.');
+    }
+
+    const team = room.teams.find((t) => t.ownerType === 'human' && t.ownerUserId === user.id);
+    const msg: RoomChatMessage = {
+      id: `chat_${crypto.randomUUID()}`,
+      roomId: room.id,
+      userId: user.id,
+      senderName: user.username,
+      teamCode: team?.code ?? null,
+      teamColor: team?.primaryColor ?? null,
+      text: cleanText || undefined,
+      mediaType,
+      mediaUrl,
+      createdAt: Date.now(),
+    };
+
+    const existing = room.chatMessages ?? [];
+    room.chatMessages = [...existing, msg].slice(-120);
+    this.broadcastRoomState(room);
+    return room;
+  }
+
   public placeBid(params: {
     roomCode: string;
     teamId: string;
@@ -1456,9 +1532,7 @@ export class AuctionManager {
           hasCurrent,
         );
         if (amountLakhs !== expectedStepped) {
-          throw new Error(
-            `Custom bids are disabled. Next valid stepped bid is ${formatLakhs(expectedStepped)}.`,
-          );
+          throw new Error(`Next valid bid is ${formatLakhs(expectedStepped)}.`);
         }
       }
 
@@ -1513,11 +1587,19 @@ export class AuctionManager {
       room.auctionState.phaseStartedAt = now;
       const fullTimerMs = room.settings.timerSeconds * 1000;
       const remainingMs = Math.max(0, room.auctionState.deadlineAt - now);
+      const humanCount = room.teams.filter((t) => t.ownerType === 'human').length;
+      const isHumanMultiplayer = room.mode !== 'solo' && humanCount >= 2;
+      const minBidWindowMs = isHumanMultiplayer ? 3500 : 5000;
       const resetMs =
         prevAmount === 0
           ? fullTimerMs
-          : Math.min(fullTimerMs, Math.max(5000, remainingMs));
+          : Math.min(fullTimerMs, Math.max(minBidWindowMs, remainingMs));
       room.auctionState.deadlineAt = now + resetMs;
+      // Keep next rival response crisp when humans are actively bidding
+      if (!isBot && isHumanMultiplayer) {
+        this.lastBotTickByRoom.set(room.id, now);
+        this.nextBotDelayByRoom.set(room.id, 300 + Math.round(Math.random() * 400));
+      }
       room.auctionState.sequenceId += 1;
       room.auctionState.lastEventMessage = `${team.code} bid ${formatLakhs(amountLakhs)} for ${player.name}`;
       team.passedCurrentPlayer = false;
@@ -1642,21 +1724,33 @@ export class AuctionManager {
                   formerTeam.isBotTakeover ||
                   !formerTeam.connected
                 ) {
-                  // Bot automatically decides whether to exercise RTM based on player value & healthy purse reserve
+                  // Bot automatically decides whether to exercise RTM using model-ready FMV & purse reserve
                   const counts = getTeamRestrictionCounts(formerTeam.id, room.purchases);
                   const slotsLeft = Math.max(0, limits.maxSquadSize - counts.squadCount - 1);
-                  const minReserve = slotsLeft * 40;
+                  const minReserve = slotsLeft * 50;
                   const fairLakhs =
-                    player.overallRating >= 93
-                      ? 2000
-                      : player.overallRating >= 88
-                        ? 1400
-                        : player.overallRating >= 83
-                          ? 850
-                          : 450;
-                  const priceOk = state.currentBidLakhs <= fairLakhs * 1.18;
+                    typeof player.fairMarketValueCr === 'number' && player.fairMarketValueCr > 0
+                      ? player.fairMarketValueCr * 100
+                      : player.overallRating >= 93
+                        ? 2000
+                        : player.overallRating >= 88
+                          ? 1400
+                          : player.overallRating >= 83
+                            ? 850
+                            : 450;
+                  const maxCapLakhs =
+                    typeof player.maxAiBidCapCr === 'number' && player.maxAiBidCapCr > 0
+                      ? player.maxAiBidCapCr * 100
+                      : fairLakhs * 1.18;
+                  const priceOk =
+                    state.currentBidLakhs <= maxCapLakhs &&
+                    state.currentBidLakhs <= fairLakhs * 1.18;
                   const purseOk = formerTeam.purseLakhs - state.currentBidLakhs >= minReserve;
-                  const shouldRtm = priceOk && purseOk && Math.random() < (player.overallRating >= 90 ? 0.78 : 0.45);
+                  const isConfirmedRtm = player.rtmUsed === 'Yes' && player.rtmTeam?.toUpperCase() === formerTeam.code.toUpperCase();
+                  const shouldRtm =
+                    priceOk &&
+                    purseOk &&
+                    Math.random() < (isConfirmedRtm ? 0.85 : player.overallRating >= 90 ? 0.75 : 0.45);
                   if (shouldRtm) {
                     formerTeam.rtmRemaining = Math.max(0, (formerTeam.rtmRemaining ?? 0) - 1);
                     this.finalizePlayerSale(room, formerTeam, player, state.currentBidLakhs, true);
@@ -1703,12 +1797,16 @@ export class AuctionManager {
       });
       this.broadcastRoomState(room, isStarPlayer ? 'sad_trombone' : 'unsold');
 
+      const unsoldDelayMs =
+        room.mode !== 'solo' && room.teams.filter((t) => t.ownerType === 'human').length >= 2
+          ? 1400
+          : 2200;
       setTimeout(() => {
         if (room.auctionState.status === 'live' && room.auctionState.phase === 'unsold') {
           this.advanceToNextPlayer(room, `Moving to next player!`);
           this.broadcastRoomState(room);
         }
-      }, 2200);
+      }, unsoldDelayMs);
     } finally {
       this.roomLocks.delete(room.id);
     }
@@ -1797,12 +1895,16 @@ export class AuctionManager {
           : 'sold';
     this.broadcastRoomState(room, soundCue);
 
+    const soldDelayMs =
+      room.mode !== 'solo' && room.teams.filter((t) => t.ownerType === 'human').length >= 2
+        ? 1800
+        : 2600;
     setTimeout(() => {
       if (room.auctionState.status === 'live' && room.auctionState.phase === 'sold') {
         this.advanceToNextPlayer(room, 'Next player up!');
         this.broadcastRoomState(room);
       }
-    }, 2600);
+    }, soldDelayMs);
   }
 
   private advanceToNextPlayer(room: AuctionRoom, message: string) {
@@ -1835,6 +1937,7 @@ export class AuctionManager {
     room.auctionState.deadlineAt = now + room.settings.timerSeconds * 1000;
     room.auctionState.sequenceId += 1;
     room.auctionState.lastEventMessage = message;
+    room.auctionState.dropoutFeed = [];
 
     this.appendCommentary(room, 'PLAYER_ENTER', {
       playerName: nextPlayer.name,
@@ -1923,13 +2026,15 @@ export class AuctionManager {
 
       // Run Human Auto-Bid Targets & Automatic Adaptive AI Tables independently of browser
       const lastBotTick = this.lastBotTickByRoom.get(room.id) ?? 0;
-      const targetDelay = this.nextBotDelayByRoom.get(room.id) ?? 950;
+      const isHumanMultiplayer =
+        room.mode !== 'solo' && room.teams.filter((t) => t.ownerType === 'human').length >= 2;
+      const targetDelay = this.nextBotDelayByRoom.get(room.id) ?? (isHumanMultiplayer ? 450 : 1100);
       if (now - lastBotTick >= targetDelay) {
         this.lastBotTickByRoom.set(room.id, now);
-        const urgent = timeLeftMs <= 4000;
-        const nextDelay = urgent
-          ? 450 + Math.round(Math.random() * 400)
-          : 750 + Math.round(Math.random() * 650);
+        // Snappy 300–750ms pace in multiplayer with multiple humans; 800–2600ms in solo
+        const nextDelay = isHumanMultiplayer
+          ? 300 + Math.round(Math.random() * 450)
+          : 800 + Math.round(Math.random() * 1800);
         this.nextBotDelayByRoom.set(room.id, nextDelay);
         if (!this.runAutoBidStep(room)) {
           this.runBotStep(room, now);
@@ -2036,6 +2141,8 @@ export class AuctionManager {
       })
       .sort(() => Math.random() - 0.5);
 
+    let recordedDropout = false;
+    const activePlayer = room.auctionState.currentPlayer;
     for (const table of activeTables) {
       const effectiveTeam =
         table.ownerType === 'bot' && table.botProfile
@@ -2070,7 +2177,36 @@ export class AuctionManager {
         } catch {
           // Ignore race or validation rejection and evaluate next table
         }
+      } else if (decision.dropoutTag && activePlayer) {
+        const feed = room.auctionState.dropoutFeed ?? [];
+        const alreadyLogged = feed.some(
+          (entry) =>
+            entry.playerId === activePlayer.id &&
+            entry.teamId === table.id &&
+            entry.tag === decision.dropoutTag,
+        );
+        if (!alreadyLogged) {
+          room.auctionState.dropoutFeed = [
+            {
+              id: `drp_${crypto.randomUUID()}`,
+              playerId: activePlayer.id,
+              teamId: table.id,
+              teamCode: table.code,
+              tag: decision.dropoutTag,
+              createdAt: now,
+            },
+            ...feed.filter(
+              (entry) =>
+                !(entry.playerId === activePlayer.id && entry.teamId === table.id),
+            ),
+          ].slice(0, 20);
+          recordedDropout = true;
+        }
       }
+    }
+
+    if (recordedDropout) {
+      this.broadcastRoomState(room);
     }
   }
 }

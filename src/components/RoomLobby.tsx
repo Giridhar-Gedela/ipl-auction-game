@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   Database,
+  Lock,
   Play,
   Settings,
   Users,
@@ -103,47 +104,63 @@ export function RoomLobby({
 
   return (
     <div className="min-h-screen bg-[#09090B] text-zinc-100 flex flex-col">
-      <header className="border-b border-white/[0.08] bg-[#09090B]/95 px-3 sm:px-6 lg:px-8 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={onLeaveRoom}
-            className="p-2 rounded-xl bg-[#111114] border border-white/[0.08] text-[#A1A1AA] hover:text-[#FAFAFA] shrink-0 transition-colors"
-            aria-label="Leave room lobby"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-          <div className="min-w-0">
-            <h1 className="font-display text-lg sm:text-xl font-extrabold tracking-[-0.03em] text-[#FAFAFA] leading-tight truncate">
-              {room.name}
-            </h1>
-            <p className="text-[11px] text-[#A1A1AA] mt-0.5 truncate">
-              Code <span className="font-mono-tabular text-[#D4AF37] font-semibold">{room.code}</span>
-              <span aria-hidden="true"> · </span>
-              <span className="font-mono-tabular">{room.players.length}</span> Players
-              <span aria-hidden="true"> · </span>
-              {activePreset.label}
-              <span aria-hidden="true"> · </span>
-              {activePlayMode === 'draft' ? 'Squad Draft' : 'Auction Mode'}
-            </p>
+      <header className="border-b border-white/[0.08] bg-[#09090B]/95 px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
+        <div className="flex items-center justify-between gap-2.5 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={onLeaveRoom}
+              className="min-w-[40px] min-h-[40px] rounded-xl bg-[#111114] border border-white/[0.08] text-[#A1A1AA] hover:text-[#FAFAFA] flex items-center justify-center shrink-0 transition-colors"
+              aria-label="Leave room lobby"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div className="min-w-0">
+              <h1 className="font-display text-base sm:text-xl font-extrabold tracking-[-0.03em] text-[#FAFAFA] leading-tight truncate">
+                {room.name}
+              </h1>
+              <p className="text-[11px] text-[#A1A1AA] mt-0.5 truncate">
+                Room <span className="font-mono-tabular text-[#D4AF37] font-semibold">{room.code}</span>
+                <span aria-hidden="true"> · </span>
+                <span className="font-mono-tabular">{room.players.length}</span> Players
+                <span className="hidden sm:inline">
+                  <span aria-hidden="true"> · </span>
+                  {activePreset.label}
+                  <span aria-hidden="true"> · </span>
+                  {activePlayMode === 'draft' ? 'Squad Draft' : 'Auction Mode'}
+                </span>
+              </p>
+            </div>
           </div>
+
+          {isHost && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleStartAuction}
+              className="lg:hidden min-h-[40px] px-3.5 rounded-xl bg-[#D4AF37] hover:bg-[#E2C15A] disabled:opacity-50 text-[#09090B] font-bold text-xs whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              <span>Start</span>
+            </button>
+          )}
         </div>
 
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
+        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 lg:pb-0">
           <button
             type="button"
             onClick={handleCopyLink}
-            className="justify-center px-3 py-2 rounded-xl bg-[#111114] border border-white/[0.08] hover:border-[#D4AF37]/60 text-xs font-medium text-[#FAFAFA] whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors"
+            className="min-h-[38px] justify-center px-3 py-1.5 rounded-xl bg-[#111114] border border-white/[0.08] hover:border-[#D4AF37]/60 text-xs font-medium text-[#FAFAFA] whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors"
           >
             {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-[#D4AF37]" />}
-            {copied ? 'Copied' : 'Invite'}
+            {copied ? 'Copied' : 'Invite Link'}
           </button>
 
           {isHost && (
             <button
               type="button"
               onClick={onOpenDatabase}
-              className="justify-center px-3 py-2 rounded-xl bg-[#111114] border border-white/[0.08] hover:border-white/20 text-xs font-medium text-[#FAFAFA] whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors"
+              className="min-h-[38px] justify-center px-3 py-1.5 rounded-xl bg-[#111114] border border-white/[0.08] hover:border-white/20 text-xs font-medium text-[#FAFAFA] whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors"
             >
               <Database className="w-3.5 h-3.5 text-[#D4AF37]" />
               Player Pool
@@ -153,7 +170,7 @@ export function RoomLobby({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="justify-center px-3 py-2 rounded-xl bg-[#111114] border border-white/[0.08] hover:border-white/20 text-xs font-medium text-[#FAFAFA] whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors"
+            className="min-h-[38px] justify-center px-3 py-1.5 rounded-xl bg-[#111114] border border-white/[0.08] hover:border-white/20 text-xs font-medium text-[#FAFAFA] whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors"
           >
             <Settings className="w-3.5 h-3.5 text-[#A1A1AA]" />
             Audio
@@ -164,7 +181,7 @@ export function RoomLobby({
               type="button"
               disabled={busy}
               onClick={handleStartAuction}
-              className="col-span-2 sm:col-span-1 justify-center px-5 py-2 rounded-xl bg-[#D4AF37] hover:bg-[#E2C15A] disabled:opacity-50 text-[#09090B] font-bold text-xs sm:text-sm whitespace-nowrap shrink-0 flex items-center gap-2 transition-colors"
+              className="hidden lg:flex min-h-[40px] justify-center px-5 py-2 rounded-xl bg-[#D4AF37] hover:bg-[#E2C15A] disabled:opacity-50 text-[#09090B] font-bold text-sm whitespace-nowrap shrink-0 items-center gap-2 transition-colors"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               {activePlayMode === 'draft' ? 'Start Squad Draft' : 'Start Auction'}
@@ -218,7 +235,46 @@ export function RoomLobby({
               </span>
             </div>
 
-            <div className="grid sm:grid-cols-2 gap-3">
+            {/* Mobile 5×2 Compact Circular Franchise Grid */}
+            <div className="grid grid-cols-5 gap-2 sm:hidden">
+              {room.teams.map((team) => {
+                const isMine = team.ownerType === 'human' && team.ownerUserId === user.id;
+                const isTakenHuman = team.ownerType === 'human' && team.ownerUserId !== user.id;
+                const shortCity = team.city.split(' ')[0];
+
+                return (
+                  <button
+                    key={team.id}
+                    type="button"
+                    disabled={isTakenHuman || isMine}
+                    onClick={() => handleSelectTeam(team.id)}
+                    aria-label={`${team.name}${isMine ? ' (selected)' : isTakenHuman ? ' (taken)' : ''}`}
+                    className={`rounded-xl py-2.5 px-1 border flex flex-col items-center justify-center gap-1.5 transition-all min-h-[78px] ${
+                      isMine
+                        ? 'bg-[#17171D] border-[#D4AF37] shadow-[0_0_0_1px_rgba(212,175,55,0.4)]'
+                        : isTakenHuman
+                          ? 'bg-[#0E0E12] border-white/[0.05] opacity-45 cursor-not-allowed'
+                          : 'bg-[#111114] border-white/[0.08] active:bg-[#191920]'
+                    }`}
+                  >
+                    <TeamCrest code={team.code} color={team.primaryColor} size={34} />
+                    <span
+                      className={`text-[10px] font-semibold leading-none truncate max-w-full ${
+                        isMine ? 'text-[#E2C15A]' : 'text-zinc-200'
+                      }`}
+                    >
+                      {shortCity}
+                    </span>
+                    {isTakenHuman && (
+                      <span className="text-[9px] text-zinc-500 leading-none">Taken</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Desktop Clean Franchise Card Grid */}
+            <div className="hidden sm:grid sm:grid-cols-2 gap-3">
               {room.teams.map((team) => {
                 const isMine = team.ownerType === 'human' && team.ownerUserId === user.id;
                 const isTakenHuman = team.ownerType === 'human' && team.ownerUserId !== user.id;
@@ -251,7 +307,7 @@ export function RoomLobby({
                             <>
                               <span aria-hidden="true" className="text-zinc-700">·</span>
                               <span className="font-mono-tabular text-[11px] font-semibold text-emerald-400">
-                                {formatLakhs(team.purseLakhs)}
+                                {formatLakhs(activePreset.startingPurseLakhs)}
                               </span>
                             </>
                           )}
@@ -368,28 +424,23 @@ export function RoomLobby({
                 </div>
               </div>
 
-              {/* Compact Auction-Only Controls (Purse + Bid Timer) */}
+              {/* Compact Auction-Only Controls (Format-Locked Purse + Editable Bid Timer) */}
               {activePlayMode === 'auction' && (
                 <div className="grid grid-cols-2 gap-2.5 text-xs">
                   <div>
-                    <label htmlFor="cfg-purse" className="block text-[11px] text-zinc-400 font-medium mb-1">
-                      Starting Purse
-                    </label>
-                    <select
-                      id="cfg-purse"
-                      disabled={!isHost}
-                      value={room.settings.startingPurseLakhs}
-                      onChange={(e) =>
-                        handleUpdateSettings({ startingPurseLakhs: Number(e.target.value) })
-                      }
-                      className="w-full rounded-lg bg-[#09090B] border border-zinc-800 focus:border-[#D4AF37] focus:outline-none px-2.5 py-1.5 text-xs text-zinc-100 disabled:opacity-60"
+                    <div className="flex items-center justify-between text-[11px] text-zinc-400 font-medium mb-1">
+                      <span>Starting Purse</span>
+                      <Lock className="w-3 h-3 text-zinc-500" aria-hidden="true" />
+                    </div>
+                    <div
+                      data-testid="format-locked-purse"
+                      className="rounded-lg bg-[#09090B] border border-zinc-800/80 px-2.5 py-1.5 flex items-center justify-between gap-1"
                     >
-                      <option value={6000}>₹60 Cr</option>
-                      <option value={9000}>₹90 Cr</option>
-                      <option value={10000}>₹100 Cr</option>
-                      <option value={12000}>₹120 Cr</option>
-                      <option value={15000}>₹150 Cr</option>
-                    </select>
+                      <span className="font-mono-tabular text-xs font-bold text-emerald-400">
+                        {formatLakhs(activePreset.startingPurseLakhs)}
+                      </span>
+                      <span className="text-[10px] text-zinc-500 truncate">Format</span>
+                    </div>
                   </div>
 
                   <div>

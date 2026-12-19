@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { Bookmark } from 'lucide-react';
 import type { AuctionRoom, Player } from '../../shared/types';
 import {
+  DISPLAY_SET_LABELS,
   formatFanPulseOutOf10,
+  formatFantasyScore100,
   formatLakhs,
+  getDisplaySetCode,
   getPlayerFanPulse,
   getPlayerFanPulseLabel,
-  getPlayerFantasyPoints,
   getPlayerPhaseSummary,
   isPlayerOverseas,
 } from '../game/rules';
@@ -240,121 +242,73 @@ export function AuctionStageCard({
     <div
       className={`relative rounded-2xl bg-[#111114] border overflow-hidden transition-all ${stageBorderGlow}`}
     >
-      {/* Broadcast Stadium & 3D Auction Floor */}
-      <div className="relative min-h-[224px] sm:min-h-[246px] overflow-hidden border-b border-white/[0.08] bg-[#0B0D10] flex flex-col">
-        <img
-          src="/assets/images/auction_stadium_hero_1797498199672.jpg"
-          alt="Floodlit stadium auction floor"
-          referrerPolicy="no-referrer"
-          className="absolute inset-0 w-full h-full object-cover opacity-30"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-b from-[#09090B]/75 via-[#0B1110]/55 to-[#09090B]/95"
-        />
-        {/* Subtle floor horizon glow */}
-        <div
-          aria-hidden="true"
-          className="absolute bottom-0 inset-x-0 h-20 bg-gradient-to-t from-[#09090B] via-[#121216]/90 to-transparent"
-        />
-
-        {/* Digital Overhead Scoreboard + 3D Gavel */}
-        <div className="relative z-10 flex-1 flex flex-col items-center justify-between px-4 pt-3.5 pb-3 gap-3">
-          {/* Top Callout */}
+      {/* Ultra-slim Top Lot Strip + 10-Team Ticker (bid amount & gavel merged into bottom bar) */}
+      <div className="border-b border-white/[0.08] bg-[#0B0B0F] px-3 sm:px-4 py-1.5 sm:py-2 space-y-1.5">
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="text-[10px] font-mono-tabular tracking-[0.12em] text-[#A1A1AA] uppercase truncate">
+            LOT {lotNumber}/{room.players.length}
+            {player ? ` · ${DISPLAY_SET_LABELS[getDisplaySetCode(player)]}` : ''}
+          </div>
           {state.phase === 'going_once' ||
           state.phase === 'going_twice' ||
           state.phase === 'sold' ||
           state.phase === 'unsold' ? (
             <div
               key={`${state.phase}-${state.sequenceId}`}
-              className={`animate-slam-in px-4 py-1 rounded-lg border text-[11px] sm:text-xs font-bold tracking-wider uppercase whitespace-nowrap ${
+              className={`animate-slam-in inline-flex items-center max-w-[60%] px-2 py-0.5 rounded-md border text-[10px] font-bold tracking-wider uppercase truncate shrink-0 ${
                 state.phase === 'sold'
-                  ? 'bg-emerald-950/90 border-emerald-400 text-emerald-200'
+                  ? 'bg-emerald-950/90 border-emerald-400/80 text-emerald-200'
                   : state.phase === 'unsold'
-                    ? 'bg-rose-950/90 border-rose-500 text-rose-200'
+                    ? 'bg-rose-950/90 border-rose-500/80 text-rose-200'
                     : 'bg-[#F5F2EB] border-[#D4AF37] text-[#09090B]'
               }`}
             >
               {stageCallout}
             </div>
           ) : (
-            <div className="h-6 flex items-center text-[10px] font-mono-tabular tracking-[0.18em] text-[#A1A1AA]/85 uppercase">
+            <div className="text-[10px] sm:text-[11px] font-semibold tracking-wider text-[#E2C15A] uppercase truncate shrink-0">
               {stageCallout}
             </div>
           )}
+        </div>
 
-          {/* Center Overhead Lot Readout with localized 3D Gavel when selling/sold */}
-          <div className="flex items-center justify-center gap-4 sm:gap-5">
-            <div className="rounded-xl bg-[#09090B]/92 border border-[#D4AF37]/45 px-6 sm:px-7 py-2.5 text-center shadow-[0_10px_28px_rgba(0,0,0,0.7)] min-w-[190px]">
-              <div className="text-[10px] font-mono-tabular tracking-[0.16em] text-[#A1A1AA] uppercase">
-                LOT {lotNumber}/{room.players.length}
+        {/* Ultra-compact 10-team ticker strip */}
+        <div className="grid grid-cols-5 sm:grid-cols-10 gap-1">
+          {stageTeams.map((team) => {
+            const isLeader = state.highestBidderTeamId === team.id;
+            const isPassed = team.passedCurrentPlayer;
+            return (
+              <div
+                key={team.id}
+                style={{ borderTopColor: team.primaryColor }}
+                className={`relative rounded border border-t-2 px-1 py-0.5 sm:py-1 text-center transition-colors ${
+                  isLeader
+                    ? 'bg-[#1E1E26] border-[#D4AF37]/80 text-[#FAFAFA]'
+                    : isPassed
+                      ? 'bg-[#09090B] border-white/[0.04] text-zinc-600 opacity-50'
+                      : 'bg-[#111116] border-white/[0.07] text-zinc-300'
+                }`}
+              >
+                {isLeader && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-1 right-0.5 w-2 h-2 rounded-full bg-[#E2C15A] ring-2 ring-[#0B0B0F]"
+                  />
+                )}
+                <div className="font-mono-tabular text-[10px] font-bold tracking-wide truncate leading-none">
+                  {team.code}
+                </div>
               </div>
-              <div className="font-mono-tabular text-2xl sm:text-3xl font-extrabold text-[#E2C15A] leading-tight mt-0.5">
-                {formatLakhs(displayBidLakhs)}
-              </div>
-              <div className="text-[11px] font-semibold tracking-wider text-[#FAFAFA]/90 uppercase mt-0.5 truncate max-w-[180px] mx-auto">
-                {hasCurrentBid && leadingTeam ? `${leadingTeam.code} LEADS` : 'BASE PRICE'}
-              </div>
-            </div>
-
-            {isHammerActive && (
-              <AuctionGavel3D
-                phase={state.phase}
-                reducedMotion={reducedMotion}
-                sequenceKey={state.sequenceId}
-              />
-            )}
-          </div>
-
-          {/* Grounded 10-Franchise Auction Floor Deck */}
-          <div className="w-full max-w-3xl relative pt-1">
-            <div
-              aria-hidden="true"
-              className="w-full h-[1px] bg-gradient-to-r from-transparent via-[#D4AF37]/30 to-transparent mb-2"
-            />
-            <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
-              {stageTeams.map((team) => {
-                const isLeader = state.highestBidderTeamId === team.id;
-                const isPassed = team.passedCurrentPlayer;
-                return (
-                  <div
-                    key={team.id}
-                    style={{
-                      borderTopColor: team.primaryColor,
-                      boxShadow: isLeader
-                        ? `0 0 18px ${team.primaryColor}55, 0 8px 16px rgba(0,0,0,0.65)`
-                        : '0 4px 10px rgba(0,0,0,0.45)',
-                    }}
-                    className={`relative rounded-md border border-t-2 px-1 py-1.5 text-center transition-all duration-150 ${
-                      isLeader
-                        ? 'bg-[#1D1D24] border-[#D4AF37]/80 -translate-y-1'
-                        : isPassed
-                          ? 'bg-[#0E0E12]/70 border-white/[0.05] opacity-40'
-                          : 'bg-[#111116]/90 border-white/[0.09] opacity-85'
-                    }`}
-                  >
-                    {isLeader && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute -top-2 right-1 w-2.5 h-2.5 rounded-full bg-[#E2C15A] ring-2 ring-[#09090B]"
-                      />
-                    )}
-                    <div className="font-mono-tabular text-[10px] font-bold tracking-wide text-[#FAFAFA] truncate">
-                      {team.code}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+            );
+          })}
         </div>
       </div>
 
       {/* Player Spotlight Panel */}
-      <div className="p-4 sm:p-5 bg-[#111114] space-y-4">
+      <div className="p-3 sm:p-4 bg-[#111114] space-y-2.5 sm:space-y-3">
         {player ? (
           (() => {
-            const fantasyPts = getPlayerFantasyPoints(player);
+            const fantasyScore = formatFantasyScore100(player);
             const fanPulse = getPlayerFanPulse(player);
             const fanPulseLabel = getPlayerFanPulseLabel(fanPulse, player.fanPulseLabel);
             const overseas = isPlayerOverseas(player);
@@ -366,34 +320,34 @@ export function AuctionStageCard({
             return (
               <>
                 {/* Top Row: Role Symbol, Phase, Country Flag, Overseas Flight Highlight + Target Bookmark */}
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-2.5 sm:gap-3">
+                  <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
                     <PlayerSilhouettePortrait player={player} />
 
                     <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#A1A1AA]">
-                        <span className="inline-flex items-center gap-1.5 font-semibold text-[#FAFAFA]">
-                          <RoleIcon role={player.role} size={18} />
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs text-[#A1A1AA]">
+                        <span className="inline-flex items-center gap-1 font-semibold text-[#FAFAFA] whitespace-nowrap">
+                          <RoleIcon role={player.role} size={16} />
                           <span>{player.role}</span>
                         </span>
-                        <span aria-hidden="true" className="text-zinc-600">·</span>
-                        <span className="truncate">{getPlayerPhaseSummary(player)}</span>
+                        <span aria-hidden="true" className="text-zinc-600 hidden sm:inline">·</span>
+                        <span className="hidden sm:inline truncate">{getPlayerPhaseSummary(player)}</span>
                         <span aria-hidden="true" className="text-zinc-600">·</span>
                         <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[#FAFAFA]/90">
                           <CountryFlag country={player.country} />
                           <span>{player.country}</span>
                         </span>
                         {overseas && (
-                          <OverseasFlightIcon size={14} showLabel />
+                          <OverseasFlightIcon size={13} showLabel />
                         )}
                       </div>
 
-                      <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#FAFAFA] uppercase leading-tight truncate">
+                      <h1 className="font-display text-xl sm:text-3xl font-extrabold tracking-tight text-[#FAFAFA] uppercase leading-[1.08] break-words">
                         {player.name}
                       </h1>
 
                       <p className="text-[11px] text-[#A1A1AA] truncate">
-                        {player.setName || player.category}
+                        {DISPLAY_SET_LABELS[getDisplaySetCode(player)]}
                         {showPlayerStats ? ` · ${player.battingStyle}` : ''}
                       </p>
                     </div>
@@ -403,7 +357,7 @@ export function AuctionStageCard({
                     type="button"
                     onClick={() => onToggleStar(player.id)}
                     aria-label={isStarred ? 'Remove from watchlist' : 'Bookmark as target player'}
-                    className={`min-h-[40px] min-w-[40px] px-2.5 rounded-xl border flex items-center justify-center gap-1.5 text-xs font-semibold shrink-0 transition-colors ${
+                    className={`min-h-[38px] min-w-[38px] px-2 sm:px-2.5 rounded-xl border flex items-center justify-center gap-1.5 text-xs font-semibold shrink-0 transition-colors ${
                       isStarred
                         ? 'bg-[#D4AF37]/15 border-[#D4AF37]/60 text-[#E2C15A]'
                         : 'bg-[#09090B] border-white/[0.08] text-[#A1A1AA] hover:text-[#FAFAFA]'
@@ -419,19 +373,19 @@ export function AuctionStageCard({
                 </div>
 
                 {/* Primary Rating Tiles (Batting/Bowling vs Overall) */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-xl bg-[#18181D] border border-white/[0.06] py-2.5 px-3 text-center">
-                    <div className="font-mono-tabular text-2xl font-extrabold text-[#FAFAFA] leading-none">
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                  <div className="rounded-xl bg-[#18181D] border border-white/[0.06] py-1.5 sm:py-2.5 px-3 text-center">
+                    <div className="font-mono-tabular text-xl sm:text-2xl font-extrabold text-[#FAFAFA] leading-none">
                       {primaryStatVal}
                     </div>
-                    <div className="text-[11px] text-[#A1A1AA] mt-1">{primaryStatLabel}</div>
+                    <div className="text-[10px] sm:text-[11px] text-[#A1A1AA] mt-0.5 sm:mt-1">{primaryStatLabel}</div>
                   </div>
 
-                  <div className="rounded-xl bg-[#F5F2EB] py-2.5 px-3 text-center">
-                    <div className="font-mono-tabular text-2xl font-extrabold text-[#09090B] leading-none">
+                  <div className="rounded-xl bg-[#F5F2EB] py-1.5 sm:py-2.5 px-3 text-center">
+                    <div className="font-mono-tabular text-xl sm:text-2xl font-extrabold text-[#09090B] leading-none">
                       {player.overallRating}
                     </div>
-                    <div className="text-[11px] font-medium text-[#3F3F46] mt-1">Overall</div>
+                    <div className="text-[10px] sm:text-[11px] font-medium text-[#3F3F46] mt-0.5 sm:mt-1">Overall</div>
                   </div>
                 </div>
 
@@ -441,7 +395,7 @@ export function AuctionStageCard({
                     <div className="flex items-center gap-2">
                       <span className="text-[#A1A1AA]">Fantasy Points</span>
                       <span className="font-mono-tabular font-bold text-[#D4AF37]">
-                        {fantasyPts.toLocaleString()} FP
+                        {fantasyScore}
                       </span>
                     </div>
 
@@ -458,44 +412,46 @@ export function AuctionStageCard({
                   {showPlayerStats ? (
                     <div
                       data-testid="player-career-stats"
-                      className="pt-2 border-t border-white/[0.06] grid grid-cols-3 sm:grid-cols-6 gap-2 text-center"
+                      className="pt-2 border-t border-white/[0.06] space-y-2"
                     >
-                      <div>
-                        <div className="text-[10px] text-[#A1A1AA]">Matches</div>
-                        <div className="font-mono-tabular text-xs font-bold text-[#FAFAFA]">
-                          {player.matches ?? '—'}
+                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
+                        <div>
+                          <div className="text-[10px] text-[#A1A1AA]">Matches</div>
+                          <div className="font-mono-tabular text-xs font-bold text-[#FAFAFA]">
+                            {player.matches ?? '—'}
+                          </div>
                         </div>
-                      </div>
-                      <div>
-                        <div className="text-[10px] text-[#A1A1AA]">Runs</div>
-                        <div className="font-mono-tabular text-xs font-bold text-[#D4AF37]">
-                          {player.runs !== undefined ? player.runs.toLocaleString() : '—'}
+                        <div>
+                          <div className="text-[10px] text-[#A1A1AA]">Runs</div>
+                          <div className="font-mono-tabular text-xs font-bold text-[#D4AF37]">
+                            {player.runs !== undefined ? player.runs.toLocaleString() : '—'}
+                          </div>
                         </div>
-                      </div>
-                      <div>
-                        <div className="text-[10px] text-[#A1A1AA]">Bat Avg</div>
-                        <div className="font-mono-tabular text-xs font-bold text-[#FAFAFA]">
-                          {player.battingAvg !== undefined ? player.battingAvg.toFixed(1) : '—'}
+                        <div>
+                          <div className="text-[10px] text-[#A1A1AA]">Bat Avg</div>
+                          <div className="font-mono-tabular text-xs font-bold text-[#FAFAFA]">
+                            {player.battingAvg !== undefined ? player.battingAvg.toFixed(1) : '—'}
+                          </div>
                         </div>
-                      </div>
-                      <div>
-                        <div className="text-[10px] text-[#A1A1AA]">Strike Rate</div>
-                        <div className="font-mono-tabular text-xs font-bold text-emerald-400">
-                          {player.strikeRate !== undefined ? player.strikeRate.toFixed(1) : '—'}
+                        <div>
+                          <div className="text-[10px] text-[#A1A1AA]">Strike Rate</div>
+                          <div className="font-mono-tabular text-xs font-bold text-emerald-400">
+                            {player.strikeRate !== undefined ? player.strikeRate.toFixed(1) : '—'}
+                          </div>
                         </div>
-                      </div>
-                      <div>
-                        <div className="text-[10px] text-[#A1A1AA]">Wickets</div>
-                        <div className="font-mono-tabular text-xs font-bold text-[#FAFAFA]">
-                          {player.wickets !== undefined ? player.wickets : '—'}
+                        <div>
+                          <div className="text-[10px] text-[#A1A1AA]">Wickets</div>
+                          <div className="font-mono-tabular text-xs font-bold text-[#FAFAFA]">
+                            {player.wickets !== undefined ? player.wickets : '—'}
+                          </div>
                         </div>
-                      </div>
-                      <div>
-                        <div className="text-[10px] text-[#A1A1AA]">Economy</div>
-                        <div className="font-mono-tabular text-xs font-bold text-[#FAFAFA]">
-                          {player.economy !== undefined && player.economy > 0
-                            ? player.economy.toFixed(2)
-                            : '—'}
+                        <div>
+                          <div className="text-[10px] text-[#A1A1AA]">Economy</div>
+                          <div className="font-mono-tabular text-xs font-bold text-[#FAFAFA]">
+                            {player.economy !== undefined && player.economy > 0
+                              ? player.economy.toFixed(2)
+                              : '—'}
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -509,41 +465,50 @@ export function AuctionStageCard({
                   )}
                 </div>
 
-                {/* Bid Readout, Leading Franchise & Numeric Countdown Box */}
-                <div className="flex items-end justify-between gap-3 pt-1">
-                  <div>
-                    <div className="text-xs text-[#A1A1AA] font-mono-tabular">
-                      Base {formatLakhs(player.basePriceLakhs)}
+                {/* Merged Unified Bid Readout, Leading Franchise, Animated Gavel & Countdown */}
+                <div className="flex items-end justify-between gap-2 sm:gap-3 pt-2.5 border-t border-white/[0.08]">
+                  <div className="min-w-0">
+                    <div className="text-[11px] text-[#A1A1AA] font-mono-tabular">
+                      Base {formatLakhs(player.basePriceLakhs)} · {hasCurrentBid ? 'Current bid' : 'Opening bid'}
                     </div>
-                    <div className="text-[11px] text-[#A1A1AA] mt-1">
-                      {hasCurrentBid ? 'Current bid' : 'Opening bid'}
-                    </div>
-                    <div className="font-mono-tabular text-3xl sm:text-4xl font-extrabold text-[#FAFAFA] leading-none mt-0.5">
+                    <div className="font-mono-tabular text-2xl sm:text-4xl font-extrabold text-[#E2C15A] leading-none mt-1">
                       {formatLakhs(displayBidLakhs)}
                     </div>
                   </div>
 
-                  <div className="flex items-end gap-2.5 min-w-0">
+                  <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink-0">
+                    {isHammerActive && (
+                      <AuctionGavel3D
+                        phase={state.phase}
+                        reducedMotion={reducedMotion}
+                        sequenceKey={state.sequenceId}
+                        compact
+                      />
+                    )}
+
                     {leadingTeam ? (
-                      <div className="flex items-center gap-2.5 rounded-xl bg-[#09090B] border border-white/[0.08] px-3 py-2 min-w-0">
+                      <div className="flex items-center gap-2 rounded-xl bg-[#09090B] border border-white/[0.08] px-2.5 py-1.5 min-w-0 max-w-[140px] sm:max-w-[190px]">
                         <TeamCrest
                           code={leadingTeam.code}
                           color={leadingTeam.primaryColor}
-                          size={30}
+                          size={28}
                         />
-                        <span className="text-xs sm:text-sm font-semibold text-[#FAFAFA] truncate">
+                        <span className="text-xs font-semibold text-[#FAFAFA] truncate hidden sm:inline">
                           {leadingTeam.name}
+                        </span>
+                        <span className="font-mono-tabular text-xs font-bold text-[#FAFAFA] sm:hidden">
+                          {leadingTeam.code}
                         </span>
                       </div>
                     ) : (
-                      <div className="text-xs text-[#A1A1AA] pb-1.5 hidden sm:block">
-                        Awaiting opening bid
+                      <div className="text-[11px] text-[#A1A1AA] hidden sm:block whitespace-nowrap">
+                        Awaiting bid
                       </div>
                     )}
 
                     <div
                       aria-live="polite"
-                      className={`min-w-[54px] h-[50px] px-2.5 rounded-xl border flex flex-col items-center justify-center shrink-0 transition-colors ${
+                      className={`min-w-[50px] h-[46px] px-2 rounded-xl border flex flex-col items-center justify-center shrink-0 transition-colors ${
                         state.status === 'paused'
                           ? 'bg-[#09090B] border-zinc-700 text-zinc-400'
                           : timeLeftMs <= 3000
