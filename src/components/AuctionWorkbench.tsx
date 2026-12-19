@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import {
-  Bot,
   Gavel,
   Minus,
   Plus,
@@ -297,20 +296,9 @@ export function AuctionWorkbench({
                         <span>
                           {team.code} · {team.name} {isMine ? '(You)' : ''}
                         </span>
-                        {team.ownerType === 'human' && team.connected && !team.isBotTakeover && (
-                          <span className="text-[#D4AF37]" title="Active player">*</span>
-                        )}
-                        {(team.ownerType === 'bot' || team.isBotTakeover) && (
-                          <Bot className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                        )}
                       </div>
                       <div className="text-[11px] text-[#A1A1AA] truncate">
-                        {team.ownerType === 'human'
-                          ? team.isBotTakeover
-                            ? `${team.ownerName} (Bot)`
-                            : team.ownerName
-                          : `${team.code} Management`}
-                        {team.passedCurrentPlayer ? ' · Passed' : ''}
+                        {team.passedCurrentPlayer ? 'Passed current lot' : `${team.city}`}
                       </div>
                     </div>
                   </div>

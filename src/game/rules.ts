@@ -14,14 +14,16 @@ import type {
   TeamStrengthReport,
   TeamWeaknessBucket,
   TeamWeaknessReport,
+  TradeProposal,
 } from '../../shared/types';
+import { lookupFormerTeamCode } from '../data/formerTeams';
 
 export const DEFAULT_AUCTION_SETTINGS: AuctionSettings = {
   startingPurseLakhs: 12000, // ₹120 Crore
   timerSeconds: 15,
   defaultIncrementLakhs: 10,
-  enable25CrCap: true,
-  enable15CrCap: true,
+  enable25CrCap: false,
+  enable15CrCap: false,
   enableTwoStarCap: false,
   maxPlayers25CrPlus: 1,
   maxPlayers15CrPlus: 3,
@@ -39,7 +41,22 @@ export const DEFAULT_AUCTION_SETTINGS: AuctionSettings = {
   maxOverseasPlayers: 8,
   maxIndianPlayers: 17,
   rtmCardsPerTeam: 4,
+  tradeWindowMinutes: 5,
 };
+
+export function getPlayerFormerTeamCode(player: Pick<Player, 'name' | 'previousTeamCode'>): string | undefined {
+  return lookupFormerTeamCode(player.name, player.previousTeamCode);
+}
+
+export function getAcceptedTradePartners(teamId: string, trades: TradeProposal[] = []): Set<string> {
+  const partners = new Set<string>();
+  for (const t of trades) {
+    if (t.status !== 'accepted') continue;
+    if (t.fromTeamId === teamId) partners.add(t.toTeamId);
+    else if (t.toTeamId === teamId) partners.add(t.fromTeamId);
+  }
+  return partners;
+}
 
 export interface AuctionFormatPreset {
   id: AuctionFormat;
@@ -485,9 +502,11 @@ function cryptoFallbackRng(): number {
 }
 
 /**
- * Keeps official IPL Auction Set order (M1 -> BA1 -> AL1 -> WK1 -> FA1 -> SP1 -> Set 7+)
- * while applying a non-repeating Fisher-Yates shuffle inside each set so consecutive games
- * never present the exact same player order.
+ * Real-world IPL Mega Auction sequencing:
+ * Combines top elite players from ALL roles (Batters, Bowlers, All-Rounders, Keepers)
+ * into the opening Marquee pool, then interleaves/mixes remaining capped and uncapped
+ * players across roles into balanced mixed sets — never separating strictly into all-batters
+ * then all-bowlers — while guaranteeing a non-repeating shuffle every game.
  */
 export function buildNonRepeatingAuctionSequence(
   players: Player[],
@@ -497,58 +516,96 @@ export function buildNonRepeatingAuctionSequence(
   const rand = rng ?? cryptoFallbackRng;
   const blocked = new Set(previousHashes.filter(Boolean));
 
-  const getSetOrder = (p: Player): number => {
-    if (typeof p.setOrder === 'number') return p.setOrder;
-    if (p.setCode) {
-      const idx = SET_DISPLAY_ORDER.indexOf(p.setCode);
-      if (idx >= 0) return idx + 1;
-    }
-    return 99;
-  };
+  const cappedCodes = new Set(['M1', 'BA1', 'AL1', 'WK1', 'FA1', 'SP1']);
+  const marqueeTier: Player[] = [];
+  const cappedPool: Player[] = [];
+  const uncappedPool: Player[] = [];
 
-  const groupsMap = new Map<number, Player[]>();
   for (const p of players) {
-    const order = getSetOrder(p);
-    const list = groupsMap.get(order);
-    if (list) list.push(p);
-    else groupsMap.set(order, [p]);
+    if (p.setCode === 'M1' || p.overallRating >= 93) {
+      marqueeTier.push(p);
+    } else if (p.setCode && cappedCodes.has(p.setCode)) {
+      cappedPool.push(p);
+    } else if ((p.setOrder ?? 99) <= 6) {
+      cappedPool.push(p);
+    } else {
+      uncappedPool.push(p);
+    }
   }
-  const sortedOrders = Array.from(groupsMap.keys()).sort((a, b) => a - b);
+
+  // Promote a few top-rated players across each role into marquee pool if it's small
+  if (marqueeTier.length < 18 && cappedPool.length > 0) {
+    const roles: PlayerRole[] = ['Batter', 'Bowler', 'All-Rounder', 'Wicketkeeper'];
+    for (const role of roles) {
+      const topRole = cappedPool
+        .filter((p) => p.role === role)
+        .sort((a, b) => b.overallRating - a.overallRating);
+      const countInMarquee = marqueeTier.filter((p) => p.role === role).length;
+      const need = Math.max(0, 4 - countInMarquee);
+      for (const pick of topRole.slice(0, need)) {
+        const idx = cappedPool.indexOf(pick);
+        if (idx >= 0) {
+          cappedPool.splice(idx, 1);
+          marqueeTier.push(pick);
+        }
+      }
+    }
+  }
+
+  // Partition a pool into role buckets, shuffle each, and interleave cleanly for mixed IPL sets
+  const interleaveRolesMixed = (pool: Player[]): Player[] => {
+    const byRole: Record<PlayerRole, Player[]> = {
+      Batter: [],
+      Bowler: [],
+      'All-Rounder': [],
+      Wicketkeeper: [],
+    };
+    for (const p of pool) {
+      (byRole[p.role] ?? byRole.Batter).push(p);
+    }
+    for (const role of Object.keys(byRole) as PlayerRole[]) {
+      fisherYatesInPlace(byRole[role], rand);
+    }
+    // Build waves of ~12 mixed players across all roles, then shuffle each wave internally
+    const mixed: Player[] = [];
+    const roleOrder: PlayerRole[] = ['Batter', 'Bowler', 'All-Rounder', 'Wicketkeeper'];
+    while (
+      byRole.Batter.length > 0 ||
+      byRole.Bowler.length > 0 ||
+      byRole['All-Rounder'].length > 0 ||
+      byRole.Wicketkeeper.length > 0
+    ) {
+      const wave: Player[] = [];
+      for (let cycle = 0; cycle < 3; cycle++) {
+        for (const r of roleOrder) {
+          const next = byRole[r].pop();
+          if (next) wave.push(next);
+        }
+      }
+      fisherYatesInPlace(wave, rand);
+      mixed.push(...wave);
+    }
+    return mixed;
+  };
 
   let ordered: Player[] = [];
   let hash = '';
 
   for (let attempt = 0; attempt < 12; attempt++) {
-    const candidate: Player[] = [];
-    for (const order of sortedOrders) {
-      const bucket = [...(groupsMap.get(order) ?? [])];
-      fisherYatesInPlace(bucket, rand);
-      candidate.push(...bucket);
-    }
+    const marqueeShuffled = fisherYatesInPlace([...marqueeTier], rand);
+    const cappedMixed = interleaveRolesMixed(cappedPool);
+    const uncappedMixed = interleaveRolesMixed(uncappedPool);
+    const candidate = [...marqueeShuffled, ...cappedMixed, ...uncappedMixed];
     hash = computeSequenceHash(candidate);
     ordered = candidate;
     if (!blocked.has(hash)) break;
   }
 
-  // Deterministic tie-breaker swap inside largest bucket if a tiny pool repeated
   if (blocked.has(hash) && ordered.length >= 2) {
-    let bestOrder = sortedOrders[0];
-    let bestLen = 0;
-    for (const order of sortedOrders) {
-      const len = (groupsMap.get(order) ?? []).length;
-      if (len > bestLen) {
-        bestLen = len;
-        bestOrder = order;
-      }
-    }
-    const startIdx = ordered.findIndex((p) => getSetOrder(p) === bestOrder);
-    if (startIdx >= 0 && startIdx + 1 < ordered.length) {
-      const swapTarget = startIdx + 1;
-      const tmp = ordered[startIdx];
-      ordered[startIdx] = ordered[swapTarget];
-      ordered[swapTarget] = tmp;
-      hash = computeSequenceHash(ordered);
-    }
+    const tmp = ordered[0];
+    ordered[0] = ordered[1];
+    ordered[1] = tmp;
+    hash = computeSequenceHash(ordered);
   }
 
   return { players: ordered, sequenceHash: hash };
@@ -624,28 +681,109 @@ export function validateDraftPick(params: {
 export function validateTradeSwap(params: {
   fromTeamId: string;
   toTeamId: string;
-  offerPlayer: Player;
-  requestPlayer: Player;
+  offerPlayer?: Player;
+  requestPlayer?: Player;
+  offerPlayers?: Player[];
+  requestPlayers?: Player[];
+  offerCashLakhs?: number;
+  requestCashLakhs?: number;
+  fromTeamPurseLakhs?: number;
+  toTeamPurseLakhs?: number;
+  existingTrades?: TradeProposal[];
   settings: AuctionSettings;
   purchases: PurchaseRecord[];
 }): BidValidationResult {
-  const { fromTeamId, toTeamId, offerPlayer, requestPlayer, settings, purchases } = params;
+  const {
+    fromTeamId,
+    toTeamId,
+    offerPlayer,
+    requestPlayer,
+    offerPlayers: offerListRaw,
+    requestPlayers: requestListRaw,
+    offerCashLakhs = 0,
+    requestCashLakhs = 0,
+    fromTeamPurseLakhs,
+    toTeamPurseLakhs,
+    existingTrades = [],
+    settings,
+    purchases,
+  } = params;
+
   if (fromTeamId === toTeamId) {
     return { valid: false, reason: 'Cannot trade with your own franchise.' };
   }
-  const offerIsOS = isPlayerOverseas(offerPlayer);
-  const reqIsOS = isPlayerOverseas(requestPlayer);
-  if (offerIsOS === reqIsOS) {
-    return { valid: true };
+
+  const offerPlayers = offerListRaw ?? (offerPlayer ? [offerPlayer] : []);
+  const requestPlayers = requestListRaw ?? (requestPlayer ? [requestPlayer] : []);
+
+  if (offerPlayers.length < 1 || offerPlayers.length > 2) {
+    return { valid: false, reason: 'You must offer 1 or 2 players in a trade.' };
   }
+  if (requestPlayers.length < 1 || requestPlayers.length > 2) {
+    return { valid: false, reason: 'You must request 1 or 2 players in a trade.' };
+  }
+  if (offerPlayers.length === 2 && requestPlayers.length === 2) {
+    return { valid: false, reason: 'Only 1-for-1, 1-for-2, or 2-for-1 player trades are allowed.' };
+  }
+
+  const offerIds = new Set(offerPlayers.map((p) => p.id));
+  const reqIds = new Set(requestPlayers.map((p) => p.id));
+  if (offerIds.size !== offerPlayers.length || reqIds.size !== requestPlayers.length) {
+    return { valid: false, reason: 'Duplicate players cannot be included in a trade.' };
+  }
+
+  // Max 2 different trade partner teams per franchise
+  const fromPartners = getAcceptedTradePartners(fromTeamId, existingTrades);
+  if (fromPartners.size >= 2 && !fromPartners.has(toTeamId)) {
+    return { valid: false, reason: 'Trade limit reached: each team can trade with at most 2 different teams.' };
+  }
+  const toPartners = getAcceptedTradePartners(toTeamId, existingTrades);
+  if (toPartners.size >= 2 && !toPartners.has(fromTeamId)) {
+    return { valid: false, reason: 'Target franchise has already traded with 2 different teams.' };
+  }
+
   const limits = getFormatLimits(settings);
+  const cleanOfferCash = Math.max(0, Math.round(offerCashLakhs || 0));
+  const cleanReqCash = Math.max(0, Math.round(requestCashLakhs || 0));
+
+  if (limits.playMode === 'draft' && (cleanOfferCash > 0 || cleanReqCash > 0)) {
+    return { valid: false, reason: 'Cash trades are not available in Squad Draft mode.' };
+  }
+
+  if (fromTeamPurseLakhs !== undefined && cleanOfferCash > fromTeamPurseLakhs) {
+    return {
+      valid: false,
+      reason: `Insufficient leftover purse! You only have ${formatLakhs(fromTeamPurseLakhs)} remaining.`,
+    };
+  }
+  if (toTeamPurseLakhs !== undefined && cleanReqCash > toTeamPurseLakhs) {
+    return {
+      valid: false,
+      reason: `Target team only has ${formatLakhs(toTeamPurseLakhs)} remaining in their purse.`,
+    };
+  }
+
   const fromCounts = getTeamRestrictionCounts(fromTeamId, purchases);
   const toCounts = getTeamRestrictionCounts(toTeamId, purchases);
 
-  const nextFromOS = fromCounts.overseasCount + (reqIsOS ? 1 : -1);
-  const nextFromIND = fromCounts.indianCount + (reqIsOS ? -1 : 1);
-  const nextToOS = toCounts.overseasCount + (offerIsOS ? 1 : -1);
-  const nextToIND = toCounts.indianCount + (offerIsOS ? -1 : 1);
+  const offerOS = offerPlayers.filter((p) => isPlayerOverseas(p)).length;
+  const offerIND = offerPlayers.length - offerOS;
+  const reqOS = requestPlayers.filter((p) => isPlayerOverseas(p)).length;
+  const reqIND = requestPlayers.length - reqOS;
+
+  const nextFromSquad = fromCounts.squadCount - offerPlayers.length + requestPlayers.length;
+  const nextToSquad = toCounts.squadCount - requestPlayers.length + offerPlayers.length;
+  if (nextFromSquad > limits.maxSquadSize || nextToSquad > limits.maxSquadSize) {
+    return {
+      valid: false,
+      reason: `Trade exceeds max squad size (${limits.maxSquadSize} players).`,
+    };
+  }
+
+  const nextFromOS = fromCounts.overseasCount - offerOS + reqOS;
+  const nextFromIND = fromCounts.indianCount - offerIND + reqIND;
+  const nextToOS = toCounts.overseasCount - reqOS + offerOS;
+  const nextToIND = toCounts.indianCount - reqIND + offerIND;
 
   if (nextFromOS > limits.maxOverseas || nextToOS > limits.maxOverseas) {
     return {
@@ -659,6 +797,7 @@ export function validateTradeSwap(params: {
       reason: `Trade exceeds the Indian player cap (${limits.maxIndian} max per team).`,
     };
   }
+
   return { valid: true };
 }
 
@@ -1040,6 +1179,36 @@ export function computeFinalAwards(
   const hottestFanPulseSquad = hottestFranchise;
 
   const pointsTable = simulatePointsTable(reports);
+  // Simulate IPL playoffs among the top 4 active teams to crown Season Winner & Runner-Up
+  const activeTableRows = pointsTable.filter((r) => r.played > 0);
+  let seasonWinner: IplPointsTableRow | null = null;
+  let seasonRunnerUp: IplPointsTableRow | null = null;
+  if (activeTableRows.length >= 2) {
+    const teamRating = (row: IplPointsTableRow) => {
+      const rep = reports.find((r) => r.teamId === row.teamId);
+      if (!rep) return 0;
+      return (
+        row.points * 3.2 +
+        row.netRunRate * 10 +
+        rep.compositeScore * 0.8 +
+        rep.battingStrength * 0.25 +
+        rep.bowlingStrength * 0.25
+      );
+    };
+    const playMatch = (a: IplPointsTableRow, b: IplPointsTableRow): [IplPointsTableRow, IplPointsTableRow] =>
+      teamRating(a) >= teamRating(b) ? [a, b] : [b, a];
+
+    if (activeTableRows.length >= 4) {
+      const [q1Winner, q1Loser] = playMatch(activeTableRows[0], activeTableRows[1]);
+      const [elimWinner] = playMatch(activeTableRows[2], activeTableRows[3]);
+      const [q2Winner] = playMatch(q1Loser, elimWinner);
+      [seasonWinner, seasonRunnerUp] = playMatch(q1Winner, q2Winner);
+    } else {
+      [seasonWinner, seasonRunnerUp] = playMatch(activeTableRows[0], activeTableRows[1]);
+    }
+  } else if (activeTableRows.length === 1) {
+    seasonWinner = activeTableRows[0];
+  }
 
   const sortedByPriceDesc = [...purchases].sort((a, b) => b.priceLakhs - a.priceLakhs);
   const mostExpensivePurchase = sortedByPriceDesc[0] ?? null;
@@ -1141,6 +1310,8 @@ export function computeFinalAwards(
     hottestFranchise,
     fanPulseLeaderboard,
     pointsTable,
+    seasonWinner,
+    seasonRunnerUp,
     biggestSteal,
     worstOverpay,
     highestFantasySquad,

@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowLeftRight,
-  Bot,
   Check,
   Copy,
   Pause,
@@ -142,7 +141,7 @@ export function DraftArena({ room, user, onRoomUpdate, onLeaveRoom }: DraftArena
           </button>
           <div className="hidden sm:flex items-center gap-2 text-xs text-[#A1A1AA] font-mono-tabular truncate">
             <span className="px-2 py-0.5 rounded bg-[#D4AF37]/15 border border-[#D4AF37]/40 text-[#E2C15A] font-semibold">
-              Picking in Order
+              Squad Draft
             </span>
             <span>
               {formatLabel} · Pick {Math.min((ds?.pickNumber ?? 0) + 1, ds?.totalPicks ?? 0)}/{ds?.totalPicks ?? 0} · No Bids / No RTMs
@@ -209,7 +208,7 @@ export function DraftArena({ room, user, onRoomUpdate, onLeaveRoom }: DraftArena
                 )}
               </h1>
               <p className="text-xs text-[#A1A1AA] mt-0.5">
-                Snake draft order · * Active Player · <Bot className="w-3 h-3 inline -mt-0.5 mx-0.5" /> Bot / Auto-takeover
+                Snake draft order · Pick your squad directly with no bids or RTM
               </p>
             </div>
 
@@ -236,13 +235,12 @@ export function DraftArena({ room, user, onRoomUpdate, onLeaveRoom }: DraftArena
             {snakePreview.map((slot) => {
               const t = room.teams.find((tm) => tm.id === slot.teamId);
               if (!t) return null;
-              const isHumanActive = t.ownerType === 'human' && t.connected && !t.isBotTakeover;
-              const isBotPlay = t.ownerType === 'bot' || Boolean(t.isBotTakeover);
+              const isCurrentSlot = slot.isCurrent;
               return (
                 <div
                   key={`${slot.pickNo}-${slot.teamId}`}
                   className={`flex items-center gap-2 px-3 py-2 rounded-xl border shrink-0 transition-colors ${
-                    slot.isCurrent
+                    isCurrentSlot
                       ? 'bg-[#D4AF37]/15 border-[#D4AF37] text-[#FAFAFA]'
                       : 'bg-[#09090B] border-white/[0.08] text-[#A1A1AA]'
                   }`}
@@ -251,8 +249,6 @@ export function DraftArena({ room, user, onRoomUpdate, onLeaveRoom }: DraftArena
                   <div className="text-xs leading-tight">
                     <div className="font-semibold flex items-center gap-1">
                       <span>{t.code}</span>
-                      {isHumanActive && <span className="text-[#D4AF37]" title="Active player">*</span>}
-                      {isBotPlay && <Bot className="w-3 h-3 text-sky-400" />}
                     </div>
                     <div className="text-[10px] font-mono-tabular text-zinc-500">Pick #{slot.pickNo}</div>
                   </div>
@@ -380,8 +376,6 @@ export function DraftArena({ room, user, onRoomUpdate, onLeaveRoom }: DraftArena
                 {room.teams.map((t) => {
                   const counts = getTeamRestrictionCounts(t.id, room.purchases);
                   const active = t.id === currentTeam?.id;
-                  const isHumanActive = t.ownerType === 'human' && t.connected && !t.isBotTakeover;
-                  const isBotPlay = t.ownerType === 'bot' || Boolean(t.isBotTakeover);
                   return (
                     <div
                       key={t.id}
@@ -392,8 +386,6 @@ export function DraftArena({ room, user, onRoomUpdate, onLeaveRoom }: DraftArena
                       <div className="flex items-center gap-2 min-w-0">
                         <TeamCrest code={t.code} color={t.primaryColor} size={24} />
                         <span className="font-semibold text-[#FAFAFA] truncate">{t.code}</span>
-                        {isHumanActive && <span className="text-[#D4AF37] font-bold" title="Active player">*</span>}
-                        {isBotPlay && <Bot className="w-3.5 h-3.5 text-sky-400 shrink-0" />}
                       </div>
                       <span className="font-mono-tabular text-[11px] text-[#A1A1AA] shrink-0">
                         {counts.squadCount}/{limits.maxSquadSize} · {counts.overseasCount}/{limits.maxOverseas} OS

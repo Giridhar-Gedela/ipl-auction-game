@@ -516,11 +516,23 @@ async function startServer() {
 
   app.post('/api/rooms/:code/trades', requireAuth, rateLimit(60), (req, res) => {
     try {
-      const { toTeamId, offerPlayerId, requestPlayerId } = req.body ?? {};
+      const {
+        toTeamId,
+        offerPlayerId,
+        requestPlayerId,
+        offerPlayerIds,
+        requestPlayerIds,
+        offerCashLakhs,
+        requestCashLakhs,
+      } = req.body ?? {};
       const room = auctionManager.proposeTrade(String(req.params.code), req.user!.id, {
         toTeamId: String(toTeamId),
-        offerPlayerId: String(offerPlayerId),
-        requestPlayerId: String(requestPlayerId),
+        offerPlayerId: offerPlayerId ? String(offerPlayerId) : undefined,
+        requestPlayerId: requestPlayerId ? String(requestPlayerId) : undefined,
+        offerPlayerIds: Array.isArray(offerPlayerIds) ? offerPlayerIds.map(String) : undefined,
+        requestPlayerIds: Array.isArray(requestPlayerIds) ? requestPlayerIds.map(String) : undefined,
+        offerCashLakhs: offerCashLakhs !== undefined ? Number(offerCashLakhs) : undefined,
+        requestCashLakhs: requestCashLakhs !== undefined ? Number(requestCashLakhs) : undefined,
       });
       return res.json({ room, serverNow: Date.now() });
     } catch (err) {

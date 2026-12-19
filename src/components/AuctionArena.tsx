@@ -510,10 +510,10 @@ export function AuctionArena({
               <div className="rounded-xl bg-[#D4AF37]/15 border border-[#D4AF37] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="text-xs">
                   <div className="font-bold text-[#F5E199]">
-                    Right to Match (RTM) · {myTeam?.rtmRemaining ?? 0} Card(s) Left
+                    Former Franchise RTM ({state.rtmPending.formerTeamCode ?? myTeam?.code}) · {myTeam?.rtmRemaining ?? 0} Card(s) Left
                   </div>
                   <div className="text-[#FAFAFA] mt-0.5">
-                    Match <span className="font-mono-tabular font-bold">{formatLakhs(state.rtmPending.amountLakhs)}</span> to sign {player?.name}?
+                    Match <span className="font-mono-tabular font-bold">{formatLakhs(state.rtmPending.amountLakhs)}</span> to bring {player?.name} back?
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">

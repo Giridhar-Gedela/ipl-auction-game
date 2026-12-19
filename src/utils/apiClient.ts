@@ -247,7 +247,15 @@ export const api = {
     }),
   proposeTrade: (
     code: string,
-    payload: { toTeamId: string; offerPlayerId: string; requestPlayerId: string },
+    payload: {
+      toTeamId: string;
+      offerPlayerId?: string;
+      requestPlayerId?: string;
+      offerPlayerIds?: string[];
+      requestPlayerIds?: string[];
+      offerCashLakhs?: number;
+      requestCashLakhs?: number;
+    },
   ) =>
     apiFetch<{ room: AuctionRoom; serverNow: number }>(`/api/rooms/${code}/trades`, {
       method: 'POST',

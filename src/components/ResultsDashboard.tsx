@@ -106,9 +106,65 @@ export function ResultsDashboard({
             </p>
           </section>
         ) : (
+        <>
+        {/* Season Champion & Runner-Up Showcase */}
+        {report.seasonWinner && (
+          <section className="grid md:grid-cols-2 gap-4">
+            <div className="rounded-xl bg-[#15130E] border border-[#D4AF37]/70 p-5 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <TeamCrest
+                  code={report.seasonWinner.teamCode}
+                  color={report.seasonWinner.primaryColor}
+                  size={54}
+                />
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#E2C15A] flex items-center gap-1.5">
+                    <Trophy className="w-3.5 h-3.5" />
+                    Season Winner · Champions
+                  </p>
+                  <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-zinc-50 truncate mt-0.5">
+                    {report.seasonWinner.teamName}
+                  </h2>
+                  <p className="text-xs text-zinc-400 font-mono-tabular mt-0.5">
+                    {report.seasonWinner.won}W - {report.seasonWinner.lost}L · {report.seasonWinner.points} Pts · NRR{' '}
+                    {report.seasonWinner.netRunRate >= 0 ? `+${report.seasonWinner.netRunRate}` : report.seasonWinner.netRunRate}
+                  </p>
+                </div>
+              </div>
+              <span className="font-display text-3xl font-black text-[#D4AF37] shrink-0">1st</span>
+            </div>
+
+            {report.seasonRunnerUp && (
+              <div className="rounded-xl bg-[#111114] border border-zinc-600/70 p-5 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <TeamCrest
+                    code={report.seasonRunnerUp.teamCode}
+                    color={report.seasonRunnerUp.primaryColor}
+                    size={54}
+                  />
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-1.5">
+                      <Award className="w-3.5 h-3.5 text-zinc-300" />
+                      Season Runner-Up · Finalists
+                    </p>
+                    <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-zinc-100 truncate mt-0.5">
+                      {report.seasonRunnerUp.teamName}
+                    </h2>
+                    <p className="text-xs text-zinc-400 font-mono-tabular mt-0.5">
+                      {report.seasonRunnerUp.won}W - {report.seasonRunnerUp.lost}L · {report.seasonRunnerUp.points} Pts · NRR{' '}
+                      {report.seasonRunnerUp.netRunRate >= 0 ? `+${report.seasonRunnerUp.netRunRate}` : report.seasonRunnerUp.netRunRate}
+                    </p>
+                  </div>
+                </div>
+                <span className="font-display text-3xl font-black text-zinc-400 shrink-0">2nd</span>
+              </div>
+            )}
+          </section>
+        )}
+
         <section className="grid md:grid-cols-2 gap-4">
           {report.bestOverallWinner && (
-            <div className="rounded-xl bg-[#111114] border border-[#D4AF37]/60 p-5 flex flex-col justify-between gap-4">
+            <div className="rounded-xl bg-[#111114] border border-[#D4AF37]/45 p-5 flex flex-col justify-between gap-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3.5 min-w-0">
                   <TeamCrest
@@ -119,14 +175,14 @@ export function ResultsDashboard({
                   <div className="min-w-0">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-[#D4AF37] flex items-center gap-1.5">
                       <Crown className="w-3.5 h-3.5" />
-                      Best Overall Team · Auction Winner
+                      Best Overall Squad
                     </p>
                     <h2 className="font-display text-2xl sm:text-3xl font-bold text-zinc-50 truncate mt-0.5">
                       {report.bestOverallWinner.teamName}
                     </h2>
                     <p className="text-xs text-zinc-400">
-                      {report.bestOverallWinner.ownerName} · {report.bestOverallWinner.squadCount}{' '}
-                      Players · Purse Left {formatLakhs(report.bestOverallWinner.remainingPurseLakhs)}
+                      {report.bestOverallWinner.squadCount} Players · Purse Left{' '}
+                      {formatLakhs(report.bestOverallWinner.remainingPurseLakhs)}
                     </p>
                   </div>
                 </div>
@@ -179,8 +235,7 @@ export function ResultsDashboard({
                       {report.hottestFranchise.teamName}
                     </h2>
                     <p className="text-xs text-zinc-400">
-                      {report.hottestFranchise.ownerName} · {report.hottestFranchise.squadCount}{' '}
-                      Fan Icons Signed
+                      {report.hottestFranchise.squadCount} Fan Icons Signed
                     </p>
                   </div>
                 </div>
@@ -215,6 +270,7 @@ export function ResultsDashboard({
             </div>
           )}
         </section>
+        </>
         )}
 
         {/* Season Awards Grid */}

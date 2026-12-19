@@ -19,6 +19,7 @@ import {
   getNextSteppedBidLakhs,
   getPlayerFanPulse,
   getPlayerFantasyPoints,
+  getPlayerFormerTeamCode,
   isPlayerOverseas,
   parsePlayersCsv,
   validateBid,
@@ -197,26 +198,32 @@ test('validateBid enforces ₹25Cr+ max-1 and ₹15Cr+ max-3 caps without any st
   state.currentBidLakhs = 2450;
   state.highestBidderTeamId = teams[1].id;
 
-  // Reject 2nd ₹25 Cr+ player when cap enabled
+  const capsEnabled = {
+    ...DEFAULT_AUCTION_SETTINGS,
+    enable25CrCap: true,
+    enable15CrCap: true,
+  };
+
+  // Reject 2nd ₹25 Cr+ player when cap explicitly enabled
   const r25 = validateBid({
     team: teams[0],
     player: marqueePlayer,
     bidAmountLakhs: 2500,
     auctionState: state,
-    settings: DEFAULT_AUCTION_SETTINGS,
+    settings: capsEnabled,
     purchases,
   });
   assert.equal(r25.valid, false);
   assert.match(r25.reason ?? '', /25 Cr/i);
 
-  // Reject 4th ₹15 Cr+ player when cap enabled
+  // Reject 4th ₹15 Cr+ player when cap explicitly enabled
   state.currentBidLakhs = 1450;
   const r15 = validateBid({
     team: teams[0],
     player: marqueePlayer,
     bidAmountLakhs: 1500,
     auctionState: state,
-    settings: DEFAULT_AUCTION_SETTINGS,
+    settings: capsEnabled,
     purchases,
   });
   assert.equal(r15.valid, false);
@@ -558,17 +565,16 @@ test('IPL 2018-2026 CSV dataset covers all 300 players, official auction sets, r
   }
 });
 
-test('Non-repeating set-ordered sequence keeps M1->USP order and never repeats blocked hash', () => {
+test('Non-repeating mixed IPL auction sequence combines marquee roles and never repeats blocked hash', () => {
   const firstRun = buildNonRepeatingAuctionSequence(SAMPLE_PLAYERS, []);
   assert.equal(firstRun.players.length, 300);
   assert.equal(firstRun.sequenceHash, computeSequenceHash(firstRun.players));
 
-  let prevOrder = 0;
-  for (const p of firstRun.players) {
-    const order = p.setOrder ?? 99;
-    assert.ok(order >= prevOrder, `Set order regressed from ${prevOrder} to ${order} (${p.name})`);
-    prevOrder = order;
-  }
+  // Opening 25 players should contain a realistic mix of batters and bowlers/all-rounders/keepers
+  const openingRoles = new Set(firstRun.players.slice(0, 25).map((p) => p.role));
+  assert.ok(openingRoles.has('Batter'), 'Expected batters in opening marquee pool');
+  assert.ok(openingRoles.has('Bowler'), 'Expected bowlers in opening marquee pool');
+  assert.ok(openingRoles.size >= 3, 'Expected at least 3 roles mixed in opening pool');
 
   const secondRun = buildNonRepeatingAuctionSequence(SAMPLE_PLAYERS, [firstRun.sequenceHash]);
   assert.equal(secondRun.players.length, 300);
@@ -648,6 +654,9 @@ test('Final auction analysis builds 10-team 14-match IPL Points Table, Best Over
 
   const report = computeFinalAwards(teams, purchases, [SAMPLE_PLAYERS[250]]);
   assert.ok(report.bestOverallWinner);
+  assert.ok(report.seasonWinner);
+  assert.ok(report.seasonRunnerUp);
+  assert.notEqual(report.seasonWinner.teamId, report.seasonRunnerUp.teamId);
   assert.ok(report.hottestFranchise);
   assert.ok(report.biggestSteal);
   assert.ok(report.worstOverpay);
@@ -1017,4 +1026,80 @@ test('Draft mode flow, post-auction trade window, and disconnect bot takeover wo
     const idx = rooms.findIndex((r) => r.id === room.id);
     if (idx >= 0) rooms.splice(idx, 1);
   }
+});
+
+test('Former-team RTM mapping locks stars to their authentic franchise and trade rules enforce max 2 partners & multi-player/cash swaps', () => {
+  const kohli = SAMPLE_PLAYERS.find((p) => p.name === 'Virat Kohli')!;
+  const rohit = SAMPLE_PLAYERS.find((p) => p.name === 'Rohit Sharma')!;
+  const dhoni = SAMPLE_PLAYERS.find((p) => p.name === 'MS Dhoni')!;
+  assert.equal(getPlayerFormerTeamCode(kohli), 'RCB');
+  assert.equal(getPlayerFormerTeamCode(rohit), 'MI');
+  assert.equal(getPlayerFormerTeamCode(dhoni), 'CSK');
+
+  const teams = createInitialTeams(12000);
+  const indPlayers = SAMPLE_PLAYERS.filter((p) => !isPlayerOverseas(p));
+  const settings = {
+    ...DEFAULT_AUCTION_SETTINGS,
+    auctionFormat: 'mega' as const,
+    playMode: 'auction' as const,
+  };
+  const purchases: PurchaseRecord[] = [
+    { id: 't_1', roomId: 'r', playerId: indPlayers[0].id, player: indPlayers[0], teamId: teams[0].id, teamCode: teams[0].code, teamName: teams[0].name, priceLakhs: 500, isBot: false, purchasedAt: 1 },
+    { id: 't_2', roomId: 'r', playerId: indPlayers[1].id, player: indPlayers[1], teamId: teams[0].id, teamCode: teams[0].code, teamName: teams[0].name, priceLakhs: 400, isBot: false, purchasedAt: 2 },
+    { id: 't_3', roomId: 'r', playerId: indPlayers[2].id, player: indPlayers[2], teamId: teams[1].id, teamCode: teams[1].code, teamName: teams[1].name, priceLakhs: 600, isBot: true, purchasedAt: 3 },
+  ];
+
+  // 2-for-1 with cash allowed when purse covers it
+  const valid2for1 = validateTradeSwap({
+    fromTeamId: teams[0].id,
+    toTeamId: teams[1].id,
+    offerPlayers: [indPlayers[0], indPlayers[1]],
+    requestPlayers: [indPlayers[2]],
+    offerCashLakhs: 300,
+    fromTeamPurseLakhs: 500,
+    toTeamPurseLakhs: 500,
+    settings,
+    purchases,
+  });
+  assert.equal(valid2for1.valid, true);
+
+  // Exceeding leftover purse fails
+  const badCash = validateTradeSwap({
+    fromTeamId: teams[0].id,
+    toTeamId: teams[1].id,
+    offerPlayers: [indPlayers[0]],
+    requestPlayers: [indPlayers[2]],
+    offerCashLakhs: 700,
+    fromTeamPurseLakhs: 500,
+    toTeamPurseLakhs: 500,
+    settings,
+    purchases,
+  });
+  assert.equal(badCash.valid, false);
+  assert.match(badCash.reason ?? '', /purse/i);
+
+  // Max 2 distinct trade partner teams enforced
+  const priorTrades = [
+    {
+      id: 'tr1', roomId: 'r', fromTeamId: teams[0].id, toTeamId: teams[2].id,
+      offerPlayerId: 'a', requestPlayerId: 'b', offerPlayerIds: ['a'], requestPlayerIds: ['b'],
+      status: 'accepted' as const, createdAt: 1,
+    },
+    {
+      id: 'tr2', roomId: 'r', fromTeamId: teams[3].id, toTeamId: teams[0].id,
+      offerPlayerId: 'c', requestPlayerId: 'd', offerPlayerIds: ['c'], requestPlayerIds: ['d'],
+      status: 'accepted' as const, createdAt: 2,
+    },
+  ];
+  const thirdPartnerBlocked = validateTradeSwap({
+    fromTeamId: teams[0].id,
+    toTeamId: teams[1].id,
+    offerPlayers: [indPlayers[0]],
+    requestPlayers: [indPlayers[2]],
+    existingTrades: priorTrades,
+    settings,
+    purchases,
+  });
+  assert.equal(thirdPartnerBlocked.valid, false);
+  assert.match(thirdPartnerBlocked.reason ?? '', /2 different teams/i);
 });

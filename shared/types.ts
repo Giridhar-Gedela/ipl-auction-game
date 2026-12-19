@@ -88,6 +88,7 @@ export interface Player {
   economy?: number;
   rating?: number;
   imageUrl?: string;
+  previousTeamCode?: string;
   isSample?: boolean;
 }
 
@@ -215,6 +216,7 @@ export interface AuctionSettings {
   maxOverseasPlayers?: number;
   maxIndianPlayers?: number;
   rtmCardsPerTeam?: number;
+  tradeWindowMinutes?: 2 | 5 | 10;
 }
 
 export interface LocalAudioPreferences {
@@ -246,12 +248,14 @@ export interface AuctionState {
   lastEventMessage: string | null;
   sequenceId: number;
   rtmPending?: RtmPendingState | null;
+  tradeWindowDeadlineAt?: number | null;
 }
 
 export interface RtmPendingState {
   playerId: string;
   winningTeamId: string;
   winningTeamCode: string;
+  formerTeamCode?: string;
   amountLakhs: number;
   eligibleTeamIds: string[];
   deadlineAt: number;
@@ -273,6 +277,10 @@ export interface TradeProposal {
   toTeamId: string;
   offerPlayerId: string;
   requestPlayerId: string;
+  offerPlayerIds: string[];
+  requestPlayerIds: string[];
+  offerCashLakhs?: number;
+  requestCashLakhs?: number;
   status: 'pending' | 'accepted' | 'rejected' | 'cancelled';
   createdAt: number;
   resolvedAt?: number;
@@ -387,6 +395,8 @@ export interface FinalAuctionReport {
   hottestFranchise: TeamStrengthReport | null;
   fanPulseLeaderboard: TeamStrengthReport[];
   pointsTable: IplPointsTableRow[];
+  seasonWinner: IplPointsTableRow | null;
+  seasonRunnerUp: IplPointsTableRow | null;
   biggestSteal: { purchase: PurchaseRecord; fantasyValueScore: number } | null;
   worstOverpay: { purchase: PurchaseRecord; overpayLakhs: number } | null;
   highestFantasySquad: TeamStrengthReport | null;
